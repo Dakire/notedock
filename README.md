@@ -8,7 +8,8 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | `Ctrl+Alt+N` | afficher / masquer (global) |
 | `Ctrl+Alt+Q` | capture rapide (global) |
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche / paramètres |
-| `Ctrl+1` `Ctrl+2` | Notes / Tâches |
+| `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches |
+| `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
 | `Échap` · `Ctrl+Entrée` | fermer l'éditeur |
 
 Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).

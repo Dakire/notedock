@@ -26,6 +26,7 @@
   <div id="banner" class="banner" role="alert" hidden></div>
 
   <nav id="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-act="tab" data-tab="all">Tout</button>
     <button class="tab" role="tab" data-act="tab" data-tab="notes">Notes <i id="cNotes"></i></button>
     <button class="tab" role="tab" data-act="tab" data-tab="tasks">Tâches <i id="cTasks"></i></button>
     <div class="grow"></div>
@@ -37,6 +38,7 @@
   <main id="list" aria-live="polite"></main>
 
   <footer id="foot">
+    <button class="chip" id="quickType" data-act="quick-type" hidden></button>
     <input id="quick" autocomplete="off" spellcheck="false" maxlength="300" aria-label="Ajout rapide">
     <button class="ib add" id="btnAdd" title="Nouveau (Ctrl+N)"></button>
   </footer>

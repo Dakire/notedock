@@ -2,6 +2,12 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.5
+- Nouvel onglet **Tout** (par défaut) : tâches ouvertes et notes sur la même page, sans changer d'onglet. Ajout rapide avec bascule Note/Tâche et préfixes `t:` (tâche), `n:` (note), `l:` (liste à cases, ex. `l: Courses: lait; pain`).
+- **Glisser-déposer** pour réordonner notes et tâches (aussi entre colonnes Kanban) ; équivalent clavier Alt+↑ / Alt+↓. Réglage « Tri des tâches » : manuel ou priorité puis échéance.
+- Données : schéma v2 (champ `order`), migration automatique depuis v1 en conservant l'ordre affiché.
+- Raccourcis Ctrl+1/2/3 (Tout / Notes / Tâches).
+
 ## 0.0.4
 - Correctif : un re-rendu (ex. re-collage de la fenêtre) ne fait plus perdre le focus clavier de la carte/du filtre sélectionné ; test e2e associé.
 

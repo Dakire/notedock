@@ -2,6 +2,7 @@ import { esc } from '../core/util.js';
 import { dueInfo } from '../core/dates.js';
 import { renderBody, progress } from '../core/markdown.js';
 import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeNoteCount } from '../core/filters.js';
+const ALL_TASK_LIMIT = 8;
 import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
@@ -23,19 +24,28 @@ function draw(state) {
   $('#cNotes').textContent = activeNoteCount(state);
   $('#cTasks').textContent = openTaskCount(state);
   $('#btnView').hidden = ui.tab !== 'tasks';
+  $('#quickType').hidden = ui.tab !== 'all';
+  $('#quickType').textContent = ui.quickType === 'task' ? '☑ Tâche' : '▤ Note';
+  $('#quickType').title = 'Type créé par la saisie rapide (préfixes : t: tâche · n: note · l: liste)';
   $('#btnView').innerHTML = ico(ui.view === 'list' ? 'board' : 'list');
   $('#btnView').title = ui.view === 'list' ? 'Passer en vue Kanban' : 'Passer en vue liste';
   $('#btnView').setAttribute('aria-label', $('#btnView').title);
-  $('#quick').placeholder = ui.tab === 'notes' ? 'Nouvelle note…  (Entrée) · #tag' : 'Nouvelle tâche…  #tag !1-3 @auj @dem @+3';
+  const kind = ui.tab === 'all' ? ui.quickType : ui.tab === 'notes' ? 'note' : 'task';
+  $('#quick').placeholder = (kind === 'note' ? 'Nouvelle note…  #tag' : 'Nouvelle tâche…  #tag !1-3 @auj @dem @+3') + (ui.tab === 'all' ? '  ·  t: n: l:' : '');
   $$('[data-dock]').forEach(b => { const on = b.dataset.dock === state.settings.dock; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#btnPin').classList.toggle('on', state.settings.alwaysOnTop);
   $('#btnPin').setAttribute('aria-pressed', state.settings.alwaysOnTop);
-  $('#filters').innerHTML = ui.tab === 'notes' ? notesFilters(state) : tasksFilters(state);
-  $('#list').innerHTML = ui.tab === 'notes' ? renderNotes(state) : renderTasks(state);
+  $('#filters').innerHTML = ui.tab === 'notes' ? notesFilters(state) : ui.tab === 'tasks' ? tasksFilters(state) : allFilters(state);
+  $('#list').innerHTML = ui.tab === 'notes' ? renderNotes(state) : ui.tab === 'tasks' ? renderTasks(state) : renderAll(state);
   labelize($('#filters'));
 }
 
 /* ---------- Notes ---------- */
+const noteCard = n => {
+  const short = n.body.length < 140 && n.body.split('\n').length < 6;
+  return `<article class="note c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${tagsHtml(n.tags)}</article>`;
+};
+const notesGrid = a => `<div class="masonry" data-zone="notes">${a.map(noteCard).join('')}</div>`;
 function notesFilters(state) {
   const tags = noteTags(state, ui.archive);
   return `<div class="chips" role="group" aria-label="Filtres">${chip('archive', '0', 'Notes', !ui.archive)}${chip('archive', '1', 'Archive', ui.archive)}<span class="sp"></span>${chip('tag', '', 'Tous', !ui.tag)}${tags.map(t => chip('tag', t, '#' + esc(t), ui.tag === t)).join('')}</div>`;
@@ -47,10 +57,7 @@ function renderNotes(state) {
     if (ui.q || ui.tag) return '<div class="empty"><b>Aucun résultat</b><span>Essaie un autre mot ou retire le filtre.</span></div>';
     return `<div class="empty"><b>${ui.archive ? 'Archive vide' : 'Aucune note'}</b><span>Tape dans le champ du bas puis Entrée,<br>ou clique sur +</span></div>`;
   }
-  return `<div class="masonry">${a.map(n => {
-    const short = n.body.length < 140 && n.body.split('\n').length < 6;
-    return `<article class="note c-${n.color}" tabindex="0" role="button" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${tagsHtml(n.tags)}</article>`;
-  }).join('')}</div>`;
+  return notesGrid(a);
 }
 
 /* ---------- Tâches ---------- */
@@ -74,7 +81,7 @@ function taskCard(state, t) {
     pr.t ? `<span class="badge">${ico('checksq')}${pr.d}/${pr.t}</span>` : '',
     ...t.tags.map(x => `<span class="badge">#${esc(x)}</span>`)
   ].join('');
-  return `<div class="task ${t.status}" tabindex="0" role="button" data-act="open-task" data-id="${t.id}" draggable="true">
+  return `<div class="task ${t.status}" tabindex="0" role="button" data-kind="task" data-act="open-task" data-id="${t.id}" draggable="true">
     <button class="chk" data-act="toggle-task" data-id="${t.id}" title="${t.status === 'done' ? 'Rouvrir' : 'Terminer'}" aria-pressed="${t.status === 'done'}">${ico('check')}</button>
     <div class="tmain"><div class="ttitle">${esc(t.title)}</div>${badges ? `<div class="tmeta">${badges}</div>` : ''}</div>
     ${t.status === 'todo' ? `<button class="ib go" data-act="start-task" data-id="${t.id}" title="Démarrer">${ico('play')}</button>` : ''}</div>`;
@@ -84,7 +91,7 @@ function renderTasks(state) {
   const all = visibleTasks(state, ui);
   if (ui.view === 'board') {
     return `<div class="board">${STATUS_LABELS.map(([k, l]) => {
-      const a = sortTasks(all.filter(t => t.status === k));
+      const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
       return `<div class="col" data-col="${k}"><div class="grp">${l} <b>${a.length}</b></div><div class="cards">${a.map(t => taskCard(state, t)).join('')}</div></div>`;
     }).join('')}</div>`;
   }
@@ -94,9 +101,33 @@ function renderTasks(state) {
   }
   if (ui.smart === 'open') {
     return STATUS_LABELS.slice(0, 2).reverse().map(([k, l]) => {
-      const a = sortTasks(all.filter(t => t.status === k));
+      const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
       return a.length ? `<div class="grp">${l} <b>${a.length}</b></div>${a.map(t => taskCard(state, t)).join('')}` : '';
     }).join('');
   }
-  return sortTasks(all).map(t => taskCard(state, t)).join('');
+  return sortTasks(all, state.settings.taskSort).map(t => taskCard(state, t)).join('');
+}
+
+/* ---------- Page unifiée « Tout » : tâches ouvertes + notes sur la même page ---------- */
+function allFilters(state) {
+  const tags = [...new Set([...state.notes.filter(n => !n.archived).flatMap(n => n.tags), ...state.tasks.filter(t => t.status !== 'done').flatMap(t => t.tags)])].sort();
+  if (!tags.length) return '';
+  return `<div class="chips" role="group" aria-label="Tags">${chip('tag', '', 'Tous', !ui.tag)}${tags.map(t => chip('tag', t, '#' + esc(t), ui.tag === t)).join('')}</div>`;
+}
+
+function renderAll(state) {
+  const tasks = sortTasks(visibleTasks(state, { ...ui, project: 'all', smart: 'open', view: 'list' }), state.settings.taskSort);
+  const notes = visibleNotes(state, { ...ui, archive: false });
+  if (!tasks.length && !notes.length) {
+    if (ui.q || ui.tag) return '<div class="empty"><b>Aucun résultat</b><span>Essaie un autre mot ou retire le filtre.</span></div>';
+    return '<div class="empty"><b>Rien ici pour l’instant</b><span>Tape dans le champ du bas puis Entrée.<br>Préfixes : <code>t:</code> tâche · <code>n:</code> note · <code>l:</code> liste</span></div>';
+  }
+  const shown = ui.allExpanded ? tasks : tasks.slice(0, ALL_TASK_LIMIT);
+  const more = tasks.length - shown.length;
+  const tasksHtml = tasks.length
+    ? `<div class="grp">Tâches <b>${tasks.length}</b></div><div data-zone="tasks">${shown.map(t => taskCard(state, t)).join('')}</div>` +
+      (more > 0 ? `<button class="more" data-act="expand-tasks">Afficher les ${more} autre${more > 1 ? 's' : ''}</button>` : (ui.allExpanded && tasks.length > ALL_TASK_LIMIT ? '<button class="more" data-act="expand-tasks">Réduire</button>' : ''))
+    : '';
+  const notesHtml = notes.length ? `<div class="grp">Notes <b>${notes.length}</b></div>${notesGrid(notes)}` : '';
+  return tasksHtml + notesHtml;
 }

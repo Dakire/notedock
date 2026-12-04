@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderBody, progress, toggleLine } from '../../src/renderer/js/core/markdown.js';
-import { parseQuick, parseTags } from '../../src/renderer/js/core/quick.js';
+import { parseQuick, parseTags, parseCapture } from '../../src/renderer/js/core/quick.js';
 import { isYmd, dueInfo, ymd } from '../../src/renderer/js/core/dates.js';
 import { sanitize, migrate, loadState, createSeed, SCHEMA_VERSION, WIDTH } from '../../src/renderer/js/core/schema.js';
+import { topOrder, moveInSequence, assignOrder, neighbor } from '../../src/renderer/js/core/order.js';
 import { visibleTasks, visibleNotes, sortTasks } from '../../src/renderer/js/core/filters.js';
 import { toMarkdown } from '../../src/renderer/js/core/export.js';
 
@@ -82,22 +83,23 @@ test('schema: roundtrip stable (seed -> JSON -> loadState)', () => {
 
 test('filtres: tâches par projet / smart / recherche, tri', () => {
   const S = { notes: [], projects: [], tasks: [
-    { id: '1', title: 'A', desc: '', project: 'p', status: 'todo', prio: 1, due: '2026-12-04', tags: [], created: 1 },
-    { id: '2', title: 'B réseau', desc: '', project: null, status: 'doing', prio: 3, due: null, tags: ['vpn'], created: 2 },
-    { id: '3', title: 'C', desc: '', project: 'p', status: 'done', prio: 0, due: '2026-12-01', tags: [], created: 3 }] };
+    { id: '1', title: 'A', desc: '', project: 'p', status: 'todo', prio: 1, due: '2026-12-04', tags: [], created: 1, order: 2 },
+    { id: '2', title: 'B réseau', desc: '', project: null, status: 'doing', prio: 3, due: null, tags: ['vpn'], created: 2, order: 1 },
+    { id: '3', title: 'C', desc: '', project: 'p', status: 'done', prio: 0, due: '2026-12-01', tags: [], created: 3, order: 0 }] };
   const ui = { project: 'all', smart: 'open', view: 'list', q: '', tag: null };
   const ids = u => visibleTasks(S, { ...ui, ...u }, D).map(t => t.id).sort().join();
   assert.equal(ids({}), '1,2'); assert.equal(ids({ smart: 'done' }), '3'); assert.equal(ids({ smart: 'today' }), '1');
   assert.equal(ids({ project: 'p', smart: 'all' }), '1,3'); assert.equal(ids({ project: 'none' }), '2');
   assert.equal(ids({ q: 'réseau' }), '2'); assert.equal(ids({ tag: 'vpn' }), '2');
   assert.equal(ids({ view: 'board' }), '1,2,3');
-  assert.deepEqual(sortTasks([...S.tasks]).map(t => t.id), ['2', '1', '3']);
+  assert.deepEqual(sortTasks([...S.tasks], 'smart').map(t => t.id), ['2', '1', '3']); // priorité puis échéance
+  assert.deepEqual(sortTasks([...S.tasks]).map(t => t.id), ['3', '2', '1']);          // ordre manuel (champ order)
 });
 test('filtres: notes épinglées d\'abord, archive séparée', () => {
   const S = { notes: [
-    { id: 'a', pinned: false, archived: false, updated: 9, title: '', body: '', tags: [] },
-    { id: 'b', pinned: true, archived: false, updated: 1, title: '', body: '', tags: [] },
-    { id: 'c', pinned: false, archived: true, updated: 5, title: '', body: '', tags: [] }] };
+    { id: 'a', pinned: false, archived: false, updated: 9, order: 0, title: '', body: '', tags: [] },
+    { id: 'b', pinned: true, archived: false, updated: 1, order: 5, title: '', body: '', tags: [] },
+    { id: 'c', pinned: false, archived: true, updated: 5, order: 1, title: '', body: '', tags: [] }] };
   assert.deepEqual(visibleNotes(S, { archive: false, q: '', tag: null }).map(n => n.id), ['b', 'a']);
   assert.deepEqual(visibleNotes(S, { archive: true, q: '', tag: null }).map(n => n.id), ['c']);
 });
@@ -105,4 +107,41 @@ test('export markdown', () => {
   const s = createSeed(D); const md = toMarkdown(s, D);
   assert.match(md, /### Infra/); assert.match(md, /- \[ \] Renouveler le certificat SSL — 2026-12-04 — P3 #ssl/); assert.match(md, /### Bienvenue/);
   assert.equal(ymd(D), '2026-12-04');
+});
+
+test('ordre manuel : déplacer avant/après, fin, voisin', () => {
+  const seq = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveInSequence(seq, 'd', 'a', false), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveInSequence(seq, 'a', 'c', true), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveInSequence(seq, 'b', null), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(moveInSequence(seq, 'b', 'zzz'), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(moveInSequence(seq, 'b', 'b', true), ['a', 'c', 'd', 'b']); // soi-même : fin, jamais de doublon
+  assert.equal(moveInSequence(seq, 'c', 'a').length, 4);
+  assert.deepEqual(neighbor(seq, 'a', -1), null); assert.deepEqual(neighbor(seq, 'd', 1), null);
+  assert.deepEqual(neighbor(seq, 'b', -1), { targetId: 'a', after: false });
+  assert.deepEqual(neighbor(seq, 'b', 1), { targetId: 'c', after: true });
+  const items = [{ id: 'a', order: 9 }, { id: 'b', order: 9 }, { id: 'x', order: 7 }];
+  assignOrder(items, ['b', 'a']); assert.deepEqual(items.map(i => i.order), [1, 0, 7]);
+  assert.equal(topOrder([{ order: 3 }, { order: -2 }]), -3); assert.equal(topOrder([]), 0);
+});
+test('migration v1 -> v2 : ordre visuel figé, rien de perdu', () => {
+  const v1 = { v: 1, notes: [{ id: 'n1', updated: 1, pinned: false }, { id: 'n2', updated: 9, pinned: false }, { id: 'n3', updated: 0, pinned: true }],
+    tasks: [{ id: 't2', created: 20 }, { id: 't1', created: 10 }], projects: [], settings: {} };
+  const { state, fixes } = loadState(JSON.stringify(v1));
+  assert.equal(state.v, SCHEMA_VERSION); assert.equal(fixes, 0);
+  assert.deepEqual([...state.notes].sort((a, b) => a.order - b.order).map(n => n.id), ['n3', 'n2', 'n1']);
+  assert.deepEqual([...state.tasks].sort((a, b) => a.order - b.order).map(t => t.id), ['t1', 't2']);
+  assert.equal(state.settings.taskSort, 'manual');
+});
+test('capture universelle : préfixes t: n: l: et défaut', () => {
+  const D2 = new Date(2026, 11, 4);
+  assert.deepEqual(parseCapture('t: Migrer le NAS #stockage !2 @dem', 'note', D2), { kind: 'task', title: 'Migrer le NAS', prio: 2, due: '2026-12-05', tags: ['stockage'] });
+  assert.equal(parseCapture('Acheter du café', 'task', D2).kind, 'task');
+  assert.equal(parseCapture('Idée', 'note', D2).kind, 'note');
+  assert.equal(parseCapture('n: truc', 'task', D2).kind, 'note');
+  const l = parseCapture('l: Courses: lait; pain; oeufs #maison', 'task', D2);
+  assert.deepEqual([l.kind, l.title, l.items, l.tags], ['list', 'Courses', ['lait', 'pain', 'oeufs'], ['maison']]);
+  const l2 = parseCapture('l: juste un titre', 'note', D2);
+  assert.deepEqual([l2.kind, l2.title, l2.items], ['list', 'juste un titre', []]);
+  assert.equal(parseCapture('thé: vert', 'note', D2).kind, 'note'); // "thé:" n'est pas un préfixe
 });

@@ -35,6 +35,7 @@ export function settingsHtml(st) {
     <div class="lbl">Couleur d’accent</div>
     <div class="s-top accents">${COLORS.map(c => `<button class="dot d-${c}${s.accent === c ? ' on' : ''}" data-setting="accent:${c}" title="Accent : ${c}" aria-pressed="${s.accent === c}"></button>`).join('')}</div>
     <div class="lbl">Densité</div>${seg('density', [['comfortable', 'Confortable'], ['compact', 'Compact']], s.density)}
+    <div class="lbl">Tri des tâches</div>${seg('taskSort', [['manual', 'Manuel (glisser-déposer)'], ['smart', 'Priorité puis échéance']], s.taskSort)}
     <div class="lbl">Taille du texte</div>${seg('fontSize', [['sm', 'Petit'], ['md', 'Normal'], ['lg', 'Grand']], s.fontSize)}
   </section>
 
@@ -72,7 +73,7 @@ export function settingsHtml(st) {
       <dt>Ctrl+Alt+Q</dt><dd>Capture rapide (global)</dd>
       <dt>Ctrl+N</dt><dd>Nouvelle note / tâche</dd>
       <dt>Ctrl+F</dt><dd>Rechercher</dd>
-      <dt>Ctrl+1 / Ctrl+2</dt><dd>Notes / Tâches</dd>
+      <dt>Ctrl+1 · 2 · 3</dt><dd>Tout · Notes · Tâches</dd>
       <dt>Ctrl+Entrée</dt><dd>Fermer l’éditeur</dd>
       <dt>Échap</dt><dd>Fermer / effacer la recherche</dd>
     </dl>

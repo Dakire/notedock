@@ -8,11 +8,12 @@ import { isYmd, ymd } from './dates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
 export const DOCKS = ['left', 'right', 'float'];
+export const TASK_SORTS = ['manual', 'smart'];
 export const DENSITIES = ['comfortable', 'compact'];
 export const FONT_SIZES = ['sm', 'md', 'lg'];
 export const LIMITS = { title: 300, text: 100000, tag: 40, tags: 20, name: 80, items: 50000 };
@@ -21,14 +22,23 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, openAtLogin: false,
-  autoUpdate: true
+  autoUpdate: true, taskSort: 'manual'
 });
 
-const MIGRATIONS = {}; // ex. { 1: data => ({ ...data, v: 2, /* ... */ }) }
+const byDefaultView = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updated || 0) - (a.updated || 0);
+const MIGRATIONS = {
+  // v1 -> v2 : ordre manuel. On fige l'ordre visuel actuel (notes : épinglées puis récentes ; tâches : création).
+  1: data => {
+    const notes = [...(Array.isArray(data.notes) ? data.notes : [])].filter(n => n && typeof n === 'object').sort(byDefaultView).map((n, order) => ({ ...n, order }));
+    const tasks = [...(Array.isArray(data.tasks) ? data.tasks : [])].filter(t => t && typeof t === 'object').sort((a, b) => (a.created || 0) - (b.created || 0)).map((t, order) => ({ ...t, order }));
+    return { ...data, v: 2, notes, tasks };
+  }
+};
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const oneOf = (v, list, def) => (list.includes(v) ? v : def);
 const bool = (v, def) => (typeof v === 'boolean' ? v : def);
+const ord = (v, i) => (Number.isFinite(v) ? v : i);
 const ts = (v, def) => (Number.isFinite(v) && v > 0 ? v : def);
 
 export function sanitizeSettings(raw) {
@@ -44,7 +54,8 @@ export function sanitizeSettings(raw) {
     alwaysOnTop: bool(s.alwaysOnTop, d.alwaysOnTop),
     autoHide: bool(s.autoHide, d.autoHide),
     openAtLogin: bool(s.openAtLogin, d.openAtLogin),
-    autoUpdate: bool(s.autoUpdate, d.autoUpdate)
+    autoUpdate: bool(s.autoUpdate, d.autoUpdate),
+    taskSort: oneOf(s.taskSort, TASK_SORTS, d.taskSort)
   };
 }
 
@@ -70,19 +81,19 @@ export function sanitize(raw) {
   }));
   const projectIds = new Set(projects.map(p => p.id));
 
-  const notes = list(raw.notes).map(n => ({
+  const notes = list(raw.notes).map((n, i) => ({
     id: takeId(n.id), title: str(n.title, LIMITS.title), body: str(n.body, LIMITS.text),
     color: oneOf(n.color, COLORS, 'yellow'), pinned: bool(n.pinned, false), archived: bool(n.archived, false),
-    tags: cleanTags(n.tags), created: ts(n.created, t0), updated: ts(n.updated, t0)
+    tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0)
   }));
 
-  const tasks = list(raw.tasks).map(t => {
+  const tasks = list(raw.tasks).map((t, i) => {
     const status = oneOf(t.status, STATUSES, 'todo');
     return {
       id: takeId(t.id), title: str(t.title, LIMITS.title), desc: str(t.desc, LIMITS.text),
       project: typeof t.project === 'string' && projectIds.has(t.project) ? t.project : null,
       status, prio: Number.isInteger(t.prio) ? clamp(t.prio, 0, 3) : 0,
-      due: isYmd(t.due) ? t.due : null, tags: cleanTags(t.tags),
+      due: isYmd(t.due) ? t.due : null, tags: cleanTags(t.tags), order: ord(t.order, i),
       created: ts(t.created, t0), updated: ts(t.updated, t0),
       completedAt: status === 'done' ? ts(t.completedAt, t0) : null
     };
@@ -118,13 +129,13 @@ export function createSeed(today = new Date()) {
   return {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], created: t, updated: t,
-      body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Réglages : ⚙'
+      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t,
+      body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue' }],
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], created: t, updated: t, completedAt: null
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null
     }]
   };
 }

@@ -174,3 +174,44 @@ test('journal : le fichier de log est créé', async () => {
   const dir = tmpDir(); const { app } = await launch(dir);
   try { assert.ok(fs.readFileSync(path.join(dir, 'logs', 'main.log'), 'utf8').includes(`NoteDock ${require('../../package.json').version} démarré`)); } finally { await closeApp(app); }
 });
+
+const dnd = (page, from, to, after) => page.evaluate(([f, t, aft]) => {
+  const dt = new DataTransfer();
+  const fire = (el, type, y) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y }));
+  const src = [...document.querySelectorAll('.note,.task')].find(c => c.textContent.includes(f));
+  const dst = [...document.querySelectorAll('.note,.task')].find(c => c.textContent.includes(t));
+  const r = dst.getBoundingClientRect(), y = aft ? r.bottom - 1 : r.top + 1;
+  fire(src, 'dragstart'); fire(dst, 'dragover', y); fire(dst, 'drop', y); fire(src, 'dragend');
+}, [from, to, after]);
+const titles = (page, sel) => page.$$eval(sel, els => els.map(e => e.textContent));
+
+test('page unifiée : note, tâche et liste créées sans changer d\'onglet', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.fill('#quick', 'Idée vrac'); await page.press('#quick', 'Enter');
+    await page.fill('#quick', 't: Appeler client !2'); await page.press('#quick', 'Enter');
+    await page.fill('#quick', 'l: Courses: lait; pain'); await page.press('#quick', 'Enter');
+    await expectCount(page, '.note', 1, 'Courses');
+    await expectCount(page, '.note', 1, 'Idée vrac');
+    await expectCount(page, '.task', 1, 'Appeler client');
+    await waitFor(() => { try { const d = readData(dir); return d.tasks.some(t => t.title === 'Appeler client' && t.prio === 2) && d.notes.some(n => n.body === '- [ ] lait\n- [ ] pain'); } catch { return false; } });
+  } finally { await closeApp(app); }
+});
+
+test('glisser-déposer : réordonner des notes, persisté ; Alt+↓ au clavier', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=notes]');
+    for (const t of ['Alpha', 'Bravo', 'Charlie']) { await page.fill('#quick', t); await page.press('#quick', 'Enter'); }
+    await expectCount(page, '.note', 4); // + note de bienvenue (épinglée)
+    const KEYS = ['Alpha', 'Bravo', 'Charlie'];
+    const order = async () => (await titles(page, '.note')).map(x => KEYS.find(k => x.includes(k))).filter(Boolean);
+    assert.deepEqual(await order(), ['Charlie', 'Bravo', 'Alpha']); // les plus récentes en haut
+    await dnd(page, 'Charlie', 'Alpha', true);
+    await waitFor(async () => (await order()).join() === 'Bravo,Alpha,Charlie');
+    await page.locator('.note', { hasText: 'Charlie' }).focus();
+    await page.keyboard.press('Alt+ArrowUp');
+    await waitFor(async () => (await order()).join() === 'Bravo,Charlie,Alpha');
+    await waitFor(() => { try { const d = readData(dir); return d.notes.filter(n => KEYS.includes(n.title)).sort((a, b) => a.order - b.order).map(n => n.title).join() === 'Bravo,Charlie,Alpha'; } catch { return false; } });
+  } finally { await closeApp(app); }
+});

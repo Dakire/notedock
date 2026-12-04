@@ -27,3 +27,22 @@ export function parseQuick(input, today = new Date()) {
 /** "infra, urgent  #db" -> ['infra','urgent','db'] */
 export const parseTags = v =>
   [...new Set(String(v).split(/[\s,]+/).map(x => x.replace(/^#/, '').toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 20);
+
+/**
+ * Capture universelle. Préfixes : `t:` tâche · `n:` note · `l:` liste (cases à cocher).
+ *   "t: Migrer le NAS #stockage !2 @dem"   -> tâche
+ *   "l: Courses: lait; pain; oeufs"        -> note-liste avec 3 cases
+ * Sans préfixe, `defaultKind` ('note' | 'task') s'applique.
+ */
+export function parseCapture(input, defaultKind = 'note', today = new Date()) {
+  const m = String(input).trim().match(/^(t|n|l)\s*:\s*(.*)$/is);
+  const kind = m ? { t: 'task', n: 'note', l: 'list' }[m[1].toLowerCase()] : defaultKind;
+  const text = m ? m[2] : String(input).trim();
+  const q = parseQuick(text, today);
+  if (kind !== 'list') return { kind, ...q };
+  const colon = q.title.indexOf(':');
+  const head = colon === -1 ? '' : q.title.slice(0, colon).trim();
+  const rest = colon === -1 ? q.title : q.title.slice(colon + 1);
+  const items = rest.split(/;/).map(x => x.trim()).filter(Boolean).slice(0, 200);
+  return { kind: 'list', title: colon === -1 && items.length <= 1 ? q.title : head, tags: q.tags, items: colon === -1 && items.length <= 1 ? [] : items, prio: 0, due: null };
+}

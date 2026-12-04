@@ -1,14 +1,16 @@
 import { now, uid } from './core/util.js';
 import { ymd } from './core/dates.js';
-import { parseQuick } from './core/quick.js';
+import { parseCapture } from './core/quick.js';
+import { topOrder } from './core/order.js';
 import { COLORS, loadState } from './core/schema.js';
 import { toMarkdown } from './core/export.js';
 import { toggleLine } from './core/markdown.js';
 import * as store from './store.js';
-import { $, $$, labelize } from './ui/dom.js';
+import { $, labelize } from './ui/dom.js';
 import { ico } from './ui/icons.js';
 import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
+import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab } from './ui/sheet.js';
 import { setContext, updateLine } from './ui/settings.js';
 import { toast, setBanner } from './ui/toast.js';
@@ -64,29 +66,31 @@ function refreshSettings(focusSel) {
 
 /* ---------- Actions de création ---------- */
 function newNote(open) {
-  const n = { id: uid(), title: '', body: '', color: COLORS[store.get().notes.length % COLORS.length], pinned: false, archived: false, tags: [], created: now(), updated: now() };
-  store.mutate(st => { st.notes.unshift(n); });
+  const n = { id: uid(), title: '', body: '', color: COLORS[store.get().notes.length % COLORS.length], pinned: false, archived: false, tags: [], order: topOrder(store.get().notes), created: now(), updated: now() };
+  store.mutate(st => { st.notes.push(n); });
   if (open) openSheet({ type: 'note', id: n.id });
   return n;
 }
 function newTask() {
   const st = store.get();
-  const t = { id: uid(), title: '', desc: '', project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: 0, due: null, tags: [], created: now(), updated: now(), completedAt: null };
+  const t = { id: uid(), title: '', desc: '', project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: 0, due: null, tags: [], order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null };
   store.mutate(s => { s.tasks.push(t); });
   openSheet({ type: 'task', id: t.id });
 }
+/** Saisie rapide : note, tâche ou liste (préfixes t: n: l:), selon l'onglet / le type choisi. */
 function quickAdd(open) {
   const input = $('#quick'), raw = input.value.trim();
   if (!raw) return;
-  const q = parseQuick(raw);
-  if (!q.title) return;
-  if (ui.tab === 'notes') {
-    const n = newNote(false);
-    store.mutate(() => { n.title = q.title; n.tags = q.tags; });
-    if (open) openSheet({ type: 'note', id: n.id });
-  } else {
+  const fallback = ui.tab === 'notes' ? 'note' : ui.tab === 'tasks' ? 'task' : ui.quickType;
+  const q = parseCapture(raw, fallback);
+  if (!q.title && !q.items?.length) return;
+  if (q.kind === 'task') {
     const pj = store.get().projects.some(p => p.id === ui.project) ? ui.project : null;
-    store.mutate(st => { st.tasks.push({ id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, created: now(), updated: now(), completedAt: null }); });
+    store.mutate(st => { st.tasks.push({ id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null }); });
+  } else {
+    const n = newNote(false);
+    store.mutate(() => { n.title = q.title; n.tags = q.tags; if (q.kind === 'list') n.body = (q.items.length ? q.items : ['']).map(i => `- [ ] ${i}`).join('\n'); });
+    if (open) openSheet({ type: 'note', id: n.id });
   }
   input.value = '';
 }
@@ -157,6 +161,8 @@ document.addEventListener('click', async e => {
   const id = a.dataset.id, v = a.dataset.v;
   switch (a.dataset.act) {
     case 'tab': ui.tab = a.dataset.tab; ui.tag = null; store.emit(); break;
+    case 'quick-type': ui.quickType = ui.quickType === 'note' ? 'task' : 'note'; store.emit(); $('#quick').focus(); break;
+    case 'expand-tasks': ui.allExpanded = !ui.allExpanded; store.emit(); break;
     case 'view': ui.view = ui.view === 'list' ? 'board' : 'list'; store.emit(); break;
     case 'smart': ui.smart = v; store.emit(); break;
     case 'project': ui.project = v; store.emit(); break;
@@ -175,24 +181,13 @@ document.addEventListener('click', async e => {
 document.addEventListener('input', e => { if (e.target.id === 'wRange') $('#wv').textContent = e.target.value; });
 document.addEventListener('change', e => { if (e.target.id === 'wRange') setSetting('width', Number(e.target.value)); });
 
-/* ---------- Glisser-déposer Kanban ---------- */
-let dragId = null;
-document.addEventListener('dragstart', e => { const t = e.target.closest?.('.task'); if (t) { dragId = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } });
-document.addEventListener('dragover', e => { const c = e.target.closest?.('.col'); if (c && dragId) { e.preventDefault(); $$('.col').forEach(x => x.classList.toggle('over', x === c)); } });
-document.addEventListener('drop', e => {
-  const c = e.target.closest?.('.col');
-  $$('.col').forEach(x => x.classList.remove('over'));
-  if (c && dragId) {
-    e.preventDefault();
-    store.mutate(st => { const t = st.tasks.find(x => x.id === dragId); if (t && t.status !== c.dataset.col) setStatus(t, c.dataset.col); });
-  }
-  dragId = null;
-});
-document.addEventListener('dragend', () => { dragId = null; $$('.col').forEach(x => x.classList.remove('over')); });
+/* ---------- Glisser-déposer (notes, tâches, Kanban) ---------- */
+initReorder();
 
 /* ---------- Clavier ---------- */
 document.addEventListener('keydown', e => {
   trapTab(e);
+  if (moveByKeyboard(e)) return;
   if (e.key === 'Escape') {
     if (ui.sheet) closeSheet();
     else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
@@ -200,8 +195,7 @@ document.addEventListener('keydown', e => {
   else if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); }
   else if (e.ctrlKey && e.key.toLowerCase() === 'n' && !ui.sheet) { e.preventDefault(); $('#btnAdd').click(); }
   else if (e.ctrlKey && e.key === ',') { e.preventDefault(); $('#btnSettings').click(); }
-  else if (e.ctrlKey && e.key === '1' && !ui.sheet) { ui.tab = 'notes'; store.emit(); }
-  else if (e.ctrlKey && e.key === '2' && !ui.sheet) { ui.tab = 'tasks'; store.emit(); }
+  else if (e.ctrlKey && ['1', '2', '3'].includes(e.key) && !ui.sheet) { ui.tab = ['all', 'notes', 'tasks'][Number(e.key) - 1]; ui.tag = null; store.emit(); }
   else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.note, .task')) { e.preventDefault(); e.target.click(); }
 });
 
@@ -209,7 +203,11 @@ document.addEventListener('keydown', e => {
 $('#btnPin').onclick = () => setSetting('alwaysOnTop', !store.get().settings.alwaysOnTop);
 $('#btnSettings').onclick = () => openSheet({ type: 'settings' });
 $('#btnHide').onclick = () => api.hide();
-$('#btnAdd').onclick = () => { if ($('#quick').value.trim()) quickAdd(true); else if (ui.tab === 'notes') newNote(true); else newTask(); };
+$('#btnAdd').onclick = () => {
+  if ($('#quick').value.trim()) return quickAdd(true);
+  const kind = ui.tab === 'notes' ? 'note' : ui.tab === 'tasks' ? 'task' : ui.quickType;
+  if (kind === 'note') newNote(true); else newTask();
+};
 $('#quick').onkeydown = e => { if (e.key === 'Enter') quickAdd(e.shiftKey); };
 let searchT;
 $('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim().toLowerCase(); store.emit(); }, 80); };
