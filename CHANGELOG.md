@@ -2,6 +2,9 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.4
+- Correctif : un re-rendu (ex. re-collage de la fenêtre) ne fait plus perdre le focus clavier de la carte/du filtre sélectionné ; test e2e associé.
+
 ## 0.0.3
 - Tests e2e : `shell.openExternal` simulé (un vrai `xdg-open` bloquait le runner CI), fermeture d'app bornée, test des URL externes refusées (file:, javascript:).
 - CI : délai maximal de 12 min sur l'étape e2e.

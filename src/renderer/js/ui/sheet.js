@@ -4,7 +4,7 @@ import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
 import * as store from '../store.js';
 import { ico } from './icons.js';
-import { $, $$, labelize, focusables } from './dom.js';
+import { $, $$, labelize, focusables, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { settingsHtml } from './settings.js';
 import { toast } from './toast.js';
@@ -16,8 +16,6 @@ let lastFocus = null; // sélecteur de l'élément qui avait le focus avant l'ou
 const getNote = id => store.get().notes.find(n => n.id === id);
 const getTask = id => store.get().tasks.find(t => t.id === id);
 const getProj = id => store.get().projects.find(p => p.id === id);
-
-const focusKey = el => (el && el.dataset && el.dataset.id ? `[data-act="${el.dataset.act}"][data-id="${el.dataset.id}"]` : el && el.id ? `#${el.id}` : null);
 
 export function openSheet(s) {
   lastFocus = focusKey(document.activeElement);

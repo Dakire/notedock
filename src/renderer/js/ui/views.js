@@ -3,7 +3,7 @@ import { dueInfo } from '../core/dates.js';
 import { renderBody, progress } from '../core/markdown.js';
 import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeNoteCount } from '../core/filters.js';
 import { ico } from './icons.js';
-import { $, $$, labelize } from './dom.js';
+import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 
 const tagsHtml = t => (t && t.length ? `<div class="tags">${t.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '');
@@ -11,6 +11,14 @@ const chip = (act, val, label, on, extra = '') =>
   `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}">${extra}${label}</button>`;
 
 export function render(state) {
+  // Le rendu remplace le DOM de la liste/des filtres : on retrouve ensuite l'élément qui avait le focus clavier.
+  const active = document.activeElement;
+  const key = active && active !== document.body && ($('#list').contains(active) || $('#filters').contains(active)) ? focusKey(active) : null;
+  draw(state);
+  if (key) { const el = $(key); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
+}
+
+function draw(state) {
   $$('.tab').forEach(b => { const on = b.dataset.tab === ui.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('#cNotes').textContent = activeNoteCount(state);
   $('#cTasks').textContent = openTaskCount(state);

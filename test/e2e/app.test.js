@@ -154,6 +154,10 @@ test('accessibilité : focus piégé dans la fiche, Échap ferme et rend le focu
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#sheet .sheet').count(), 0);
     assert.ok(await page.evaluate(() => document.activeElement.classList.contains('note')));
+    // Un re-rendu tardif (ex. settings:patch envoyé par le processus principal après un re-collage) ne doit pas voler le focus.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('settings:patch', { width: 400 }));
+    await new Promise(r => setTimeout(r, 300));
+    assert.ok(await page.evaluate(() => document.activeElement.classList.contains('note')), 'le focus doit survivre à un re-rendu');
   } finally { await closeApp(app); }
 });
 
