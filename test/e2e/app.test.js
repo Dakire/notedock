@@ -1,0 +1,170 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root } = require('./helpers');
+
+test('docking : collé à gauche, pleine hauteur, puis à droite, puis flottant', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    const wa = await workArea(app);
+    await waitFor(async () => (await bounds(app)).width === 400);
+    let b = await bounds(app);
+    assert.deepEqual([b.x, b.y, b.width, b.height], [wa.x, wa.y, 400, wa.height]);
+
+    await page.click('[data-dock=right]');
+    b = await waitFor(async () => { const x = await bounds(app); return x.x > wa.x ? x : null; });
+    assert.equal(b.x + b.width, wa.x + wa.width); assert.equal(b.height, wa.height);
+
+    await page.click('[data-dock=float]');
+    b = await waitFor(async () => { const x = await bounds(app); return x.height < wa.height ? x : null; });
+    assert.ok(b.width >= 300 && b.y >= wa.y);
+    await page.click('[data-dock=left]');
+    b = await waitFor(async () => { const x = await bounds(app); return x.height === wa.height && x.x === wa.x ? x : null; });
+    assert.equal(b.width, 400);
+  } finally { await app.close(); }
+});
+
+test('paramètres : largeur appliquée à la fenêtre et mémorisée', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('#btnSettings');
+    await page.locator('#wRange').evaluate(el => { el.value = '560'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await waitFor(async () => (await bounds(app)).width === 560);
+    await waitFor(() => { try { return readData(dir).settings.width === 560; } catch { return false; } });
+  } finally { await app.close(); }
+});
+
+test('thème / accent / densité : appliqués au DOM et persistés', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('#btnSettings');
+    await page.click('[data-setting="theme:light"]');
+    await page.click('[data-setting="accent:blue"]');
+    await page.click('[data-setting="density:compact"]');
+    const d = await page.evaluate(() => ({ ...document.documentElement.dataset }));
+    assert.equal(d.theme, 'light'); assert.equal(d.accent, 'blue'); assert.equal(d.density, 'compact');
+    await waitFor(() => { try { const s = readData(dir).settings; return s.theme === 'light' && s.accent === 'blue'; } catch { return false; } });
+  } finally { await app.close(); }
+});
+
+test('persistance : une note créée survit à la fermeture normale (flush à la sortie)', async () => {
+  const dir = tmpDir();
+  let r = await launch(dir);
+  await r.page.fill('#quick', 'Note persistée #e2e'); await r.page.press('#quick', 'Enter');
+  await r.page.fill('#quick', 'x'); await r.page.fill('#quick', '');
+  await r.app.close(); // sans attendre le debounce de 250 ms : le flush de fermeture doit tout écrire
+  assert.ok(readData(dir).notes.some(n => n.title === 'Note persistée' && n.tags.includes('e2e')));
+  r = await launch(dir);
+  try { assert.ok(await r.page.locator('.note', { hasText: 'Note persistée' }).count()); } finally { await r.app.close(); }
+});
+
+test('reprise sur corruption : fichier illisible -> sauvegarde restaurée, original conservé', async () => {
+  const dir = tmpDir();
+  const good = { v: 1, settings: { dock: 'left', width: 400 }, notes: [{ id: 'n1', title: 'Sauvée', body: '' }], projects: [], tasks: [] };
+  fs.writeFileSync(path.join(dir, 'data.json'), '{"v":1,"notes":[ CORROMPU');
+  fs.writeFileSync(path.join(dir, 'data.json.bak'), JSON.stringify(good));
+  const { app, page } = await launch(dir);
+  try {
+    assert.ok(await page.locator('.note', { hasText: 'Sauvée' }).count());
+    assert.match(await page.locator('#banner').innerText(), /restaur/i);
+    assert.ok(fs.readdirSync(dir).some(f => f.startsWith('data.corrupt-')));
+  } finally { await app.close(); }
+});
+
+test('données d\'une version future : lecture seule, fichier jamais écrasé', async () => {
+  const dir = tmpDir();
+  const future = JSON.stringify({ v: 999, notes: [{ id: 'z', title: 'Futur' }] });
+  fs.writeFileSync(path.join(dir, 'data.json'), future);
+  const { app, page } = await launch(dir);
+  try {
+    assert.match(await page.locator('#banner').innerText(), /plus récente/);
+    await page.fill('#quick', 'tentative'); await page.press('#quick', 'Enter');
+    await new Promise(r => setTimeout(r, 600));
+  } finally { await app.close(); }
+  assert.equal(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'), future);
+});
+
+test('sécurité : isolation du renderer, pas de navigation ni de nouvelle fenêtre', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    const r = await page.evaluate(() => ({ req: typeof require, proc: typeof process, api: Object.keys(window.api).sort().includes('save'), frozen: Object.isFrozen(window.api) }));
+    assert.deepEqual(r, { req: 'undefined', proc: 'undefined', api: true, frozen: true });
+    const before = page.url();
+    await page.evaluate(() => { location.href = 'https://example.com/'; });
+    await new Promise(r => setTimeout(r, 500));
+    assert.equal(page.url(), before);
+    await page.evaluate(() => window.open('https://example.com/'));
+    await new Promise(r => setTimeout(r, 500));
+    assert.equal(app.windows().length, 1);
+    const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]').content);
+    assert.match(csp, /default-src 'none'/); assert.doesNotMatch(csp, /unsafe-/);
+  } finally { await app.close(); }
+});
+
+test('XSS : un titre malveillant est affiché comme texte', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.fill('#quick', '<img src=x onerror=window.__pwn=1> <script>window.__pwn=1</script>'); await page.press('#quick', 'Enter');
+    await page.waitForSelector('.note h3');
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(await page.evaluate(() => window.__pwn), undefined);
+    assert.equal(await page.locator('.note h3 img').count(), 0);
+  } finally { await app.close(); }
+});
+
+test('parcours complet : tâche, projet, kanban, suppression + annulation', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=tasks]');
+    await page.click('[data-act=project-new]'); await page.fill('#pName', 'Homelab'); await page.click('[data-sa=psave]');
+    await page.fill('#quick', 'Installer Proxmox !3 @dem #infra'); await page.press('#quick', 'Enter');
+    await expectCount(page, '.task', 1, 'Installer Proxmox');
+    await page.locator('.task', { hasText: 'Installer Proxmox' }).locator('.go').click({ force: true });
+    await page.click('#btnView');
+    await expectCount(page, '.col[data-col=doing] .task', 1, 'Proxmox');
+    // Le glisser-déposer natif n'est pas pilotable par Playwright dans Electron : on émet les événements DnD.
+    await page.evaluate(() => {
+      const dt = new DataTransfer();
+      const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+      const task = document.querySelector('.col[data-col=doing] .task'), target = document.querySelector('.col[data-col=done] .cards');
+      fire(task, 'dragstart'); fire(target, 'dragover'); fire(target, 'drop'); fire(task, 'dragend');
+    });
+    await expectCount(page, '.col[data-col=done] .task', 1, 'Proxmox');
+    await page.locator('.task', { hasText: 'Proxmox' }).click();
+    await page.click('[data-sa=del]');
+    await expectCount(page, '.task', 0, 'Proxmox');
+    await page.click('[data-sa=undo]');
+    await expectCount(page, '.task', 1, 'Proxmox');
+  } finally { await app.close(); }
+});
+
+test('accessibilité : focus piégé dans la fiche, Échap ferme et rend le focus', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.locator('.note').first().focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#sheet .sheet').count(), 1);
+    for (let i = 0; i < 25; i++) await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => document.querySelector('#sheet .sheet').contains(document.activeElement)));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#sheet .sheet').count(), 0);
+    assert.ok(await page.evaluate(() => document.activeElement.classList.contains('note')));
+  } finally { await app.close(); }
+});
+
+test('instance unique : un second lancement se termine sans second processus fenêtré', async () => {
+  const dir = tmpDir(); const { app } = await launch(dir);
+  try {
+    const r = spawnSync(require('electron'), [root, '--no-sandbox'], { env: { ...process.env, NOTEDOCK_DATA_DIR: dir, NOTEDOCK_NO_SANDBOX: '1' }, timeout: 20000 });
+    assert.equal(r.status, 0);
+    assert.equal(app.windows().length, 1);
+  } finally { await app.close(); }
+});
+
+test('journal : le fichier de log est créé', async () => {
+  const dir = tmpDir(); const { app } = await launch(dir);
+  try { assert.match(fs.readFileSync(path.join(dir, 'logs', 'main.log'), 'utf8'), /NoteDock 0\.0\.1 démarré/); } finally { await app.close(); }
+});

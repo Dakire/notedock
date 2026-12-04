@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark" data-accent="yellow" data-density="comfortable" data-fs="md">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>NoteDock</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="brand"><span class="logo"></span>NoteDock</div>
+    <div class="grow"></div>
+    <div class="seg" id="dockSeg" role="group" aria-label="Position du panneau">
+      <button class="ib" data-dock="left" title="Docker à gauche"></button>
+      <button class="ib" data-dock="float" title="Fenêtre flottante"></button>
+      <button class="ib" data-dock="right" title="Docker à droite"></button>
+    </div>
+    <button class="ib" id="btnPin" title="Toujours au premier plan"></button>
+    <button class="ib" id="btnSettings" title="Paramètres (Ctrl+,)"></button>
+    <button class="ib" id="btnHide" title="Masquer dans la zone de notification (Ctrl+Alt+N pour rouvrir)"></button>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <nav id="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-act="tab" data-tab="notes">Notes <i id="cNotes"></i></button>
+    <button class="tab" role="tab" data-act="tab" data-tab="tasks">Tâches <i id="cTasks"></i></button>
+    <div class="grow"></div>
+    <button class="ib" id="btnView" data-act="view" hidden></button>
+  </nav>
+
+  <div class="searchrow"><span class="sicon"></span><input id="search" type="search" placeholder="Rechercher…  (Ctrl+F)" autocomplete="off" aria-label="Rechercher"></div>
+  <div id="filters"></div>
+  <main id="list" aria-live="polite"></main>
+
+  <footer id="foot">
+    <input id="quick" autocomplete="off" spellcheck="false" maxlength="300" aria-label="Ajout rapide">
+    <button class="ib add" id="btnAdd" title="Nouveau (Ctrl+N)"></button>
+  </footer>
+
+  <div id="sheet" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

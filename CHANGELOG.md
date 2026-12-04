@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.0.1
+Première version.
+- Notes (couleurs, épinglage, tags, archive, cases à cocher, blocs de code), tâches (projets, statuts, priorités, échéances, sous-tâches, Kanban), saisie rapide.
+- Panneau docké à gauche/droite (ou flottant), largeur réglable, masquage automatique, raccourcis globaux, zone de notification.
+- Paramètres : thème système/clair/sombre, accent, densité, taille du texte, fenêtre, données, mises à jour.
+- Mises à jour automatiques (electron-updater), sauvegardes automatiques, restauration après corruption.

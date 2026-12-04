@@ -1,0 +1,58 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { isTrustedSender } = require('./security');
+
+/** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
+function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow }) {
+  const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
+  const handle = (ch, fn) => ipcMain.handle(ch, (ev, ...a) => {
+    if (!trusted(ev)) { logger.warn('IPC refusé', ch); throw new Error('Expéditeur non autorisé'); }
+    return fn(ev, ...a);
+  });
+  const on = (ch, fn) => ipcMain.on(ch, (ev, ...a) => { if (trusted(ev)) fn(ev, ...a); else logger.warn('IPC refusé', ch); });
+  const safeName = (n, fallback) => path.basename(String(n || fallback)).replace(/[^\w.\- ]+/g, '_').slice(0, 100) || fallback;
+
+  handle('data:load', () => {
+    try { return takeInitialLoad() || storage.load(); } catch (e) { logger.error('load', e); return { text: null, source: null, recovered: false, error: String(e.message) }; }
+  });
+  handle('data:save', (_e, text) => {
+    try { storage.save(text); return { ok: true }; } catch (e) { logger.error('save', e); return { ok: false, error: String(e.message || e) }; }
+  });
+  handle('app:info', () => ({
+    version: app.getVersion(), electron: process.versions.electron, platform: process.platform,
+    packaged: app.isPackaged, dataDir: storage.dir, logFile: logger.file
+  }));
+  on('win:apply', (_e, s) => wm.apply(s));
+  on('win:hide', () => { const w = getWindow(); if (w) w.hide(); });
+  on('app:quit', () => requestQuit());
+  on('app:flushed', () => onFlushed());
+  on('shell:open', (_e, url) => openExternal(url));
+  on('shell:data', () => shell.showItemInFolder(storage.file));
+  on('shell:logs', () => shell.showItemInFolder(logger.file));
+  on('login:set', (_e, enabled) => {
+    if (!app.isPackaged) return; // jamais en développement : on n'enregistre pas electron.exe au démarrage
+    try { app.setLoginItemSettings({ openAtLogin: !!enabled }); } catch (e) { logger.warn('login item', e); }
+  });
+
+  handle('file:export', async (_e, name, content) => {
+    if (typeof content !== 'string' || content.length > storage.MAX_BYTES) throw new Error('Contenu invalide');
+    const r = await dialog.showSaveDialog(getWindow(), { defaultPath: safeName(name, 'notedock.txt') });
+    if (r.canceled || !r.filePath) return false;
+    fs.writeFileSync(r.filePath, content);
+    return true;
+  });
+  handle('file:import', async () => {
+    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    if (fs.statSync(r.filePaths[0]).size > storage.MAX_BYTES) throw new Error('Fichier trop volumineux');
+    return fs.readFileSync(r.filePaths[0], 'utf8');
+  });
+
+  handle('update:status', () => updater.getStatus());
+  handle('update:check', () => updater.check(true));
+  handle('update:install', () => installUpdate());
+  on('update:reschedule', () => updater.reschedule());
+}
+
+module.exports = { registerIpc };

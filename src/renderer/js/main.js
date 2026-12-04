@@ -1,0 +1,268 @@
+import { now, uid } from './core/util.js';
+import { ymd } from './core/dates.js';
+import { parseQuick } from './core/quick.js';
+import { COLORS, loadState } from './core/schema.js';
+import { toMarkdown } from './core/export.js';
+import { toggleLine } from './core/markdown.js';
+import * as store from './store.js';
+import { $, $$, labelize } from './ui/dom.js';
+import { ico } from './ui/icons.js';
+import { ui } from './ui/ui.js';
+import { render } from './ui/views.js';
+import { openSheet, closeSheet, renderSheet, sheetClick, trapTab } from './ui/sheet.js';
+import { setContext, updateLine } from './ui/settings.js';
+import { toast, setBanner } from './ui/toast.js';
+
+/* ---------- API : Electron, ou repli localStorage pour développer dans un navigateur ---------- */
+const fallback = {
+  load: async () => ({ text: localStorage.getItem('notedock'), source: 'main', recovered: false }),
+  save: async d => { localStorage.setItem('notedock', d); return { ok: true }; },
+  info: async () => ({ version: 'dev', electron: '-', platform: 'web', packaged: false }),
+  applyWindow() {}, setZoom() {}, syncSettings() {}, setLogin() {}, dockChanged() {}, hide() {}, quit() {}, flushed() {},
+  openData() {}, openLogs() {},
+  openExternal: u => window.open(u, '_blank', 'noopener'),
+  exportFile: async (name, content) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content])); a.download = name; a.click(); return true; },
+  importFile: () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => res(i.files[0] ? await i.files[0].text() : null); i.click(); }),
+  updateStatus: async () => ({ state: 'disabled', message: 'Indisponible dans le navigateur' }),
+  updateCheck: async () => ({ state: 'disabled' }), updateInstall: async () => {},
+  onSettings: () => () => {}, onQuick: () => () => {}, onFlush: () => () => {}, onUpdate: () => () => {}
+};
+const api = window.api || fallback;
+store.init(api);
+
+/* ---------- Apparence & fenêtre ---------- */
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+function applyAppearance() {
+  const s = store.get().settings, root = document.documentElement;
+  root.dataset.theme = (s.theme === 'system' ? mq.matches : s.theme === 'dark') ? 'dark' : 'light';
+  root.dataset.accent = s.accent;
+  root.dataset.density = s.density;
+  root.dataset.fs = s.fontSize;
+  api.setZoom({ sm: 0.92, md: 1, lg: 1.12 }[s.fontSize] || 1);
+}
+mq.addEventListener('change', () => { if (store.get() && store.get().settings.theme === 'system') applyAppearance(); });
+const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock: s.dock, width: s.width, alwaysOnTop: s.alwaysOnTop, autoHide: s.autoHide }); };
+
+const APPEARANCE = ['theme', 'accent', 'density', 'fontSize'];
+const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide'];
+function setSetting(key, value) {
+  store.mutate(st => { st.settings[key] = value; });
+  if (APPEARANCE.includes(key)) applyAppearance();
+  if (WINDOW.includes(key)) applyWin();
+  if (key === 'dock') api.dockChanged();
+  if (key === 'openAtLogin') api.setLogin(value);
+  if (key === 'autoUpdate') api.syncSettings({ autoUpdate: value });
+}
+/** Rerend les paramètres en conservant défilement et focus. */
+function refreshSettings(focusSel) {
+  if (!ui.sheet || ui.sheet.type !== 'settings') return;
+  const top = $('#sheet .sheet')?.scrollTop || 0;
+  renderSheet();
+  const sheet = $('#sheet .sheet'); if (sheet) sheet.scrollTop = top;
+  if (focusSel) $(focusSel)?.focus();
+}
+
+/* ---------- Actions de création ---------- */
+function newNote(open) {
+  const n = { id: uid(), title: '', body: '', color: COLORS[store.get().notes.length % COLORS.length], pinned: false, archived: false, tags: [], created: now(), updated: now() };
+  store.mutate(st => { st.notes.unshift(n); });
+  if (open) openSheet({ type: 'note', id: n.id });
+  return n;
+}
+function newTask() {
+  const st = store.get();
+  const t = { id: uid(), title: '', desc: '', project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: 0, due: null, tags: [], created: now(), updated: now(), completedAt: null };
+  store.mutate(s => { s.tasks.push(t); });
+  openSheet({ type: 'task', id: t.id });
+}
+function quickAdd(open) {
+  const input = $('#quick'), raw = input.value.trim();
+  if (!raw) return;
+  const q = parseQuick(raw);
+  if (!q.title) return;
+  if (ui.tab === 'notes') {
+    const n = newNote(false);
+    store.mutate(() => { n.title = q.title; n.tags = q.tags; });
+    if (open) openSheet({ type: 'note', id: n.id });
+  } else {
+    const pj = store.get().projects.some(p => p.id === ui.project) ? ui.project : null;
+    store.mutate(st => { st.tasks.push({ id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, created: now(), updated: now(), completedAt: null }); });
+  }
+  input.value = '';
+}
+const setStatus = (t, status) => { t.status = status; t.completedAt = status === 'done' ? now() : null; t.updated = now(); };
+
+/* ---------- Actions des paramètres ---------- */
+const stamp = () => ymd(new Date());
+const SETTINGS_ACTIONS = {
+  'update-check': () => { api.updateCheck(); },
+  'update-install': () => { api.updateInstall(); },
+  'open-data': () => api.openData(),
+  'open-logs': () => api.openLogs(),
+  quit: () => api.quit(),
+  async 'export-json'() { await store.flush(); if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(store.get(), null, 2))) toast.show('Export enregistré'); },
+  async 'export-md'() { if (await api.exportFile(`notedock-${stamp()}.md`, toMarkdown(store.get()))) toast.show('Export enregistré'); },
+  async import() {
+    let text;
+    try { text = await api.importFile(); } catch { return toast.show('Lecture du fichier impossible'); }
+    if (!text) return;
+    try {
+      const r = loadState(text);
+      if (r.newer) return toast.show('Fichier créé par une version plus récente de NoteDock');
+      if (!window.confirm(`Remplacer vos données actuelles par ${r.state.notes.length} notes, ${r.state.tasks.length} tâches et ${r.state.projects.length} projets ?\n(Vous pourrez annuler juste après.)`)) return;
+      store.replaceContent(r.state);
+      closeSheet();
+      toast.show('Import terminé', { undo: true });
+    } catch { toast.show('Fichier invalide : import annulé'); }
+  }
+};
+
+/* ---------- Clics (délégation) ---------- */
+document.addEventListener('click', async e => {
+  const link = e.target.closest('a[data-url]');
+  if (link) { e.preventDefault(); e.stopPropagation(); api.openExternal(link.dataset.url); return; }
+
+  const ck = e.target.closest('.ck');
+  const card = e.target.closest('.note');
+  if (ck && card) { // case à cocher directement sur la carte
+    e.preventDefault(); e.stopPropagation();
+    const line = Number(ck.dataset.line);
+    store.mutate(st => { const n = st.notes.find(x => x.id === card.dataset.id); if (n) { n.body = toggleLine(n.body, line); n.updated = now(); } });
+    return;
+  }
+
+  const bn = e.target.closest('[data-banner]');
+  if (bn) {
+    const id = bn.dataset.banner;
+    if (id === 'retry') store.retryNow();
+    else if (id === 'restart') api.updateInstall();
+    else if (id === 'dismiss') setBanner($('#banner').dataset.key, null);
+    return;
+  }
+
+  const set = e.target.closest('[data-setting]');
+  if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
+  const tg = e.target.closest('[data-toggle]');
+  if (tg) { const k = tg.dataset.toggle; setSetting(k, !store.get().settings[k]); refreshSettings(`[data-toggle="${k}"]`); return; }
+  const a2 = e.target.closest('[data-sa2]');
+  if (a2) { await SETTINGS_ACTIONS[a2.dataset.sa2]?.(); return; }
+
+  if (sheetClick(e)) return;
+
+  const dk = e.target.closest('[data-dock]');
+  if (dk) { setSetting('dock', dk.dataset.dock); return; }
+
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  const id = a.dataset.id, v = a.dataset.v;
+  switch (a.dataset.act) {
+    case 'tab': ui.tab = a.dataset.tab; ui.tag = null; store.emit(); break;
+    case 'view': ui.view = ui.view === 'list' ? 'board' : 'list'; store.emit(); break;
+    case 'smart': ui.smart = v; store.emit(); break;
+    case 'project': ui.project = v; store.emit(); break;
+    case 'project-new': openSheet({ type: 'project' }); break;
+    case 'project-edit': openSheet({ type: 'project', id }); break;
+    case 'archive': ui.archive = v === '1'; ui.tag = null; store.emit(); break;
+    case 'tag': ui.tag = v || null; store.emit(); break;
+    case 'open-note': openSheet({ type: 'note', id }); break;
+    case 'open-task': openSheet({ type: 'task', id }); break;
+    case 'toggle-task': e.stopPropagation(); store.mutate(st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
+    case 'start-task': e.stopPropagation(); store.mutate(st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;
+  }
+});
+
+/* Réglages : curseur de largeur */
+document.addEventListener('input', e => { if (e.target.id === 'wRange') $('#wv').textContent = e.target.value; });
+document.addEventListener('change', e => { if (e.target.id === 'wRange') setSetting('width', Number(e.target.value)); });
+
+/* ---------- Glisser-déposer Kanban ---------- */
+let dragId = null;
+document.addEventListener('dragstart', e => { const t = e.target.closest?.('.task'); if (t) { dragId = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } });
+document.addEventListener('dragover', e => { const c = e.target.closest?.('.col'); if (c && dragId) { e.preventDefault(); $$('.col').forEach(x => x.classList.toggle('over', x === c)); } });
+document.addEventListener('drop', e => {
+  const c = e.target.closest?.('.col');
+  $$('.col').forEach(x => x.classList.remove('over'));
+  if (c && dragId) {
+    e.preventDefault();
+    store.mutate(st => { const t = st.tasks.find(x => x.id === dragId); if (t && t.status !== c.dataset.col) setStatus(t, c.dataset.col); });
+  }
+  dragId = null;
+});
+document.addEventListener('dragend', () => { dragId = null; $$('.col').forEach(x => x.classList.remove('over')); });
+
+/* ---------- Clavier ---------- */
+document.addEventListener('keydown', e => {
+  trapTab(e);
+  if (e.key === 'Escape') {
+    if (ui.sheet) closeSheet();
+    else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
+  } else if (e.ctrlKey && e.key === 'Enter' && ui.sheet) closeSheet();
+  else if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); }
+  else if (e.ctrlKey && e.key.toLowerCase() === 'n' && !ui.sheet) { e.preventDefault(); $('#btnAdd').click(); }
+  else if (e.ctrlKey && e.key === ',') { e.preventDefault(); $('#btnSettings').click(); }
+  else if (e.ctrlKey && e.key === '1' && !ui.sheet) { ui.tab = 'notes'; store.emit(); }
+  else if (e.ctrlKey && e.key === '2' && !ui.sheet) { ui.tab = 'tasks'; store.emit(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.note, .task')) { e.preventDefault(); e.target.click(); }
+});
+
+/* ---------- Contrôles statiques ---------- */
+$('#btnPin').onclick = () => setSetting('alwaysOnTop', !store.get().settings.alwaysOnTop);
+$('#btnSettings').onclick = () => openSheet({ type: 'settings' });
+$('#btnHide').onclick = () => api.hide();
+$('#btnAdd').onclick = () => { if ($('#quick').value.trim()) quickAdd(true); else if (ui.tab === 'notes') newNote(true); else newTask(); };
+$('#quick').onkeydown = e => { if (e.key === 'Enter') quickAdd(e.shiftKey); };
+let searchT;
+$('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim().toLowerCase(); store.emit(); }, 80); };
+
+/* ---------- Robustesse ---------- */
+window.addEventListener('error', e => { console.error('Erreur renderer:', e.message, e.filename, e.lineno); toast.show('Erreur inattendue (voir le journal)'); });
+window.addEventListener('unhandledrejection', e => { console.error('Promesse rejetée:', e.reason && (e.reason.stack || e.reason.message || e.reason)); });
+window.addEventListener('pagehide', () => { store.flush(); });
+api.onFlush(async () => { await store.flush(); api.flushed(); });
+api.onQuick(() => { ui.sheet && closeSheet(); $('#quick').focus(); });
+api.onSettings(p => { store.mutate(st => { Object.assign(st.settings, p); }); applyAppearance(); });
+
+store.onStatus(s => {
+  if (s.kind === 'error') setBanner('save', { kind: 'error', text: `Sauvegarde impossible : ${s.message}. Nouvel essai automatique…`, actions: [{ id: 'retry', label: 'Réessayer' }] });
+  else if (s.kind === 'saved') setBanner('save', null);
+  else if (s.kind === 'readonly') toast.show('Mode lecture seule : modifications désactivées');
+});
+
+function onUpdate(u) {
+  setContext({ update: u });
+  if (u.state === 'ready') setBanner('update', { kind: 'update', text: `Mise à jour ${u.version} prête.`, actions: [{ id: 'restart', label: 'Redémarrer et installer' }], dismiss: true });
+  else setBanner('update', null);
+  if (ui.sheet && ui.sheet.type === 'settings') {
+    if (u.state === 'ready' || u.state === 'idle') refreshSettings();
+    else { const l = $('#updLine'); if (l) l.innerHTML = updateLine(u); }
+  }
+}
+
+/* ---------- Démarrage ---------- */
+async function boot() {
+  $('#dockSeg [data-dock=left]').innerHTML = ico('dockL');
+  $('#dockSeg [data-dock=float]').innerHTML = ico('float');
+  $('#dockSeg [data-dock=right]').innerHTML = ico('dockR');
+  $('#btnPin').innerHTML = ico('pin');
+  $('#btnSettings').innerHTML = ico('gear');
+  $('#btnHide').innerHTML = ico('hide');
+  $('#btnAdd').innerHTML = ico('plus');
+  $('.sicon').innerHTML = ico('search');
+
+  const [info, appInfo] = await Promise.all([store.load(), api.info().catch(() => null)]);
+  if (appInfo) setContext({ info: appInfo });
+  if (info.newer) setBanner('readonly', { kind: 'error', text: `Ces données viennent d’une version plus récente de NoteDock (format v${info.newer}). Mode lecture seule : mettez l’application à jour.` });
+  else if (info.unreadable) setBanner('readonly', { kind: 'error', text: 'Données illisibles : mode lecture seule pour ne rien écraser. Voir le dossier de données.' });
+  else if (info.recovered) setBanner('info', { kind: 'warn', text: 'Le fichier de données était corrompu : la dernière sauvegarde a été restaurée (l’ancien fichier est conservé).', dismiss: true });
+
+  applyAppearance();
+  applyWin();
+  api.syncSettings({ autoUpdate: store.get().settings.autoUpdate });
+  store.onRender(render);
+  render(store.get());
+  labelize(document);
+  api.onUpdate(onUpdate);
+  api.updateStatus().then(onUpdate).catch(() => {});
+  document.documentElement.dataset.ready = '1';
+}
+boot();

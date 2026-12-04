@@ -1,0 +1,35 @@
+'use strict';
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
+
+// Surface minimale exposée à la page. Aucun accès Node, aucun canal générique.
+const sub = (channel, cb) => {
+  const h = (_e, payload) => cb(payload);
+  ipcRenderer.on(channel, h);
+  return () => ipcRenderer.removeListener(channel, h);
+};
+
+contextBridge.exposeInMainWorld('api', Object.freeze({
+  load: () => ipcRenderer.invoke('data:load'),
+  save: text => ipcRenderer.invoke('data:save', text),
+  info: () => ipcRenderer.invoke('app:info'),
+  setZoom: f => { if (Number.isFinite(f)) webFrame.setZoomFactor(Math.min(1.5, Math.max(0.7, f))); },
+  applyWindow: s => ipcRenderer.send('win:apply', s),
+  syncSettings: s => ipcRenderer.send('settings:sync', s),
+  setLogin: on => ipcRenderer.send('login:set', !!on),
+  dockChanged: () => ipcRenderer.send('dock:changed'),
+  hide: () => ipcRenderer.send('win:hide'),
+  quit: () => ipcRenderer.send('app:quit'),
+  flushed: () => ipcRenderer.send('app:flushed'),
+  openExternal: url => ipcRenderer.send('shell:open', url),
+  openData: () => ipcRenderer.send('shell:data'),
+  openLogs: () => ipcRenderer.send('shell:logs'),
+  exportFile: (name, content) => ipcRenderer.invoke('file:export', name, content),
+  importFile: () => ipcRenderer.invoke('file:import'),
+  updateStatus: () => ipcRenderer.invoke('update:status'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
+  onSettings: cb => sub('settings:patch', cb),
+  onQuick: cb => sub('quick', cb),
+  onFlush: cb => sub('app:flush', cb),
+  onUpdate: cb => sub('update:status', cb)
+}));

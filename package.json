@@ -1,23 +1,109 @@
 {
   "name": "notedock",
+  "productName": "NoteDock",
   "version": "0.0.1",
-  "description": "Notes + tâches + projets, dockable sur le bord de l'écran",
-  "main": "main.js",
+  "description": "Notes, tâches et projets dans un panneau dockable sur le bord de l'écran",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Dakire",
+  "main": "src/main/index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "start": "electron .",
-    "check": "node scripts/check.js",
-    "dist": "electron-builder"
+    "build:renderer": "node scripts/build-renderer.js",
+    "dev": "node scripts/build-renderer.js --dev && electron .",
+    "start": "npm run build:renderer && electron .",
+    "lint": "eslint .",
+    "test": "node --test \"test/unit/*.test.*js\"",
+    "test:e2e": "npm run build:renderer && node --test --test-concurrency=1 --test-timeout=120000 \"test/e2e/*.test.js\"",
+    "check": "npm run lint && npm test",
+    "dist": "npm run build:renderer && electron-builder --publish never",
+    "dist:dir": "npm run build:renderer && electron-builder --dir --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   },
   "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "@eslint/js": "^9.17.0",
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.17.0",
+    "globals": "^15.14.0",
+    "playwright-core": "^1.49.1"
   },
   "build": {
     "appId": "dev.notedock.app",
     "productName": "NoteDock",
-    "files": ["main.js", "preload.js", "renderer/**", "assets/**"],
-    "win": { "target": ["nsis", "portable"], "icon": "assets/icon.png" },
-    "linux": { "target": ["AppImage"], "category": "Office", "icon": "assets/icon.png" },
-    "mac": { "target": ["dmg"], "category": "public.app-category.productivity" }
+    "copyright": "NoteDock",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/main/**",
+      "src/preload/**",
+      "build/renderer/**",
+      "assets/**",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "src/main/index.js"
+    },
+    "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Dakire",
+        "repo": "notedock",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "NoteDock-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "NoteDock-${version}-portable.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "assets/icon.png",
+      "artifactName": "NoteDock-${version}-linux.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "assets/icon.png",
+      "artifactName": "NoteDock-${version}-mac-${arch}.${ext}"
+    },
+    "afterPack": "scripts/after-pack.js"
   }
 }

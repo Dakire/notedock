@@ -1,0 +1,96 @@
+'use strict';
+const path = require('path');
+const { app, BrowserWindow, Menu, Tray, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session } = require('electron');
+const { createLogger } = require('./logger');
+const { createStorage } = require('./storage');
+const { createWindowManager } = require('./window');
+const { createTray } = require('./tray');
+const { createUpdater } = require('./updater');
+const { registerIpc } = require('./ipc');
+const { hardenApp } = require('./security');
+
+// --- Configuration d'environnement (tests / CI) : à faire AVANT le verrou d'instance ---
+if (process.env.NOTEDOCK_DATA_DIR) app.setPath('userData', process.env.NOTEDOCK_DATA_DIR);
+if (process.env.NOTEDOCK_NO_SANDBOX) app.commandLine.appendSwitch('no-sandbox');
+app.setName('NoteDock');
+if (process.platform === 'win32') app.setAppUserModelId('dev.notedock.app');
+
+const userData = app.getPath('userData');
+const logger = createLogger(path.join(userData, 'logs'), { echo: !!process.env.NOTEDOCK_LOG_STDERR });
+process.on('uncaughtException', e => logger.error('uncaughtException', e));
+process.on('unhandledRejection', e => logger.error('unhandledRejection', e));
+
+if (!app.requestSingleInstanceLock()) {
+  logger.info('seconde instance : arrêt');
+  app.quit();
+} else {
+  boot();
+}
+
+function boot() {
+  const root = path.join(__dirname, '..', '..');
+  const rendererDir = path.join(root, 'build', 'renderer');
+  const iconPath = path.join(root, 'assets', 'icon.png');
+  const storage = createStorage(userData, { logger });
+  const { openExternal } = hardenApp({ app, session, shell, logger });
+
+  // Réglages fenêtre lus avant la création pour éviter tout "saut" au démarrage.
+  // Une seule lecture au démarrage (elle peut déclencher une restauration) : le renderer reçoit ce même résultat.
+  let initialLoad = null, saved = {};
+  try { initialLoad = storage.load(); if (initialLoad.text) saved = JSON.parse(initialLoad.text).settings || {}; } catch (e) { logger.warn('lecture initiale', e); }
+  const takeInitialLoad = () => { const r = initialLoad; initialLoad = null; return r; };
+
+  const send = (ch, payload) => { const w = wm.win; if (w && !w.isDestroyed()) w.webContents.send(ch, payload); };
+  const wm = createWindowManager({
+    BrowserWindow, screen, logger,
+    paths: { html: path.join(rendererDir, 'index.html'), preload: path.join(__dirname, '..', 'preload', 'index.js'), icon: iconPath },
+    initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide },
+    onPatch: p => { send('settings:patch', p); if (trayCtl) trayCtl.refresh(); }
+  });
+  let trayCtl = null;
+  let autoUpdate = saved.autoUpdate !== false;
+  const updater = createUpdater({ app, logger, send: s => send('update:status', s), getAutoUpdate: () => autoUpdate });
+
+  /* ---- Fermeture : on laisse le renderer écrire ses dernières modifications ---- */
+  let flushing = false, flushed = false, flushTimer = null;
+  const finishFlush = () => { clearTimeout(flushTimer); flushed = true; app.quit(); };
+  app.on('before-quit', e => {
+    wm.setQuitting();
+    if (flushed || flushing || !wm.win || wm.win.isDestroyed()) return;
+    e.preventDefault();
+    flushing = true;
+    send('app:flush');
+    flushTimer = setTimeout(() => { logger.warn('flush renderer : délai dépassé'); finishFlush(); }, 2500);
+  });
+  const requestQuit = () => app.quit();
+  const installUpdate = () => new Promise(resolve => {
+    wm.setQuitting();
+    if (flushed || !wm.win || wm.win.isDestroyed()) { updater.install(); return resolve(); }
+    send('app:flush');
+    const t = setTimeout(done, 2500);
+    ipcMain.once('app:flushed', done);
+    function done() { clearTimeout(t); flushed = true; updater.install(); resolve(); }
+  });
+
+  registerIpc({
+    ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,
+    onFlushed: () => { if (flushing) finishFlush(); },
+    requestQuit, installUpdate, getWindow: () => wm.win
+  });
+  ipcMain.on('settings:sync', (_e, s) => { if (s && typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } });
+
+  app.on('second-instance', () => wm.show());
+  app.on('window-all-closed', () => { /* l'app reste dans la zone de notification */ });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); wm.dispose(); updater.stop(); });
+
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    wm.create();
+    try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit }); } catch (e) { logger.warn('zone de notification indisponible', e); }
+    if (trayCtl) ipcMain.on('dock:changed', () => trayCtl.refresh());
+    const reg = (accel, fn) => { try { if (!globalShortcut.register(accel, fn)) logger.warn('raccourci déjà utilisé', accel); } catch (e) { logger.warn('raccourci', accel, e); } };
+    reg('CommandOrControl+Alt+N', () => wm.toggle());
+    reg('CommandOrControl+Alt+Q', () => { wm.show(); send('quick'); });
+    logger.info(`NoteDock ${app.getVersion()} démarré (electron ${process.versions.electron}, ${process.platform})`);
+  });
+}

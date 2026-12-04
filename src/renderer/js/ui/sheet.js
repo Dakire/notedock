@@ -1,0 +1,248 @@
+import { esc, now, uid } from '../core/util.js';
+import { ymd, addDays } from '../core/dates.js';
+import { parseTags } from '../core/quick.js';
+import { COLORS } from '../core/schema.js';
+import * as store from '../store.js';
+import { ico } from './icons.js';
+import { $, $$, labelize, focusables } from './dom.js';
+import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
+import { settingsHtml } from './settings.js';
+import { toast } from './toast.js';
+import { render } from './views.js';
+
+let draftColor = 'blue';
+let lastFocus = null; // sélecteur de l'élément qui avait le focus avant l'ouverture
+
+const getNote = id => store.get().notes.find(n => n.id === id);
+const getTask = id => store.get().tasks.find(t => t.id === id);
+const getProj = id => store.get().projects.find(p => p.id === id);
+
+const focusKey = el => (el && el.dataset && el.dataset.id ? `[data-act="${el.dataset.act}"][data-id="${el.dataset.id}"]` : el && el.id ? `#${el.id}` : null);
+
+export function openSheet(s) {
+  lastFocus = focusKey(document.activeElement);
+  ui.sheet = s;
+  renderSheet();
+}
+
+export function closeSheet() {
+  const s = ui.sheet;
+  if (!s) return;
+  // Une note/tâche laissée vide est supprimée silencieusement.
+  if (s.type === 'note') { const n = getNote(s.id); if (n && !n.title.trim() && !n.body.trim()) store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); }
+  if (s.type === 'task') { const t = getTask(s.id); if (t && !t.title.trim()) store.mutate(st => { st.tasks = st.tasks.filter(x => x !== t); }); }
+  ui.sheet = null;
+  renderSheet();
+  render(store.get()); // rendu immédiat pour pouvoir rendre le focus à l'élément d'origine
+  if (lastFocus) $(lastFocus)?.focus();
+}
+
+export function renderSheet() {
+  const el = $('#sheet'), s = ui.sheet;
+  if (!s) { el.hidden = true; el.innerHTML = ''; return; }
+  const st = store.get();
+  let html;
+  if (s.type === 'note') html = noteSheet(getNote(s.id));
+  else if (s.type === 'task') html = taskSheet(st, getTask(s.id));
+  else if (s.type === 'settings') html = settingsHtml(st);
+  else html = projectSheet(s.id ? getProj(s.id) : null);
+  el.innerHTML = `<div class="backdrop" data-sa="close"></div>${html}`;
+  el.hidden = false;
+  labelize(el);
+  wire();
+  const first = $('.s-title', el) || $('#pName', el);
+  if (first && !first.value) first.focus(); else $('.sheet', el).focus();
+}
+
+/** Garde le focus clavier dans la fiche ouverte. */
+export function trapTab(e) {
+  if (e.key !== 'Tab' || !ui.sheet) return;
+  const f = focusables($('#sheet .sheet'));
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement.classList.contains('sheet'))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+/* ---------- gabarits ---------- */
+const dots = cur => COLORS.map(c => `<button class="dot d-${c}${c === cur ? ' on' : ''}" data-color="${c}" title="Couleur : ${c}" aria-pressed="${c === cur}"></button>`).join('');
+const tools = () => `<div class="s-tools" role="toolbar" aria-label="Mise en forme">
+  <button class="ib" data-ins="check" title="Case à cocher">${ico('checksq')}</button>
+  <button class="ib" data-ins="bullet" title="Puce">${ico('bullet')}</button>
+  <button class="ib" data-ins="head" title="Titre">${ico('head')}</button>
+  <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button></div>`;
+
+function noteSheet(n) {
+  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
+  <div class="s-top">${dots(n.color)}<span class="grow"></span>
+    <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
+    <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
+    <button class="ib danger" data-sa="del" title="Supprimer">${ico('trash')}</button>
+    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
+  <input class="s-title" placeholder="Titre" maxlength="300" value="${esc(n.title)}" aria-label="Titre">
+  ${tools()}
+  <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(n.body)}</textarea>
+  <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags"></div>`;
+}
+
+function taskSheet(st, t) {
+  const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Édition de la tâche" tabindex="-1">
+  <div class="s-top"><span class="grow"></span>
+    <button class="ib danger" data-sa="del" title="Supprimer">${ico('trash')}</button>
+    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
+  <input class="s-title" placeholder="Titre de la tâche" maxlength="300" value="${esc(t.title)}" aria-label="Titre">
+  <div class="lbl">Statut</div>${seg('status', STATUS_LABELS, t.status)}
+  <div class="lbl">Priorité</div>${seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio)}
+  <div class="lbl">Échéance</div>
+  <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="Échéance">
+    <div class="segb"><button data-due="0">Auj.</button><button data-due="1">Dem.</button><button data-due="7">+7j</button><button data-due="x" title="Retirer l’échéance">✕</button></div></div>
+  <div class="lbl">Projet</div>
+  <select id="sProj" aria-label="Projet"><option value="">Boîte de réception</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+  <div class="lbl">Description / sous-tâches</div>
+  ${tools()}
+  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches)">${esc(t.desc)}</textarea>
+  <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags"></div>`;
+}
+
+function projectSheet(p) {
+  const cur = p ? p.color : COLORS[store.get().projects.length % COLORS.length];
+  draftColor = cur;
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Projet" tabindex="-1"><div class="s-top"><b>${p ? 'Modifier le projet' : 'Nouveau projet'}</b><span class="grow"></span>
+    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
+  <input class="s-in" id="pName" maxlength="80" placeholder="Nom du projet" value="${esc(p ? p.name : '')}" aria-label="Nom du projet">
+  <div class="s-top" id="pDots">${dots(cur)}</div>
+  <div class="row">${p ? '<button class="btn danger" data-sa="del">Supprimer</button>' : ''}<span class="grow"></span><button class="btn primary" data-sa="psave">Enregistrer</button></div></div>`;
+}
+
+/* ---------- liaison des champs ---------- */
+function wire() {
+  const s = ui.sheet, el = $('#sheet');
+  if (s.type === 'settings') return;
+  if (s.type === 'project') {
+    $('#pName').addEventListener('keydown', e => { if (e.key === 'Enter') saveProject(); });
+    return;
+  }
+  const isNote = s.type === 'note';
+  const find = () => (isNote ? getNote(s.id) : getTask(s.id));
+  const field = isNote ? 'body' : 'desc';
+  const edit = fn => store.mutate(() => { const o = find(); if (o) { fn(o); o.updated = now(); } });
+  $('.s-title', el).oninput = e => edit(o => { o.title = e.target.value; });
+  const ta = $('.s-body', el);
+  ta.oninput = () => edit(o => { o[field] = ta.value; });
+  ta.onkeydown = e => listKeys(e, ta);
+  $('.s-tags', el).oninput = e => edit(o => { o.tags = parseTags(e.target.value); });
+  if (!isNote) {
+    $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
+    $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
+  }
+}
+
+/** Entrée prolonge les listes/cases ; Tab indente. */
+function listKeys(e, ta) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && ta.selectionStart === ta.selectionEnd) {
+    const pos = ta.selectionStart, start = ta.value.lastIndexOf('\n', pos - 1) + 1, line = ta.value.slice(start, pos);
+    const m = line.match(/^(\s*)(- \[[ xX]\] |- |\* |\d+\. )(.*)$/);
+    if (m) {
+      e.preventDefault();
+      if (!m[3].trim()) ta.setRangeText('', start, pos, 'end'); // ligne vide : on sort de la liste
+      else {
+        const mark = m[2].startsWith('- [') ? '- [ ] ' : /^\d+\./.test(m[2]) ? `${parseInt(m[2], 10) + 1}. ` : m[2];
+        ta.setRangeText('\n' + m[1] + mark, pos, pos, 'end');
+      }
+      ta.dispatchEvent(new Event('input'));
+    }
+  } else if (e.key === 'Tab' && !e.shiftKey) {
+    e.preventDefault();
+    ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
+    ta.dispatchEvent(new Event('input'));
+  }
+}
+
+function insertTool(kind) {
+  const ta = $('#sheet .s-body'); if (!ta) return;
+  const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+  if (kind === 'code') {
+    const sel = v.slice(a, b), pre = a > 0 && v[a - 1] !== '\n' ? '\n' : '';
+    ta.setRangeText(`${pre}\`\`\`\n${sel}\n\`\`\`\n`, a, b, 'end');
+    const p = a + pre.length + 4; ta.setSelectionRange(p, p + sel.length);
+  } else {
+    const prefix = { check: '- [ ] ', bullet: '- ', head: '## ' }[kind];
+    const start = v.lastIndexOf('\n', a - 1) + 1;
+    ta.setRangeText(prefix, start, start, 'end');
+    ta.setSelectionRange(a + prefix.length, b + prefix.length);
+  }
+  ta.focus();
+  ta.dispatchEvent(new Event('input'));
+}
+
+function saveProject() {
+  const name = $('#pName').value.trim();
+  if (!name) { $('#pName').focus(); return; }
+  const id = ui.sheet.id;
+  store.mutate(st => {
+    if (id) { const p = st.projects.find(x => x.id === id); if (p) { p.name = name; p.color = draftColor; } }
+    else { const p = { id: uid(), name, color: draftColor }; st.projects.push(p); ui.project = p.id; }
+  });
+  ui.sheet = null; renderSheet(); store.emit();
+}
+
+/** Gère les clics propres aux fiches. Renvoie true si l'événement a été traité. */
+export function sheetClick(e) {
+  const sa = e.target.closest('[data-sa]');
+  const s = ui.sheet;
+  if (sa) { handleAction(sa.dataset.sa); return true; }
+  if (!s) return false;
+  const col = e.target.closest('[data-color]');
+  if (col) {
+    if (s.type === 'project') { draftColor = col.dataset.color; $$('#pDots .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); }); return true; }
+    if (s.type === 'note') {
+      store.mutate(() => { const n = getNote(s.id); n.color = col.dataset.color; n.updated = now(); });
+      $('#sheet .sheet').className = `sheet c-${col.dataset.color}`;
+      $$('#sheet .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); });
+      return true;
+    }
+  }
+  const ins = e.target.closest('[data-ins]');
+  if (ins) { insertTool(ins.dataset.ins); return true; }
+  const set = e.target.closest('[data-set]');
+  if (set && s.type === 'task') {
+    const [k, v] = set.dataset.set.split(':');
+    store.mutate(() => {
+      const t = getTask(s.id);
+      if (k === 'status') { t.status = v; t.completedAt = v === 'done' ? now() : null; } else t[k] = Number(v);
+      t.updated = now();
+    });
+    renderSheet();
+    return true;
+  }
+  const due = e.target.closest('[data-due]');
+  if (due && s.type === 'task') {
+    const v = due.dataset.due;
+    store.mutate(() => { const t = getTask(s.id); t.due = v === 'x' ? null : ymd(addDays(new Date(), Number(v))); t.updated = now(); $('#sDue').value = t.due || ''; });
+    return true;
+  }
+  return false;
+}
+
+function handleAction(act) {
+  const s = ui.sheet;
+  if (act === 'close') return closeSheet();
+  if (act === 'psave') return saveProject();
+  if (act === 'undo') { if (store.undo()) { toast.hide(); } return; }
+  if (!s) return;
+  const finish = msg => { ui.sheet = null; renderSheet(); store.emit(); toast.show(msg, { undo: true }); };
+  if (s.type === 'note') {
+    const n = getNote(s.id);
+    if (act === 'pin') { store.mutate(() => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
+    if (act === 'archive') { store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
+    if (act === 'del') { store.snapshot(); store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); finish('Note supprimée'); }
+  } else if (s.type === 'task' && act === 'del') {
+    store.snapshot(); store.mutate(st => { st.tasks = st.tasks.filter(x => x.id !== s.id); }); finish('Tâche supprimée');
+  } else if (s.type === 'project' && act === 'del') {
+    store.snapshot();
+    store.mutate(st => { st.tasks.forEach(t => { if (t.project === s.id) t.project = null; }); st.projects = st.projects.filter(p => p.id !== s.id); });
+    ui.project = 'all';
+    finish('Projet supprimé (tâches conservées)');
+  }
+}
