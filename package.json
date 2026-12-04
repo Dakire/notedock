@@ -1,6 +1,6 @@
 {
   "name": "notedock",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "description": "Notes + tâches + projets, dockable sur le bord de l'écran",
   "main": "main.js",
   "scripts": {
