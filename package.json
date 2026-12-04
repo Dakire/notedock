@@ -1,0 +1,22 @@
+{
+  "name": "notedock",
+  "version": "1.0.0",
+  "description": "Notes + tâches + projets, dockable sur le bord de l'écran",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.notedock.app",
+    "productName": "NoteDock",
+    "files": ["main.js", "preload.js", "renderer/**", "assets/**"],
+    "win": { "target": ["nsis", "portable"], "icon": "assets/icon.png" },
+    "linux": { "target": ["AppImage"], "category": "Office", "icon": "assets/icon.png" },
+    "mac": { "target": ["dmg"], "category": "public.app-category.productivity" }
+  }
+}
