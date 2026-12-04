@@ -15,8 +15,8 @@
     "dev": "node scripts/build-renderer.js --dev && electron .",
     "start": "npm run build:renderer && electron .",
     "lint": "eslint .",
-    "test": "node --test \"test/unit/*.test.*js\"",
-    "test:e2e": "npm run build:renderer && node --test --test-concurrency=1 --test-timeout=120000 \"test/e2e/*.test.js\"",
+    "test": "node scripts/run-tests.js unit",
+    "test:e2e": "npm run build:renderer && node scripts/run-tests.js e2e --test-concurrency=1 --test-timeout=120000",
     "check": "npm run lint && npm test",
     "dist": "npm run build:renderer && electron-builder --publish never",
     "dist:dir": "npm run build:renderer && electron-builder --dir --publish never"
