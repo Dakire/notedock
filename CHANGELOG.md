@@ -1,5 +1,11 @@
 # Changelog
 
+Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
+
+## 0.0.2
+- CI : lanceur de tests compatible Node 20 ; test du journal indépendant de la version.
+- CI : la release (tag + binaires Windows/Linux/macOS + SHA256) est créée automatiquement quand la version de `package.json` change sur `main`, une fois les builds verts.
+
 ## 0.0.1
 Première version.
 - Notes (couleurs, épinglage, tags, archive, cases à cocher, blocs de code), tâches (projets, statuts, priorités, échéances, sous-tâches, Kanban), saisie rapide.

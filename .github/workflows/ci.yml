@@ -81,23 +81,48 @@ jobs:
             dist/latest*.yml
 
   release:
+    # Déclenché par un push sur main (ou un tag poussé à la main) : la CI crée elle-même le tag vX.Y.Z
+    # la première fois qu'une version de package.json est vue, une fois tous les builds verts.
     name: Publier la release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Le tag doit correspondre à la version de package.json
+      - name: Version et existence du tag
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           v="v$(node -p "require('./package.json').version")"
-          if [ "$v" != "$GITHUB_REF_NAME" ]; then echo "::error::Tag $GITHUB_REF_NAME ≠ package.json ($v)"; exit 1; fi
-      - uses: actions/download-artifact@v4
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "$v" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME ≠ package.json ($v)"; exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/* ]] && gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$v" >/dev/null 2>&1; then
+            echo "Le tag $v existe déjà : rien à publier"; echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.ver.outputs.publish == 'true'
+        uses: actions/download-artifact@v4
         with: { path: artifacts, merge-multiple: true }
-      - name: Empreintes SHA-256
+      - if: steps.ver.outputs.publish == 'true'
+        name: Empreintes SHA-256
         run: cd artifacts && sha256sum NoteDock-* > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - if: steps.ver.outputs.publish == 'true'
+        name: Notes de version (extrait du CHANGELOG)
+        run: |
+          v="${{ steps.ver.outputs.tag }}"; v="${v#v}"
+          awk -v h="## $v" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Version $v" > notes.md
+      - if: steps.ver.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: NoteDock ${{ steps.ver.outputs.tag }}
+          body_path: notes.md
           files: artifacts/*
-          generate_release_notes: true
