@@ -24,3 +24,8 @@ Cases à cocher (`- [ ]`), blocs de code (```), titres (`##`), liens cliquables.
 
 ## Données
 JSON dans le dossier utilisateur (menu ⋯ → Ouvrir le dossier de données), écriture atomique + `.bak`.
+
+## CI / Build (GitHub Actions)
+- Chaque push / PR : `npm run check` (syntaxe, fichiers référencés).
+- Puis build Windows (`.exe` installeur + portable), Linux (AppImage), macOS (dmg) → onglet **Actions → Artifacts**.
+- Release automatique : `git tag v1.0.0 && git push --tags` publie les binaires dans **Releases**.
