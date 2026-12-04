@@ -1,7 +1,7 @@
 {
   "name": "notedock",
   "productName": "NoteDock",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Notes, tâches et projets dans un panneau dockable sur le bord de l'écran",
   "private": true,
   "license": "UNLICENSED",
@@ -16,7 +16,7 @@
     "start": "npm run build:renderer && electron .",
     "lint": "eslint .",
     "test": "node scripts/run-tests.js unit",
-    "test:e2e": "npm run build:renderer && node scripts/run-tests.js e2e --test-concurrency=1 --test-timeout=120000",
+    "test:e2e": "npm run build:renderer && node scripts/run-tests.js e2e --test-concurrency=1 --test-timeout=90000",
     "check": "npm run lint && npm test",
     "dist": "npm run build:renderer && electron-builder --publish never",
     "dist:dir": "npm run build:renderer && electron-builder --dir --publish never"

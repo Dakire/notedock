@@ -28,6 +28,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - name: Tests e2e sur le vrai Electron (Xvfb)
+        timeout-minutes: 12
         run: |
           sudo apt-get update -y && sudo apt-get install -y xvfb
           xvfb-run -a -s "-screen 0 1600x900x24" npm run test:e2e

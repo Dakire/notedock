@@ -18,6 +18,14 @@ async function launch(dataDir, env = {}) {
   await page.waitForSelector('html[data-ready="1"]');
   return { app, page };
 }
+/** Fermeture normale, mais jamais bloquante : au-delà de 15 s on tue le processus. */
+const closeApp = app => Promise.race([
+  app.close(),
+  new Promise(r => setTimeout(() => { try { app.process().kill('SIGKILL'); } catch { /* déjà terminé */ } r(); }, 15000))
+]);
+/** Remplace shell.openExternal pour ne JAMAIS lancer un vrai navigateur/xdg-open pendant les tests. */
+const stubOpenExternal = app => app.evaluate(({ shell }) => { globalThis.__opened = []; shell.openExternal = async u => { globalThis.__opened.push(u); }; });
+const openedUrls = app => app.evaluate(() => globalThis.__opened);
 const bounds = app => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
 const workArea = app => app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
 const readData = dir => JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
@@ -30,4 +38,4 @@ const count = (page, sel, text) => (text ? page.locator(sel, { hasText: text }) 
 /** Attend qu'un sélecteur ait exactement n occurrences (le rendu est groupé sur requestAnimationFrame). */
 const expectCount = (page, sel, n, text) => waitFor(async () => (await count(page, sel, text)) === n);
 
-module.exports = { expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root };
+module.exports = { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root };

@@ -2,6 +2,10 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.3
+- Tests e2e : `shell.openExternal` simulé (un vrai `xdg-open` bloquait le runner CI), fermeture d'app bornée, test des URL externes refusées (file:, javascript:).
+- CI : délai maximal de 12 min sur l'étape e2e.
+
 ## 0.0.2
 - CI : lanceur de tests compatible Node 20 ; test du journal indépendant de la version.
 - CI : la release (tag + binaires Windows/Linux/macOS + SHA256) est créée automatiquement quand la version de `package.json` change sur `main`, une fois les builds verts.
