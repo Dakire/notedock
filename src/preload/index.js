@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   openLogs: () => ipcRenderer.send('shell:logs'),
   exportFile: (name, content) => ipcRenderer.invoke('file:export', name, content),
   importFile: () => ipcRenderer.invoke('file:import'),
+  importKeep: () => ipcRenderer.invoke('file:import-keep'),
   updateStatus: () => ipcRenderer.invoke('update:status'),
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateInstall: () => ipcRenderer.invoke('update:install'),

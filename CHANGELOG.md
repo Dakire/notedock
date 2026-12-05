@@ -2,6 +2,11 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.1.0
+- **Import Google Keep** (export Takeout, `.zip` ou `.json`) : notes, listes → cases à cocher, étiquettes → tags, couleur, épinglage, archive, liens ; corbeille ignorée, doublons évités, annulation possible. Lecteur ZIP intégré sans dépendance, borné contre les archives piégées (entrées, taille par fichier et totale).
+- README : fonctions, performances mesurées, import Keep, sécurité à jour (dépôt public, mises à jour automatiques actives).
+- Tests e2e : import Keep, contacts, notes longues, Google (réglages) ; 18 e2e, 68 unitaires.
+
 ## 0.0.9
 - **Notes ↔ Google Drive** : dossier `NoteDock` à la racine de Mon Drive, un fichier Markdown par note (en-tête minimal : couleur, épinglage, archivage, tags, contact). Synchro bidirectionnelle (le plus récent gagne), renommage, import des fichiers distants, corbeille Drive pour les suppressions. Garde-fous : dossier supprimé, liste vide ou suppression de masse ⇒ rien n'est supprimé localement, les notes sont renvoyées. Droit `drive.file` uniquement (jamais le reste du Drive).
 - **Rappel quotidien des échéances** : une notification de bureau à partir de 9 h (tâches du jour et en retard), une seule fois par jour ; réglable.

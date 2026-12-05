@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isTrustedSender } = require('./security');
+const { readZip } = require('./zip');
 
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
 function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
@@ -64,6 +65,25 @@ function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, u
     if (r.canceled || !r.filePath) return false;
     fs.writeFileSync(r.filePath, content);
     return true;
+  });
+  // Import Google Keep (Takeout) : .zip ou .json (un ou plusieurs). Renvoie les textes JSON ; l'analyse se fait côté renderer.
+  handle('file:import-keep', async () => {
+    const r = await dialog.showOpenDialog(getWindow(), {
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Export Google Keep (Takeout)', extensions: ['zip', 'json'] }]
+    });
+    if (r.canceled || !r.filePaths.length) return null;
+    const texts = [];
+    let bytes = 0;
+    for (const f of r.filePaths.slice(0, 5000)) {
+      const size = fs.statSync(f).size;
+      if (/\.zip$/i.test(f)) {
+        if (size > 2 * 1024 * 1024 * 1024) throw new Error('Archive trop volumineuse');
+        for (const e of readZip(fs.readFileSync(f), { filter: n => /(^|\/)Keep\/[^/]+\.json$/i.test(n) || /^[^/]+\.json$/i.test(n) })) { bytes += e.data.length; texts.push(e.data.toString('utf8')); }
+      } else if (/\.json$/i.test(f) && size <= 5 * 1024 * 1024) { bytes += size; texts.push(fs.readFileSync(f, 'utf8')); }
+      if (bytes > 200 * 1024 * 1024) throw new Error('Trop de données');
+    }
+    return texts;
   });
   handle('file:import', async () => {
     const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json'] }] });

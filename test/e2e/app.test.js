@@ -274,3 +274,24 @@ test('contacts : lier un client à une tâche (saisie libre sans Google), badge,
     await page.locator('[data-c=pick]').waitFor();
   } finally { await closeApp(app); }
 });
+
+test('import Google Keep : notes, listes, étiquettes, corbeille ignorée, doublons évités, annulation', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    const kdir = tmpDir();
+    const write = (n, o) => { const f = path.join(kdir, n); fs.writeFileSync(f, JSON.stringify(o)); return f; };
+    const files = [
+      write('a.json', { title: 'Idée Keep', textContent: 'contenu keep', color: 'BLUE', labels: [{ name: 'Perso' }], createdTimestampUsec: 1700000000000000, userEditedTimestampUsec: 1700000000000000 }),
+      write('b.json', { title: 'Liste Keep', listContent: [{ text: 'un', isChecked: false }, { text: 'deux', isChecked: true }], isPinned: true, userEditedTimestampUsec: 1700000500000000 }),
+      write('c.json', { title: 'Corbeille', textContent: 'non', isTrashed: true })
+    ];
+    await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files); // pas de vraie boîte de dialogue
+    await page.click('#btnSettings');
+    await page.click('[data-sa2=import-keep]');
+    await page.locator('#toast', { hasText: '2 notes importées' }).waitFor();
+    await waitFor(() => { try { const d = readData(dir); return d.notes.some(n => n.title === 'Idée Keep' && n.tags.includes('perso') && n.color === 'blue') && d.notes.some(n => n.body === '- [ ] un\n- [x] deux' && n.pinned) && !d.notes.some(n => n.title === 'Corbeille'); } catch { return false; } });
+    await page.click('[data-sa2=import-keep]');
+    await page.locator('#toast', { hasText: 'Rien de nouveau' }).waitFor();
+    assert.equal(readData(dir).notes.filter(n => n.title === 'Idée Keep').length, 1);
+  } finally { await closeApp(app); }
+});

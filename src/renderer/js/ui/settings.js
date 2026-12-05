@@ -98,6 +98,7 @@ export function settingsHtml(st) {
       <button class="btn" data-sa2="export-json">Exporter (JSON)</button>
       <button class="btn" data-sa2="export-md">Exporter (Markdown)</button>
       <button class="btn" data-sa2="import">Importer…</button>
+      <button class="btn" data-sa2="import-keep" title="Export Google Takeout : le .zip ou les .json du dossier Keep">Importer depuis Keep…</button>
       <button class="btn" data-sa2="open-data">Dossier de données</button>
     </div>
   </section>

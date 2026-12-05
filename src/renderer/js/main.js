@@ -15,6 +15,7 @@ import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSear
 import { setContext, updateLine, googleLine } from './ui/settings.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
+import { importKeep } from './core/keep.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
 
@@ -24,7 +25,7 @@ const fallback = {
   save: async d => { localStorage.setItem('notedock', d); return { ok: true }; },
   info: async () => ({ version: 'dev', electron: '-', platform: 'web', packaged: false }),
   notify() {}, applyWindow() {}, setZoom() {}, syncSettings() {}, setLogin() {}, dockChanged() {}, hide() {}, quit() {}, flushed() {},
-  openData() {}, openLogs() {},
+  openData() {}, openLogs() {}, importKeep: null,
   openExternal: u => window.open(u, '_blank', 'noopener'),
   exportFile: async (name, content) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content])); a.download = name; a.click(); return true; },
   importFile: () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => res(i.files[0] ? await i.files[0].text() : null); i.click(); }),
@@ -191,6 +192,17 @@ const SETTINGS_ACTIONS = {
   quit: () => api.quit(),
   async 'export-json'() { await store.flush(); if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(store.get(), null, 2))) toast.show('Export enregistré'); },
   async 'export-md'() { if (await api.exportFile(`notedock-${stamp()}.md`, toMarkdown(store.get()))) toast.show('Export enregistré'); },
+  async 'import-keep'() {
+    if (!api.importKeep) return toast.show('Import Keep indisponible dans le navigateur');
+    let texts;
+    try { texts = await api.importKeep(); } catch (e) { return toast.show(cleanErr(e)); }
+    if (!texts) return;
+    const r = importKeep(texts, store.get().notes);
+    if (!r.notes.length) return toast.show(r.skipped ? `Rien de nouveau (${r.skipped} déjà présentes)` : 'Aucune note Keep trouvée dans ce fichier');
+    store.snapshot();
+    store.mutate(st => { st.notes.push(...r.notes); });
+    toast.show(`${r.notes.length} note${r.notes.length > 1 ? 's' : ''} importée${r.notes.length > 1 ? 's' : ''} depuis Keep${r.skipped ? ` (${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''})` : ''}`, { undo: true });
+  },
   async import() {
     let text;
     try { text = await api.importFile(); } catch { return toast.show('Lecture du fichier impossible'); }

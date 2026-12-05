@@ -1,5 +1,6 @@
 import { uid } from './util.js';
 import { parseTags } from './quick.js';
+import { COLORS } from './schema.js';
 
 /**
  * Synchronisation bidirectionnelle notes NoteDock <-> fichiers Markdown dans « Mon Drive / NoteDock » (logique pure, `api` injecté).
@@ -24,7 +25,6 @@ export const hash53 = (str, seed = 0) => {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 };
 
-const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'orange', 'gray'];
 const clean1 = s => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
 
 const noCtl = str => Array.from(str, c => (c.charCodeAt(0) < 32 ? ' ' : c)).join('');

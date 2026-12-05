@@ -1,6 +1,8 @@
 # NoteDock
 
-Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (gauche/droite) ou flottant. Local, rapide, sans compte.
+Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (gauche/droite) ou flottant. Local, rapide, sans compte obligatoire.
+
+**Fonctions** : page unifiée (tâches + notes), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON/Markdown · réservation d'espace écran sous Windows (option) · mises à jour automatiques · thèmes clair/sombre/système.
 
 ## Utilisation
 | | |
@@ -16,7 +18,13 @@ Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` pr
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` ``` ```` code, `##` titres, liens.
 
 ## Synchronisation Google
-Tâches ↔ Google Tasks, avec vos propres identifiants OAuth : voir [docs/google-setup.md](docs/google-setup.md).
+Tâches ↔ Google Tasks, notes ↔ Google Drive (dossier `NoteDock`), contacts en lecture seule, avec **vos propres identifiants OAuth** (aucun serveur intermédiaire) : voir [docs/google-setup.md](docs/google-setup.md).
+
+## Importer Google Keep
+Keep n'a pas d'API publique pour les comptes personnels. Exportez vos notes sur [Google Takeout](https://takeout.google.com/) (produit « Keep »), puis *Paramètres → Données → Importer depuis Keep…* et choisissez le `.zip` (ou les `.json`). Les notes sont converties (listes → cases à cocher, étiquettes → tags, couleur, épinglage, archive) ; la corbeille est ignorée et les doublons sont évités. Annulation possible juste après.
+
+## Performances
+Rendu par tranches (100 notes / 200 tâches, chargement au défilement) et cache du HTML des cartes. Mesure sur 2000 notes + 2000 tâches (`xvfb-run -a node scripts/perf.js`) : démarrage ≈ 0,6 s, changement d'onglet ≈ 0,1 s, ≈ 0,56 Go de mémoire tous processus confondus, CPU au repos ≈ 0,5 %. Aucun sondage permanent (le masquage automatique n'interroge la souris que s'il est activé).
 
 ## Développement
 ```bash
@@ -49,11 +57,11 @@ Choix : logique métier pure et testée à part ; `main.js` ne fait que de la d�
 Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support/NoteDock/` · Linux `~/.config/NoteDock/`.
 
 ## Sécurité
-`contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), toutes permissions web refusées, navigation / fenêtres / webviews bloqués, IPC limité à notre page, URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
+`contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), navigation / fenêtres / webviews bloqués, IPC limité à notre page, URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
 
 ## Mises à jour automatiques
 `electron-updater` lit les **Releases GitHub** (vérification au démarrage puis toutes les 6 h, téléchargement en arrière-plan, installation à la fermeture ou via « Redémarrer et installer »). Actif uniquement pour la version **installée** (pas portable, pas en dev).
-⚠️ Le dépôt est privé : le client ne peut pas lire les Releases d'un dépôt privé sans jeton. Pour activer les mises à jour : rendre le dépôt public, ou publier les releases dans un dépôt public dédié (modifier `build.publish` dans `package.json`).
+Le dépôt est public : le client lit les Releases sans jeton.
 ⚠️ Les binaires ne sont pas signés (SmartScreen / Gatekeeper afficheront un avertissement). macOS exige une signature pour la mise à jour automatique.
 
 ## Publier une version
