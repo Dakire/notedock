@@ -1,0 +1,48 @@
+# TODO
+
+Dernière mise à jour : 0.1.6. Les cases cochées sont faites ; le reste attend une décision ou une action.
+
+## Signature du code
+- [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
+  - Brouillon « Reputation » honnête : projet lancé en 2026, maintenu activement (releases régulières, tests et CI), pas encore de base d'utilisateurs.
+  - Formulaire : voir les réponses proposées dans la conversation (nom, dépôt, tagline, catégorie *Productivity*, mainteneur *Individual*, build *GitHub Actions*).
+  - Une fois accepté : installer l'application GitHub SignPath, brancher la signature dans `.github/workflows/ci.yml` (signer le `.exe` avant la publication), puis mettre la mention « signé par SignPath Foundation » dans le README et les notes de release.
+- [ ] **macOS** : compte Apple Developer (99 $/an), certificat « Developer ID Application », notarisation, secrets GitHub (`CSC_LINK`, identifiants Apple). Sans cela : Gatekeeper bloque l'app et la mise à jour automatique ne fonctionne pas.
+- [ ] **macOS Intel (x64)** : le build actuel est arm64 uniquement.
+- [ ] Alternatives si SignPath reste refusé : Microsoft Store (compte ≈ 19 €, paquet MSIX), Trusted Signing (Azure, selon éligibilité), certificat payant OV/EV.
+- [ ] En attendant : expliquer le contournement SmartScreen dans le README (« Informations complémentaires » → « Exécuter quand même »).
+
+## Réputation et diffusion (prérequis d'une future candidature)
+- [ ] Captures d'écran / GIF dans le README.
+- [ ] Description et sujets du dépôt GitHub (`sticky-notes`, `electron`, `tasks`, `notes`, `productivity`).
+- [ ] Présenter le projet : Reddit (r/selfhosted, r/opensource, r/electronjs), Show HN, communautés francophones.
+- [ ] Citer les chiffres de téléchargement des releases GitHub dans la candidature.
+
+## Documentation
+- [ ] Section « Confidentialité » du README (aucune télémétrie ; seules sortent de la machine les synchronisations Google activées et la vérification des mises à jour GitHub).
+- [ ] Section « Signature du code » du README, une fois la signature en place.
+- [ ] Choisir le nom à mettre dans `LICENSE` (actuellement « Dakire »).
+
+## À valider en conditions réelles (testé seulement avec des simulations)
+- [ ] **Google** (Tasks, Drive, Contacts, Agenda) : première connexion réelle avec son propre projet Google Cloud (voir `docs/google-setup.md` : activer les 4 API, mettre l'écran de consentement « In production » pour éviter l'expiration du jeton au bout de 7 jours). Vérifier en particulier l'effacement d'une échéance côté Tasks (`due: null`).
+- [ ] **Windows réel** : réservation d'espace écran (AppBar), installation, mise à jour automatique.
+- [ ] **macOS réel** : lancement, dock, mise à jour.
+- [ ] **Linux** : AppImage / deb selon les environnements de bureau.
+
+## Limites connues
+- Pièces jointes locales : non synchronisées (Drive/Tasks), absentes des sauvegardes `data.json` (copier aussi `attachments/`).
+- Note verrouillée : titre et tags en clair ; impossible avec des pièces jointes ; mot de passe oublié = note perdue ; pas de changement de mot de passe direct (déverrouiller, retirer le verrou, reverrouiller).
+- Agenda : sens unique ; un événement supprimé dans Agenda n'est recréé que si la tâche est modifiée.
+- Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock.
+- Alertes `npm audit` restantes : dépendances de développement uniquement (tar, glob, minimatch, esbuild).
+- Un push rapide sur `main` annule la CI du précédent : pousser une version à la fois pour que chacune soit publiée (0.1.2 à 0.1.4 n'ont pas de release propre).
+
+## Idées de fonctionnalités
+- [ ] Palette de commandes (Ctrl+K).
+- [ ] Changement de mot de passe d'une note verrouillée.
+- [ ] Synchronisation des pièces jointes (Drive).
+- [ ] Rappels sur les notes, pas seulement les tâches.
+- [ ] Widgets / ajout rapide depuis la zone de notification.
+- [ ] Multi-fenêtres / multi-écrans : améliorations du dock.
+- [ ] Événements Agenda à heure précise (aujourd'hui : « journée entière »).
+- [ ] Migration éventuelle vers Tauri pour réduire la mémoire (Electron ≈ 150 à 300 Mo à vide) : à envisager seulement si la RAM devient un vrai problème.
