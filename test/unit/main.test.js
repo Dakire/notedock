@@ -12,50 +12,59 @@ const { createUpdater } = require('../../src/main/updater');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notedock-'));
 const day = n => Date.UTC(2026, 0, n);
 
-test('storage: aller-retour et écriture atomique (pas de .tmp résiduel)', () => {
+test('storage: aller-retour et écriture atomique (pas de .tmp résiduel)', async () => {
   const dir = tmp(), s = createStorage(dir);
   assert.deepEqual(s.load(), { text: null, source: null, recovered: false });
-  s.save('{"a":1}');
+  await s.save('{"a":1}');
   assert.equal(s.load().text, '{"a":1}');
   assert.ok(!fs.existsSync(path.join(dir, 'data.json.tmp')));
 });
-test('storage: rename verrouillé (antivirus) -> ré-essais puis succès ; verrou durable -> erreur claire, ancien fichier intact', () => {
+test('storage: écritures concurrentes sérialisées, la dernière gagne ; un échec ne bloque pas la suite', async () => {
+  const dir = tmp(), s = createStorage(dir);
+  const writes = Array.from({ length: 20 }, (_, i) => s.save(`{"i":${i}}`));
+  await Promise.all(writes);
+  assert.equal(s.load().text, '{"i":19}');
+  await assert.rejects(s.save('{oops'));
+  await s.save('{"i":20}');
+  assert.equal(s.load().text, '{"i":20}');
+});
+test('storage: rename verrouillé (antivirus) -> ré-essais puis succès ; verrou durable -> erreur claire, ancien fichier intact', async () => {
   const dir = tmp();
   let fails = 3; const waits = [];
-  const fsx = { ...fs, renameSync: (a, b) => { if (fails-- > 0) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); fs.renameSync(a, b); } };
-  const s = createStorage(dir, { fsx, sleep: ms => waits.push(ms) });
-  s.save('{"v":1}');
+  const fsp = { ...fs.promises, rename: async (a, b) => { if (fails-- > 0) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return fs.promises.rename(a, b); } };
+  const s = createStorage(dir, { fsp, sleep: async ms => { waits.push(ms); } });
+  await s.save('{"v":1}');
   assert.equal(fs.readFileSync(s.file, 'utf8'), '{"v":1}');
   assert.equal(waits.length, 3);
   fails = 99;
-  assert.throws(() => s.save('{"v":2}'), /verrouillé/);
+  await assert.rejects(s.save('{"v":2}'), /verrouillé/);
   assert.equal(fs.readFileSync(s.file, 'utf8'), '{"v":1}');
   assert.ok(!fs.existsSync(s.file + '.tmp'));
 });
 
-test('storage: disque plein -> message clair, pas de .tmp orphelin ; taille comptée en octets', () => {
+test('storage: disque plein -> message clair, pas de .tmp orphelin ; taille comptée en octets', async () => {
   const dir = tmp();
-  const fsx = { ...fs, writeSync: () => { throw Object.assign(new Error('nospc'), { code: 'ENOSPC' }); } };
-  const s = createStorage(dir, { fsx });
-  assert.throws(() => s.save('{"a":1}'), /Disque plein/);
+  const fsp = { ...fs.promises, open: async (...a) => { const fh = await fs.promises.open(...a); return { writeFile: async () => { throw Object.assign(new Error('nospc'), { code: 'ENOSPC' }); }, sync: () => fh.sync(), close: () => fh.close() }; } };
+  const s = createStorage(dir, { fsp });
+  await assert.rejects(s.save('{"a":1}'), /Disque plein/);
   assert.ok(!fs.existsSync(path.join(dir, 'data.json.tmp')));
   const big = JSON.stringify({ t: 'é'.repeat(Math.ceil(MAX_BYTES / 2) + 10) });
   assert.ok(big.length < MAX_BYTES);
-  assert.throws(() => createStorage(tmp()).save(big), /volumineuses/);
+  await assert.rejects(createStorage(tmp()).save(big), /volumineuses/);
 });
 
-test('storage: refuse les données invalides sans toucher au fichier', () => {
+test('storage: refuse les données invalides sans toucher au fichier', async () => {
   const dir = tmp(), s = createStorage(dir);
-  s.save('{"ok":true}');
-  for (const bad of ['{oops', '[]', '"str"', 'null', 42, undefined]) assert.throws(() => s.save(bad));
+  await s.save('{"ok":true}');
+  for (const bad of ['{oops', '[]', '"str"', 'null', 42, undefined]) await assert.rejects(s.save(bad));
   assert.equal(s.load().text, '{"ok":true}');
 });
-test('storage: fichier corrompu -> mis de côté + restauration depuis la sauvegarde', () => {
+test('storage: fichier corrompu -> mis de côté + restauration depuis la sauvegarde', async () => {
   const dir = tmp();
   let t = day(1);
   const s = createStorage(dir, { now: () => t });
-  s.save('{"v":1,"n":"A"}');
-  t += 11 * 60 * 1000; s.save('{"v":1,"n":"B"}'); // .bak = "A"
+  await s.save('{"v":1,"n":"A"}');
+  t += 11 * 60 * 1000; await s.save('{"v":1,"n":"B"}'); // .bak = "A"
   fs.writeFileSync(path.join(dir, 'data.json'), '{"v":1,"n":"B", TRONQUÉ');
   const r = s.load();
   assert.equal(r.recovered, true);
@@ -65,11 +74,11 @@ test('storage: fichier corrompu -> mis de côté + restauration depuis la sauveg
   assert.equal(aside.length, 1);
   assert.match(fs.readFileSync(path.join(dir, aside[0]), 'utf8'), /TRONQUÉ/); // jamais détruit
 });
-test('storage: sauvegardes quotidiennes, 14 conservées', () => {
+test('storage: sauvegardes quotidiennes, 14 conservées', async () => {
   const dir = tmp();
   let t = day(1);
   const s = createStorage(dir, { now: () => t });
-  for (let i = 0; i < 30; i++) { s.save(`{"i":${i}}`); t += 24 * 3600 * 1000; }
+  for (let i = 0; i < 30; i++) { await s.save(`{"i":${i}}`); t += 24 * 3600 * 1000; }
   const files = fs.readdirSync(path.join(dir, 'backups'));
   assert.equal(files.length, 14);
   assert.ok(files.includes('data-2026-01-30.json') || files.includes('data-2026-01-29.json'));

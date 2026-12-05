@@ -9,7 +9,7 @@ const KEEP_DAILY = 14;
 // (EPERM/EBUSY/EACCES). On réessaie brièvement avant de signaler une erreur (≈ 0,6 s au total au pire).
 const RENAME_WAITS = [10, 30, 60, 120, 200, 200];
 const TRANSIENT = new Set(['EPERM', 'EBUSY', 'EACCES']);
-const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const pause = ms => new Promise(r => setTimeout(r, ms));
 
 const dayStamp = ms => new Date(ms).toISOString().slice(0, 10);
 
@@ -20,12 +20,13 @@ const dayStamp = ms => new Date(ms).toISOString().slice(0, 10);
  *  - sauvegardes : data.json.bak (glissante) + backups/data-YYYY-MM-DD.json (1/jour, 14 jours) ;
  *  - à la lecture, un fichier corrompu est mis de côté (jamais supprimé) et on restaure la sauvegarde la plus récente valide.
  */
-function createStorage(dir, { logger = null, now = Date.now, fsx = fs, sleep = pause } = {}) {
+function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, sleep = pause } = {}) {
   const file = path.join(dir, 'data.json');
   const tmp = file + '.tmp';
   const bak = file + '.bak';
   const backups = path.join(dir, 'backups');
   const log = (lvl, ...a) => logger && logger[lvl](...a);
+  let queue = Promise.resolve();
 
   const isValid = text => {
     try { const v = JSON.parse(text); return v !== null && typeof v === 'object' && !Array.isArray(v); } catch { return false; }
@@ -55,46 +56,55 @@ function createStorage(dir, { logger = null, now = Date.now, fsx = fs, sleep = p
     return { text: null, source: null, recovered: false };
   }
 
-  function rotate() {
+  async function rotate() {
     try {
-      if (!fs.existsSync(file)) return;
       const t = now();
       let age = Infinity;
-      try { age = t - fs.statSync(bak).mtimeMs; } catch { /* pas de .bak */ }
-      if (age > ROLLING_MS) fs.copyFileSync(file, bak);
-      fs.mkdirSync(backups, { recursive: true });
+      try { age = t - (await fsp.stat(bak)).mtimeMs; } catch { /* pas de .bak */ }
+      if (age > ROLLING_MS) await fsp.copyFile(file, bak);
+      await fsp.mkdir(backups, { recursive: true });
       const today = path.join(backups, `data-${dayStamp(t)}.json`);
-      if (!fs.existsSync(today)) fs.copyFileSync(file, today);
-      for (const old of backupFiles().slice(KEEP_DAILY)) fs.rmSync(path.join(backups, old), { force: true });
-    } catch (e) { log('warn', 'rotation des sauvegardes impossible', e); }
+      try { await fsp.copyFile(file, today, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+      for (const old of backupFiles().slice(KEEP_DAILY)) await fsp.rm(path.join(backups, old), { force: true });
+    } catch (e) { if (e.code !== 'ENOENT') log('warn', 'rotation des sauvegardes impossible', e); }
   }
 
-  function renameWithRetry(from, to) {
+  async function renameWithRetry(from, to) {
     for (let i = 0; ; i++) {
-      try { fsx.renameSync(from, to); return; } catch (e) {
+      try { await fsp.rename(from, to); return; } catch (e) {
         if (!TRANSIENT.has(e.code) || i >= RENAME_WAITS.length) throw e;
-        sleep(RENAME_WAITS[i]);
+        await sleep(RENAME_WAITS[i]);
       }
     }
   }
 
-  /** Lève une Error explicite en cas d'échec (l'appelant la renvoie au renderer). */
-  function save(text) {
-    if (typeof text !== 'string') throw new Error('Données invalides (type)');
-    if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) throw new Error('Données trop volumineuses');
-    if (!isValid(text)) throw new Error('Données invalides (JSON)');
-    fs.mkdirSync(dir, { recursive: true });
-    rotate();
+  async function write(text) {
+    await fsp.mkdir(dir, { recursive: true });
+    await rotate();
     try {
-      const fd = fsx.openSync(tmp, 'w');
-      try { fsx.writeSync(fd, text); fsx.fsyncSync(fd); } finally { fsx.closeSync(fd); }
-      renameWithRetry(tmp, file);
+      const fh = await fsp.open(tmp, 'w');
+      try { await fh.writeFile(text, 'utf8'); await fh.sync(); } finally { await fh.close(); }
+      await renameWithRetry(tmp, file);
     } catch (e) {
-      try { fs.rmSync(tmp, { force: true }); } catch { /* ignoré */ }
+      try { await fs.promises.rm(tmp, { force: true }); } catch { /* ignoré */ }
       if (e.code === 'ENOSPC') throw new Error('Disque plein : libérez de l’espace');
       if (TRANSIENT.has(e.code)) throw new Error('Fichier de données verrouillé par un autre programme (antivirus ?)');
       throw e;
     }
+  }
+
+  /**
+   * Écrit sans bloquer le processus principal (disque, fsync, antivirus : jusqu'à ~150 ms sur un gros fichier).
+   * Les écritures sont sérialisées : une seule à la fois, dans l'ordre d'appel (jamais deux renommages croisés).
+   * Rejette avec une Error explicite (l'appelant la renvoie au renderer). La validation reste synchrone et immédiate.
+   */
+  function save(text) {
+    if (typeof text !== 'string') return Promise.reject(new Error('Données invalides (type)'));
+    if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) return Promise.reject(new Error('Données trop volumineuses'));
+    if (!isValid(text)) return Promise.reject(new Error('Données invalides (JSON)'));
+    const run = queue.then(() => write(text));
+    queue = run.catch(() => {}); // un échec ne bloque pas les écritures suivantes
+    return run;
   }
 
   return { file, dir, load, save, isValid, MAX_BYTES };

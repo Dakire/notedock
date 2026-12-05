@@ -35,12 +35,16 @@ const data = {
   const dom = await page.evaluate(() => document.getElementsByTagName('*').length);
   console.log(`éléments DOM (onglet notes)          ${dom}`);
   await new Promise(r => setTimeout(r, 4000)); // laisse la sauvegarde différée se terminer
-  const m0 = await app.evaluate(({ app }) => app.getAppMetrics().map(x => ({ type: x.type, cpu: x.cpu.cumulativeCPUUsage, mem: x.memory.workingSetSize })));
+  // Les processus sont appariés par pid : l'ordre de getAppMetrics() change d'un appel à l'autre (CPU négatif sinon).
+  const metrics = () => app.evaluate(({ app }) => app.getAppMetrics().map(x => ({ pid: x.pid, type: x.type, cpu: x.cpu.cumulativeCPUUsage || 0, mem: x.memory.workingSetSize })));
+  const m0 = await metrics();
   await new Promise(r => setTimeout(r, 5000));
-  const m1 = await app.evaluate(({ app }) => app.getAppMetrics().map(x => ({ type: x.type, cpu: x.cpu.cumulativeCPUUsage, mem: x.memory.workingSetSize })));
-  const mem = m1.reduce((a, x) => a + x.mem, 0) / 1024, cpu = m1.reduce((a, x) => a + x.cpu, 0) - m0.reduce((a, x) => a + x.cpu, 0);
+  const m1 = await metrics();
+  const before = new Map(m0.map(x => [x.pid, x.cpu]));
+  const delta = x => (before.has(x.pid) ? x.cpu - before.get(x.pid) : 0);
+  const mem = m1.reduce((a, x) => a + x.mem, 0) / 1024, cpu = m1.reduce((a, x) => a + delta(x), 0);
   console.log(`mémoire totale (tous processus)      ${mem.toFixed(0)} Mo`);
   console.log(`CPU au repos sur 5 s                 ${(cpu / 5 * 100).toFixed(2)} % d'un cœur`);
-  m1.forEach((x, i) => console.log(`   ${x.type.padEnd(10)} ${((x.cpu - m0[i].cpu) / 5 * 100).toFixed(1)} %  ${(x.mem / 1024).toFixed(0)} Mo`));
+  m1.forEach(x => console.log(`   ${x.type.padEnd(10)} ${(delta(x) / 5 * 100).toFixed(1)} %  ${(x.mem / 1024).toFixed(0)} Mo`));
   await closeApp(app);
 })().catch(e => { console.error(e); process.exit(1); });

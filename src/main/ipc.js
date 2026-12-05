@@ -20,8 +20,8 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('data:load', () => {
     try { return takeInitialLoad() || storage.load(); } catch (e) { logger.error('load', e); return { text: null, source: null, recovered: false, error: String(e.message) }; }
   });
-  handle('data:save', (_e, text) => {
-    try { storage.save(text); return { ok: true }; } catch (e) { logger.error('save', e); return { ok: false, error: String(e.message || e) }; }
+  handle('data:save', async (_e, text) => {
+    try { await storage.save(text); return { ok: true }; } catch (e) { logger.error('save', e); return { ok: false, error: String(e.message || e) }; }
   });
   handle('app:info', () => ({
     version: app.getVersion(), electron: process.versions.electron, platform: process.platform,
