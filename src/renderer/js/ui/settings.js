@@ -45,6 +45,7 @@ export function settingsHtml(st) {
     <input type="range" id="wRange" min="${WIDTH.min}" max="${WIDTH.max}" step="10" value="${s.width}" aria-label="Largeur du panneau" ${s.dock === 'float' ? 'disabled' : ''}>
     ${sw('alwaysOnTop', s.alwaysOnTop, 'Toujours au premier plan')}
     ${sw('autoHide', s.autoHide, 'Masquage automatique', 'Le panneau se replie sur le bord et se rouvre au survol')}
+    ${i.platform === 'win32' ? sw('reserveSpace', s.reserveSpace, 'Réserver l’espace à l’écran', s.autoHide ? 'Sans effet tant que le masquage automatique est actif' : 'Les autres fenêtres se redimensionnent au lieu de passer dessous (comme Sticky Notes)') : ''}
     ${sw('openAtLogin', s.openAtLogin, 'Lancer au démarrage de l’ordinateur', i.packaged ? '' : 'Effectif uniquement dans la version installée')}
   </section>
 

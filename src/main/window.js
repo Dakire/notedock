@@ -1,6 +1,8 @@
 'use strict';
 const dockGeo = require('./dock');
 
+const { CALLBACK_MSG: appBarMsg } = require('./appbar');
+
 const DOCKS = ['left', 'right', 'float'];
 
 /**
@@ -8,11 +10,11 @@ const DOCKS = ['left', 'right', 'float'];
  * `settings` est l'état fenêtre courant ; `onPatch(p)` prévient le renderer d'un changement venu du main
  * (déplacement à la souris, menu de la zone de notification).
  */
-function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch }) {
-  const st = { dock: 'left', width: 400, alwaysOnTop: true, autoHide: false, ...initial };
+function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null }) {
+  const st = { dock: 'left', width: 400, alwaysOnTop: true, autoHide: false, reserveSpace: false, ...initial };
   let win = null;
   let quitting = false, collapsed = false, programmatic = false;
-  let floatBounds = null, geomTimer = null, progTimer = null, hideTimer = null;
+  let floatBounds = null, geomTimer = null, progTimer = null, hideTimer = null, barTimer = null;
   const crashes = [];
 
   const area = b => screen.getDisplayMatching(b || win.getBounds()).workArea;
@@ -24,19 +26,25 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     progTimer = setTimeout(() => { programmatic = false; }, 300);
   }
 
+  const wantsReserve = () => !!(appBar && appBar.supported && st.reserveSpace && !st.autoHide && st.dock !== 'float' && win.isVisible());
+  const releaseBar = () => { if (appBar) appBar.release(); };
+
   function layout() {
     if (!win || win.isDestroyed()) return;
     win.setAlwaysOnTop(!!st.alwaysOnTop, 'floating');
     const wa = area();
     if (st.dock === 'float') {
       collapsed = false;
+      releaseBar();
       win.setMinimumSize(dockGeo.MIN_WIDTH, dockGeo.MIN_HEIGHT);
       setBounds(dockGeo.ensureVisible(floatBounds || dockGeo.floatDefault(wa), wa));
       return;
     }
     const strip = collapsed && st.autoHide;
     win.setMinimumSize(strip ? 1 : dockGeo.MIN_WIDTH, dockGeo.MIN_HEIGHT);
-    setBounds(dockGeo.dockBounds({ dock: st.dock, width: st.width, area: wa, collapsed: strip }));
+    // Réservation d'espace (Windows) : les autres fenêtres se redimensionnent. Sinon / en cas d'échec : recouvrement.
+    const reserved = wantsReserve() ? appBar.reserve(win, { dock: st.dock, width: dockGeo.clampWidth(st.width, wa) }) : (releaseBar(), null);
+    setBounds(reserved || dockGeo.dockBounds({ dock: st.dock, width: st.width, area: wa, collapsed: strip }));
   }
 
   function syncAutoHide() {
@@ -76,6 +84,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     if (Number.isFinite(s.width)) st.width = dockGeo.clampWidth(s.width, area());
     if (typeof s.alwaysOnTop === 'boolean') st.alwaysOnTop = s.alwaysOnTop;
     if (typeof s.autoHide === 'boolean') st.autoHide = s.autoHide;
+    if (typeof s.reserveSpace === 'boolean') st.reserveSpace = s.reserveSpace;
     syncAutoHide();
     layout();
   }
@@ -107,6 +116,17 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     win.once('ready-to-show', () => { syncAutoHide(); layout(); win.show(); });
     win.on('resize', onGeometry);
     win.on('move', onGeometry);
+    // Une fenêtre masquée ne doit pas garder d'espace réservé ; réaffichée, elle le reprend.
+    win.on('hide', releaseBar);
+    win.on('show', () => layout());
+    if (appBar && appBar.supported && typeof win.hookWindowMessage === 'function') {
+      try {
+        win.hookWindowMessage(appBarMsg, w => { // ABN_POSCHANGED : une autre barre a bougé -> on recalcule
+          if (w && w.readUInt32LE(0) !== 1) return;
+          clearTimeout(barTimer); barTimer = setTimeout(() => { if (st.reserveSpace) layout(); }, 120);
+        });
+      } catch (e) { logger.warn('appbar : hook de message', e); }
+    }
     win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
 
     win.webContents.on('console-message', (...args) => {
@@ -132,7 +152,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     get settings() { return { ...st }; },
     get collapsed() { return collapsed; },
     setQuitting() { quitting = true; },
-    dispose() { clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); }
+    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); }
   };
 }
 

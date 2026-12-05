@@ -2,6 +2,10 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.6
+- **Windows : réservation de l'espace écran** (option « Réserver l'espace à l'écran », désactivée par défaut) : le panneau s'enregistre comme barre d'application (SHAppBarMessage via koffi) et les autres fenêtres se redimensionnent au lieu de passer dessous. Libéré quand le panneau est masqué, flottant ou en masquage auto, et à la fermeture ; repli automatique sur le recouvrement en cas d'échec. Logique testée avec une API Win32 simulée ; **à valider sur un vrai Windows** (DPI mixte, multi-écrans).
+- Nouveau réglage `reserveSpace` (sans migration de schéma).
+
 ## 0.0.5
 - Nouvel onglet **Tout** (par défaut) : tâches ouvertes et notes sur la même page, sans changer d'onglet. Ajout rapide avec bascule Note/Tâche et préfixes `t:` (tâche), `n:` (note), `l:` (liste à cases, ex. `l: Courses: lait; pain`).
 - **Glisser-déposer** pour réordonner notes et tâches (aussi entre colonnes Kanban) ; équivalent clavier Alt+↑ / Alt+↓. Réglage « Tri des tâches » : manuel ou priorité puis échéance.

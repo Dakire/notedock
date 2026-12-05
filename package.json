@@ -1,7 +1,7 @@
 {
   "name": "notedock",
   "productName": "NoteDock",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Notes, tâches et projets dans un panneau dockable sur le bord de l'écran",
   "private": true,
   "license": "UNLICENSED",
@@ -22,7 +22,8 @@
     "dist:dir": "npm run build:renderer && electron-builder --dir --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "koffi": "^3.4.0"
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",

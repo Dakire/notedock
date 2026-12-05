@@ -43,10 +43,10 @@ function applyAppearance() {
   api.setZoom({ sm: 0.92, md: 1, lg: 1.12 }[s.fontSize] || 1);
 }
 mq.addEventListener('change', () => { if (store.get() && store.get().settings.theme === 'system') applyAppearance(); });
-const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock: s.dock, width: s.width, alwaysOnTop: s.alwaysOnTop, autoHide: s.autoHide }); };
+const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock: s.dock, width: s.width, alwaysOnTop: s.alwaysOnTop, autoHide: s.autoHide, reserveSpace: s.reserveSpace }); };
 
 const APPEARANCE = ['theme', 'accent', 'density', 'fontSize'];
-const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide'];
+const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'];
 function setSetting(key, value) {
   store.mutate(st => { st.settings[key] = value; });
   if (APPEARANCE.includes(key)) applyAppearance();

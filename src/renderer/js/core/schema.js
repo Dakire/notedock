@@ -21,7 +21,7 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
-  dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, openAtLogin: false,
+  dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
   autoUpdate: true, taskSort: 'manual'
 });
 
@@ -53,6 +53,7 @@ export function sanitizeSettings(raw) {
     width: Number.isFinite(s.width) ? clamp(Math.round(s.width), WIDTH.min, WIDTH.max) : d.width,
     alwaysOnTop: bool(s.alwaysOnTop, d.alwaysOnTop),
     autoHide: bool(s.autoHide, d.autoHide),
+    reserveSpace: bool(s.reserveSpace, d.reserveSpace),
     openAtLogin: bool(s.openAtLogin, d.openAtLogin),
     autoUpdate: bool(s.autoUpdate, d.autoUpdate),
     taskSort: oneOf(s.taskSort, TASK_SORTS, d.taskSort)

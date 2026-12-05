@@ -5,6 +5,8 @@ const { createLogger } = require('./logger');
 const { createStorage } = require('./storage');
 const { createWindowManager } = require('./window');
 const { createTray } = require('./tray');
+const { createAppBar } = require('./appbar');
+const { loadNative } = require('./appbar-win32');
 const { createUpdater } = require('./updater');
 const { registerIpc } = require('./ipc');
 const { hardenApp } = require('./security');
@@ -44,7 +46,8 @@ function boot() {
   const wm = createWindowManager({
     BrowserWindow, screen, logger,
     paths: { html: path.join(rendererDir, 'index.html'), preload: path.join(__dirname, '..', 'preload', 'index.js'), icon: iconPath },
-    initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide },
+    initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide, reserveSpace: saved.reserveSpace === true },
+    appBar: createAppBar({ native: loadNative(logger), screen, logger }),
     onPatch: p => { send('settings:patch', p); if (trayCtl) trayCtl.refresh(); }
   });
   let trayCtl = null;
