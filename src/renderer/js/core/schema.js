@@ -8,7 +8,7 @@ import { isYmd, ymd } from './dates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -22,7 +22,7 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
-  autoUpdate: true, taskSort: 'manual'
+  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0
 });
 
 const byDefaultView = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updated || 0) - (a.updated || 0);
@@ -32,7 +32,9 @@ const MIGRATIONS = {
     const notes = [...(Array.isArray(data.notes) ? data.notes : [])].filter(n => n && typeof n === 'object').sort(byDefaultView).map((n, order) => ({ ...n, order }));
     const tasks = [...(Array.isArray(data.tasks) ? data.tasks : [])].filter(t => t && typeof t === 'object').sort((a, b) => (a.created || 0) - (b.created || 0)).map((t, order) => ({ ...t, order }));
     return { ...data, v: 2, notes, tasks };
-  }
+  },
+  // v2 -> v3 : champs de synchronisation Google (gid…) ajoutés par `sanitize` ; rien d'autre à convertir.
+  2: data => ({ ...data, v: 3 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -40,6 +42,13 @@ const oneOf = (v, list, def) => (list.includes(v) ? v : def);
 const bool = (v, def) => (typeof v === 'boolean' ? v : def);
 const ord = (v, i) => (Number.isFinite(v) ? v : i);
 const ts = (v, def) => (Number.isFinite(v) && v > 0 ? v : def);
+const gid = v => (typeof v === 'string' && /^[\w-]{1,200}$/.test(v) ? v : null);
+/** Champs de liaison Google (null tant que l'élément n'est pas synchronisé). */
+const gfields = o => ({
+  gid: gid(o.gid), glist: gid(o.glist),
+  gupdated: typeof o.gupdated === 'string' ? o.gupdated.slice(0, 40) : null,
+  ghash: typeof o.ghash === 'string' ? o.ghash.slice(0, 200) : null
+});
 
 export function sanitizeSettings(raw) {
   const s = isObj(raw) ? raw : {};
@@ -56,7 +65,9 @@ export function sanitizeSettings(raw) {
     reserveSpace: bool(s.reserveSpace, d.reserveSpace),
     openAtLogin: bool(s.openAtLogin, d.openAtLogin),
     autoUpdate: bool(s.autoUpdate, d.autoUpdate),
-    taskSort: oneOf(s.taskSort, TASK_SORTS, d.taskSort)
+    taskSort: oneOf(s.taskSort, TASK_SORTS, d.taskSort),
+    googleTasks: bool(s.googleTasks, d.googleTasks),
+    googleLast: ts(s.googleLast, 0)
   };
 }
 
@@ -78,7 +89,8 @@ export function sanitize(raw) {
   const t0 = Date.now();
 
   const projects = list(raw.projects).map(p => ({
-    id: takeId(p.id), name: str(p.name, LIMITS.name).trim() || 'Projet', color: oneOf(p.color, COLORS, 'blue')
+    id: takeId(p.id), name: str(p.name, LIMITS.name).trim() || 'Projet', color: oneOf(p.color, COLORS, 'blue'),
+    ...gfields(p)
   }));
   const projectIds = new Set(projects.map(p => p.id));
 
@@ -96,11 +108,16 @@ export function sanitize(raw) {
       status, prio: Number.isInteger(t.prio) ? clamp(t.prio, 0, 3) : 0,
       due: isYmd(t.due) ? t.due : null, tags: cleanTags(t.tags), order: ord(t.order, i),
       created: ts(t.created, t0), updated: ts(t.updated, t0),
-      completedAt: status === 'done' ? ts(t.completedAt, t0) : null
+      completedAt: status === 'done' ? ts(t.completedAt, t0) : null,
+      ...gfields(t)
     };
   });
 
-  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks }, fixes };
+  // Éléments connus de Google au dernier passage : permet de distinguer « supprimé ici » de « jamais synchronisé ».
+  const gknown = (Array.isArray(raw.gknown) ? raw.gknown : []).filter(x => isObj(x) && (x.kind === 'task' || x.kind === 'project') && gid(x.gid))
+    .map(x => ({ kind: x.kind, gid: x.gid })).slice(-5000);
+
+  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, gknown }, fixes };
 }
 
 /** Applique les migrations. Renvoie { newer:true, version } si les données viennent du futur. */
@@ -133,10 +150,11 @@ export function createSeed(today = new Date()) {
       id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
-    projects: [{ id: pid, name: 'Infra', color: 'blue' }],
+    projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
+    gknown: [],
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, ...gfields({})
     }]
   };
 }

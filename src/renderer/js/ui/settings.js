@@ -3,7 +3,10 @@ import { COLORS, WIDTH } from '../core/schema.js';
 import { ico } from './icons.js';
 
 // Contexte injecté par main.js (infos app + état des mises à jour).
-const ctx = { info: { version: '?', electron: '?', platform: '?', packaged: false }, update: { state: 'idle' } };
+const ctx = {
+  info: { version: '?', electron: '?', platform: '?', packaged: false }, update: { state: 'idle' },
+  google: { configured: false, connected: false, persistent: true, email: '', editing: false }, gsync: { state: 'idle', message: '' }
+};
 export const setContext = patch => Object.assign(ctx, patch);
 
 const seg = (key, items, cur) =>
@@ -21,6 +24,32 @@ export function updateLine(u = ctx.update) {
     case 'disabled': return esc(u.message || 'Indisponible');
     default: return 'Aucune vérification effectuée';
   }
+}
+
+const fmtTime = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+export function googleLine(last = 0, g = ctx.gsync) {
+  if (g.state === 'syncing') return 'Synchronisation en cours…';
+  if (g.state === 'error') return `⚠ ${esc(g.message)}`;
+  const warn = g.message ? ` · ${esc(g.message)}` : '';
+  return (last ? `Dernière synchronisation : ${fmtTime(last)} ✓` : 'Pas encore synchronisé') + warn;
+}
+
+function googleHtml(s) {
+  const g = ctx.google, busy = ctx.gsync.state === 'syncing';
+  if (!g.configured || g.editing) {
+    return `<p class="note-line">Synchronisez vos tâches avec Google Tasks. Créez d’abord vos identifiants OAuth (gratuit, 5 min) : <a href="#" data-url="https://github.com/Dakire/notedock/blob/main/docs/google-setup.md">guide pas à pas</a>.</p>
+    <div class="lbl">ID client</div><input class="s-in" id="gId" autocomplete="off" spellcheck="false" placeholder="xxxx.apps.googleusercontent.com" aria-label="ID client Google">
+    <div class="lbl">Secret client</div><input class="s-in" id="gSecret" type="password" autocomplete="off" spellcheck="false" placeholder="GOCSPX-…" aria-label="Secret client Google">
+    <div class="row"><button class="btn primary" data-sa2="g-save">Enregistrer</button>${g.editing ? '<button class="btn" data-sa2="g-cancel">Annuler</button>' : ''}</div>`;
+  }
+  if (!g.connected) {
+    return `<p class="note-line">Identifiants enregistrés. Connectez votre compte : une page Google s’ouvre dans le navigateur.</p>
+    <div class="row wrap"><button class="btn primary" data-sa2="g-connect" ${busy ? 'disabled' : ''}>Se connecter à Google</button><button class="btn" data-sa2="g-edit">Modifier les identifiants</button></div>`;
+  }
+  return `<p class="note-line">Connecté${g.email ? ` : ${esc(g.email)}` : ''}${g.persistent ? '' : ' · session uniquement (trousseau indisponible)'}</p>
+    ${sw('googleTasks', s.googleTasks, 'Synchroniser les tâches avec Google Tasks', 'Projets ↔ listes ; titre, description, échéance, terminée. Toutes les 5 min et à l’ouverture.')}
+    <p class="note-line" id="gLine" role="status">${googleLine(s.googleLast)}</p>
+    <div class="row wrap"><button class="btn" data-sa2="g-sync" ${busy ? 'disabled' : ''}>${ico('refresh')} Synchroniser maintenant</button><button class="btn danger" data-sa2="g-disconnect">Se déconnecter</button></div>`;
 }
 
 export function settingsHtml(st) {
@@ -57,6 +86,8 @@ export function settingsHtml(st) {
       ${u.state === 'ready' ? `<button class="btn primary" data-sa2="update-install">${ico('download')} Redémarrer et installer</button>` : ''}
     </div>
   </section>
+
+  <section><h4>Google</h4>${googleHtml(s)}</section>
 
   <section><h4>Données</h4>
     <p class="note-line">Tout est enregistré localement, sans compte ni cloud. Sauvegardes automatiques quotidiennes (14 jours).</p>

@@ -28,6 +28,13 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   updateStatus: () => ipcRenderer.invoke('update:status'),
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
+  google: Object.freeze({
+    status: () => ipcRenderer.invoke('google:status'),
+    setClient: (id, secret) => ipcRenderer.invoke('google:setClient', id, secret),
+    connect: () => ipcRenderer.invoke('google:connect'),
+    disconnect: () => ipcRenderer.invoke('google:disconnect'),
+    call: (op, ...args) => ipcRenderer.invoke('google:call', op, args)
+  }),
   onSettings: cb => sub('settings:patch', cb),
   onQuick: cb => sub('quick', cb),
   onFlush: cb => sub('app:flush', cb),

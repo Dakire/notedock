@@ -215,3 +215,19 @@ test('glisser-déposer : réordonner des notes, persisté ; Alt+↓ au clavier',
     await waitFor(() => { try { const d = readData(dir); return d.notes.filter(n => KEYS.includes(n.title)).sort((a, b) => a.order - b.order).map(n => n.title).join() === 'Bravo,Charlie,Alpha'; } catch { return false; } });
   } finally { await closeApp(app); }
 });
+
+test('Google : identifiants invalides refusés, valides -> bouton de connexion ; aucun secret en clair sur disque', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('#btnSettings');
+    await page.fill('#gId', 'trop-court'); await page.fill('#gSecret', 'x');
+    await page.click('[data-sa2=g-save]');
+    await page.locator('#toast', { hasText: 'invalide' }).waitFor();
+    await page.fill('#gId', 'abc123456789.apps.googleusercontent.com'); await page.fill('#gSecret', 'GOCSPX-secretsecret');
+    await page.click('[data-sa2=g-save]');
+    await page.locator('[data-sa2=g-connect]').waitFor();
+    assert.equal(await page.locator('#gSecret').count(), 0);
+    const raw = fs.readFileSync(path.join(dir, 'google.json'), 'utf8');
+    assert.ok(!raw.includes('GOCSPX-secretsecret'));
+  } finally { await closeApp(app); }
+});

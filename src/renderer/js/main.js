@@ -12,7 +12,8 @@ import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab } from './ui/sheet.js';
-import { setContext, updateLine } from './ui/settings.js';
+import { setContext, updateLine, googleLine } from './ui/settings.js';
+import { runSync } from './core/gsync.js';
 import { toast, setBanner } from './ui/toast.js';
 
 /* ---------- API : Electron, ou repli localStorage pour développer dans un navigateur ---------- */
@@ -30,6 +31,7 @@ const fallback = {
   onSettings: () => () => {}, onQuick: () => () => {}, onFlush: () => () => {}, onUpdate: () => () => {}
 };
 const api = window.api || fallback;
+const hasGoogle = !!(api.google && api.google.status);
 store.init(api);
 
 /* ---------- Apparence & fenêtre ---------- */
@@ -54,6 +56,7 @@ function setSetting(key, value) {
   if (key === 'dock') api.dockChanged();
   if (key === 'openAtLogin') api.setLogin(value);
   if (key === 'autoUpdate') api.syncSettings({ autoUpdate: value });
+  if (key === 'googleTasks' && value) syncNow();
 }
 /** Rerend les paramètres en conservant défilement et focus. */
 function refreshSettings(focusSel) {
@@ -63,6 +66,40 @@ function refreshSettings(focusSel) {
   const sheet = $('#sheet .sheet'); if (sheet) sheet.scrollTop = top;
   if (focusSel) $(focusSel)?.focus();
 }
+
+/* ---------- Google Tasks ---------- */
+const cleanErr = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+const gapi = Object.fromEntries(['lists', 'defaultList', 'tasks', 'insert', 'patch', 'remove', 'insertList', 'patchList'].map(op => [op, (...a) => api.google.call(op, ...a)]));
+const gstate = { state: 'idle', message: '' };
+let gStatus = { configured: false, connected: false, persistent: true, email: '', editing: false };
+function pushGoogleCtx() { setContext({ google: gStatus, gsync: { ...gstate } }); }
+async function refreshGoogle() {
+  if (!hasGoogle) return;
+  try { gStatus = { ...(await api.google.status()), editing: gStatus.editing }; } catch { /* inchangé */ }
+  pushGoogleCtx();
+}
+function paintGoogleLine() {
+  pushGoogleCtx();
+  const l = $('#gLine'); if (l) l.innerHTML = googleLine(store.get().settings.googleLast);
+  if (ui.sheet && ui.sheet.type === 'settings') { const b = $('[data-sa2="g-sync"]'); if (b) b.disabled = gstate.state === 'syncing'; }
+}
+let syncing = false;
+async function syncNow() {
+  const s = store.get().settings;
+  if (!hasGoogle || syncing || !s.googleTasks || !gStatus.connected || store.isReadOnly()) return;
+  syncing = true; gstate.state = 'syncing'; gstate.message = ''; paintGoogleLine();
+  try {
+    const r = await runSync(store, gapi);
+    store.mutate(st => { st.settings.googleLast = Date.now(); });
+    gstate.state = 'ok'; gstate.message = r.errors.length ? `${r.errors.length} élément(s) en échec, nouvel essai au prochain passage` : '';
+    if (r.errors.length) console.error('Synchro Google :', r.errors.join(' | '));
+  } catch (e) {
+    gstate.state = 'error'; gstate.message = cleanErr(e);
+    await refreshGoogle(); // jeton révoqué -> l'interface propose de se reconnecter
+  } finally { syncing = false; paintGoogleLine(); }
+}
+setInterval(syncNow, 5 * 60 * 1000);
+window.addEventListener('focus', () => { const l = store.get() && store.get().settings.googleLast; if (!l || Date.now() - l > 2 * 60 * 1000) syncNow(); });
 
 /* ---------- Actions de création ---------- */
 function newNote(open) {
@@ -98,7 +135,33 @@ const setStatus = (t, status) => { t.status = status; t.completedAt = status ===
 
 /* ---------- Actions des paramètres ---------- */
 const stamp = () => ymd(new Date());
+const GOOGLE_ACTIONS = {
+  async 'g-save'() {
+    const id = $('#gId')?.value || '', secret = $('#gSecret')?.value || '';
+    try { gStatus = { ...(await api.google.setClient(id, secret)), editing: false }; } catch (e) { return toast.show(cleanErr(e)); }
+    $('#gSecret').value = ''; pushGoogleCtx(); refreshSettings();
+  },
+  'g-edit'() { gStatus.editing = true; pushGoogleCtx(); refreshSettings(); },
+  'g-cancel'() { gStatus.editing = false; pushGoogleCtx(); refreshSettings(); },
+  async 'g-connect'() {
+    gstate.state = 'idle'; toast.show('Autorisez NoteDock dans la page Google ouverte…');
+    try { gStatus = { ...(await api.google.connect()), editing: false }; } catch (e) { gstate.state = 'error'; gstate.message = cleanErr(e); pushGoogleCtx(); refreshSettings(); return toast.show(cleanErr(e)); }
+    gstate.state = 'idle'; pushGoogleCtx();
+    setSetting('googleTasks', true); refreshSettings();
+  },
+  async 'g-disconnect'() {
+    if (!window.confirm('Se déconnecter de Google ? Vos tâches restent ici et dans Google, mais ne seront plus synchronisées.')) return;
+    try { gStatus = { ...(await api.google.disconnect()), editing: false }; } catch (e) { return toast.show(cleanErr(e)); }
+    store.mutate(st => { // liens propres à ce compte : un autre compte repartirait de zéro
+      st.settings.googleTasks = false; st.gknown = [];
+      for (const o of [...st.tasks, ...st.projects]) { o.gid = null; o.glist = null; o.gupdated = null; o.ghash = null; }
+    });
+    gstate.state = 'idle'; pushGoogleCtx(); refreshSettings();
+  },
+  async 'g-sync'() { await syncNow(); }
+};
 const SETTINGS_ACTIONS = {
+  ...GOOGLE_ACTIONS,
   'update-check': () => { api.updateCheck(); },
   'update-install': () => { api.updateInstall(); },
   'open-data': () => api.openData(),
@@ -248,6 +311,7 @@ async function boot() {
   $('.sicon').innerHTML = ico('search');
 
   const [info, appInfo] = await Promise.all([store.load(), api.info().catch(() => null)]);
+  await refreshGoogle();
   if (appInfo) setContext({ info: appInfo });
   if (info.newer) setBanner('readonly', { kind: 'error', text: `Ces données viennent d’une version plus récente de NoteDock (format v${info.newer}). Mode lecture seule : mettez l’application à jour.` });
   else if (info.unreadable) setBanner('readonly', { kind: 'error', text: 'Données illisibles : mode lecture seule pour ne rien écraser. Voir le dossier de données.' });
@@ -262,5 +326,6 @@ async function boot() {
   api.onUpdate(onUpdate);
   api.updateStatus().then(onUpdate).catch(() => {});
   document.documentElement.dataset.ready = '1';
+  setTimeout(syncNow, 4000);
 }
 boot();

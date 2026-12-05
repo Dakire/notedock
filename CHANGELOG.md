@@ -2,6 +2,11 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.7
+- **Synchronisation Google Tasks** (bidirectionnelle) : projets ↔ listes, tâches ↔ tâches (titre, description, échéance, terminée). Connexion OAuth « application de bureau » (boucle locale + PKCE) avec vos propres identifiants Google ; secret et jeton chiffrés par le trousseau de l'OS ; synchro toutes les 5 min, à l'ouverture et à la demande ; conflit = le plus récent gagne ; suppressions propagées ; aucune suppression sur la foi d'une lecture échouée. Guide : `docs/google-setup.md`.
+- Schéma v3 (champs `gid`/`glist`/`ghash`/`gupdated`, `gknown`) avec migration automatique.
+- Tests : moteur de synchro (faux Google en mémoire), OAuth (PKCE, state, refresh, révocation, chiffrement), client REST et intégration HTTP complète.
+
 ## 0.0.6
 - **Windows : réservation de l'espace écran** (option « Réserver l'espace à l'écran », désactivée par défaut) : le panneau s'enregistre comme barre d'application (SHAppBarMessage via koffi) et les autres fenêtres se redimensionnent au lieu de passer dessous. Libéré quand le panneau est masqué, flottant ou en masquage auto, et à la fermeture ; repli automatique sur le recouvrement en cas d'échec. Logique testée avec une API Win32 simulée ; **à valider sur un vrai Windows** (DPI mixte, multi-écrans).
 - Nouveau réglage `reserveSpace` (sans migration de schéma).

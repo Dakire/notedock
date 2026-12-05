@@ -4,7 +4,7 @@ const path = require('path');
 const { isTrustedSender } = require('./security');
 
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
-function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow }) {
+function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
   const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
   const handle = (ch, fn) => ipcMain.handle(ch, (ev, ...a) => {
     if (!trusted(ev)) { logger.warn('IPC refusé', ch); throw new Error('Expéditeur non autorisé'); }
@@ -34,6 +34,18 @@ function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger
     if (!app.isPackaged) return; // jamais en développement : on n'enregistre pas electron.exe au démarrage
     try { app.setLoginItemSettings({ openAtLogin: !!enabled }); } catch (e) { logger.warn('login item', e); }
   });
+
+  if (google) {
+    const { auth, tasks, OPS } = google;
+    handle('google:status', () => auth.status());
+    handle('google:setClient', (_e, id, secret) => auth.setClient(id, secret));
+    handle('google:connect', () => auth.connect());
+    handle('google:disconnect', () => auth.disconnect());
+    handle('google:call', (_e, op, args) => {
+      if (!OPS.includes(op)) throw new Error('Opération inconnue');
+      return tasks[op](...(Array.isArray(args) ? args.slice(0, 3) : []));
+    });
+  }
 
   handle('file:export', async (_e, name, content) => {
     if (typeof content !== 'string' || content.length > storage.MAX_BYTES) throw new Error('Contenu invalide');

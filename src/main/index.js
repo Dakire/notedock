@@ -1,12 +1,14 @@
 'use strict';
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session, safeStorage } = require('electron');
 const { createLogger } = require('./logger');
 const { createStorage } = require('./storage');
 const { createWindowManager } = require('./window');
 const { createTray } = require('./tray');
 const { createAppBar } = require('./appbar');
 const { loadNative } = require('./appbar-win32');
+const { createGoogleAuth } = require('./google/oauth');
+const { createTasksApi, OPS: GOOGLE_OPS } = require('./google/tasks-api');
 const { createUpdater } = require('./updater');
 const { registerIpc } = require('./ipc');
 const { hardenApp } = require('./security');
@@ -75,10 +77,13 @@ function boot() {
     function done() { clearTimeout(t); flushed = true; updater.install(); resolve(); }
   });
 
+  const gAuth = createGoogleAuth({ dir: userData, safeStorage, openExternal, logger });
+  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS };
+
   registerIpc({
     ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,
     onFlushed: () => { if (flushing) finishFlush(); },
-    requestQuit, installUpdate, getWindow: () => wm.win
+    requestQuit, installUpdate, getWindow: () => wm.win, google
   });
   ipcMain.on('settings:sync', (_e, s) => { if (s && typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } });
 

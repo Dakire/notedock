@@ -15,6 +15,9 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` ``` ```` code, `##` titres, liens.
 
+## Synchronisation Google
+Tâches ↔ Google Tasks, avec vos propres identifiants OAuth : voir [docs/google-setup.md](docs/google-setup.md).
+
 ## Développement
 ```bash
 npm ci
