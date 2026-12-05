@@ -3,7 +3,7 @@
 NoteDock utilise **vos propres identifiants OAuth** : vos données passent directement entre votre PC et Google, sans serveur intermédiaire. Compter 5 minutes, une seule fois.
 
 1. Ouvrez la [console Google Cloud](https://console.cloud.google.com/) et créez un projet (ex. « NoteDock »).
-2. **API et services → Bibliothèque** : activez **Google Tasks API**, **People API** (contacts) et **Google Drive API** (notes) et **Google Calendar API** (échéances).
+2. **API et services → Bibliothèque** : activez **Google Tasks API**, **People API** (contacts), **Google Drive API** (notes) et **Google Calendar API** (échéances).
 3. **API et services → Écran de consentement OAuth** :
    - Type d'utilisateur : **Externe**, renseignez le nom de l'application et votre e-mail.
    - Ajoutez les champs d'application `…/auth/tasks` (Google Tasks), `…/auth/contacts.readonly` (contacts, lecture seule), `…/auth/drive.file` (Drive : uniquement les fichiers créés par NoteDock), `…/auth/calendar.events` (Agenda : événements), `openid` et `email`.
@@ -31,6 +31,7 @@ Activez « Synchroniser les notes avec Google Drive » : NoteDock crée le dossi
 - Modifier un fichier depuis Drive (ou un autre appareil) met la note à jour ; en cas de modification des deux côtés, la plus récente l'emporte.
 - Supprimer une note la met à la **corbeille** de Drive (récupérable 30 jours) ; mettre le fichier à la corbeille supprime la note ici.
 - Garde-fous : si le dossier est supprimé ou si une grande partie des fichiers disparaît d'un coup, NoteDock **ne supprime rien localement** et renvoie vos notes vers Drive.
+- Une note **verrouillée** est envoyée chiffrée (le fichier `.md` contient `locked: true` et le texte chiffré, illisible sur Drive). Les pièces jointes ne sont pas synchronisées.
 - Le droit `drive.file` ne donne accès qu'aux fichiers **créés par NoteDock** : un fichier que vous déposez vous-même dans le dossier n'est pas vu. NoteDock n'a jamais accès au reste de votre Drive.
 
 ## Tâches → Google Agenda
