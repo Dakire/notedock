@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addRepeat, nextDue, setTaskStatus, cleanRepeat, repeatLabel } from '../../src/renderer/js/core/repeat.js';
+import { addRepeat, setTaskStatus, cleanRepeat, repeatLabel } from '../../src/renderer/js/core/repeat.js';
 import { toTrash, purgeExpired, restore } from '../../src/renderer/js/core/trash.js';
 import { loadState, createSeed, SCHEMA_VERSION } from '../../src/renderer/js/core/schema.js';
 import { taskVisible, openTaskCount } from '../../src/renderer/js/core/filters.js';
