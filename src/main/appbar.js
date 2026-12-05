@@ -9,11 +9,15 @@
  *   unregister(hwnd)                         ABM_REMOVE
  *   queryPos(hwnd, edge, rect) -> rect|null  ABM_QUERYPOS  (rect en pixels physiques {left,top,right,bottom})
  *   setPos(hwnd, edge, rect) -> rect|null    ABM_SETPOS
+ *   notificationState() -> number            SHQueryUserNotificationState (facultatif)
  * Toute erreur -> `reserve()` renvoie null et l'appelant retombe sur le simple recouvrement.
  */
 const ABE = { left: 0, right: 2 };
 const CALLBACK_MSG = 0x0401; // WM_USER + 1
 const ABN_POSCHANGED = 1;
+const ABN_FULLSCREENAPP = 2;
+// QUNS_BUSY (application plein écran), QUNS_RUNNING_D3D_FULL_SCREEN (jeu), QUNS_PRESENTATION_MODE
+const FULLSCREEN_STATES = new Set([2, 3, 4]);
 
 /** Rectangle pixels physiques de la bande à réserver sur le bord d'un écran. */
 function edgeRect(dock, displayPx, widthPx) {
@@ -77,7 +81,13 @@ function createAppBar({ native, screen, logger }) {
     }
   }
 
-  return { reserve, release, get supported() { return supported; }, get active() { return hwnd !== null; } };
+  /** Une application plein écran (vidéo, jeu, présentation) est-elle au premier plan ? Faux si on ne sait pas. */
+  function fullscreenBusy() {
+    if (!supported || typeof native.notificationState !== 'function') return false;
+    try { return FULLSCREEN_STATES.has(native.notificationState()); } catch { return false; }
+  }
+
+  return { reserve, release, fullscreenBusy, get supported() { return supported; }, get active() { return hwnd !== null; } };
 }
 
-module.exports = { createAppBar, edgeRect, fitWidth, ABE, CALLBACK_MSG, ABN_POSCHANGED };
+module.exports = { createAppBar, edgeRect, fitWidth, ABE, CALLBACK_MSG, ABN_POSCHANGED, ABN_FULLSCREENAPP };

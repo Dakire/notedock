@@ -1,12 +1,13 @@
 'use strict';
 const dockGeo = require('./dock');
 
-const { CALLBACK_MSG: appBarMsg } = require('./appbar');
+const { CALLBACK_MSG: appBarMsg, ABN_POSCHANGED, ABN_FULLSCREENAPP } = require('./appbar');
 
 const DOCKS = ['left', 'right', 'float'];
 const MANUAL_MS = 600;   // un déplacement/redimensionnement est « manuel » s'il suit un will-move/will-resize récent
 const LOOP_MAX = 10;     // repositionnements réels tolérés pendant LOOP_MS avec espace réservé…
 const LOOP_MS = 3000;    // …au-delà : boucle avec Windows, on coupe la réservation
+const FULLSCREEN_POLL_MS = 2000; // détection d'une application plein écran quand Windows ne nous la signale pas
 
 // Tolérance : sous Windows à mise à l'échelle fractionnaire (175 %…), getBounds() d'une fenêtre sans cadre rend
 // 1 à 2 px de plus que les bornes demandées. Une égalité stricte ne serait jamais vraie : chaque relayout
@@ -25,7 +26,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   let win = null;
   let quitting = false, collapsed = false, programmatic = false;
   let floatBounds = null, geomTimer = null, progTimer = null, hideTimer = null, barTimer = null;
-  let lastManual = -Infinity;
+  let lastManual = -Infinity, fullscreenApp = false, fsTimer = null;
   const crashes = [], barMoves = [];
   // Windows / macOS signalent les déplacements faits à la souris (will-move / will-resize) ; pas Linux.
   const tracksManual = platform === 'win32' || platform === 'darwin';
@@ -57,9 +58,22 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   const wantsReserve = () => !!(appBar && appBar.supported && st.reserveSpace && !st.autoHide && st.dock !== 'float' && win.isVisible());
   const releaseBar = () => { if (appBar) appBar.release(); };
 
+  /** « Toujours au-dessus », sauf pendant une application plein écran (vidéo, jeu) : le panneau passe alors derrière. */
+  const applyTopmost = () => win.setAlwaysOnTop(!!st.alwaysOnTop && !fullscreenApp, 'floating');
+  function setFullscreenApp(on) {
+    if (on === fullscreenApp) return;
+    fullscreenApp = on;
+    if (win && !win.isDestroyed()) applyTopmost();
+  }
+  /** Interrogation (Windows) : seulement quand c'est utile, c.-à-d. panneau visible et toujours au-dessus. */
+  function checkFullscreen() {
+    if (!win || win.isDestroyed() || !win.isVisible() || !st.alwaysOnTop) return;
+    setFullscreenApp(appBar.fullscreenBusy());
+  }
+
   function layout() {
     if (!win || win.isDestroyed()) return;
-    win.setAlwaysOnTop(!!st.alwaysOnTop, 'floating');
+    applyTopmost();
     const wa = area();
     if (st.dock === 'float') {
       collapsed = false;
@@ -164,11 +178,16 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     win.on('show', () => layout());
     if (appBar && appBar.supported && typeof win.hookWindowMessage === 'function') {
       try {
-        win.hookWindowMessage(appBarMsg, w => { // ABN_POSCHANGED : une autre barre a bougé -> on recalcule
-          if (w && w.readUInt32LE(0) !== 1) return;
+        win.hookWindowMessage(appBarMsg, (w, l) => {
+          const code = w ? w.readUInt32LE(0) : ABN_POSCHANGED;
+          if (code === ABN_FULLSCREENAPP) { setFullscreenApp(!!(l && l.some(b => b !== 0))); return; } // ouverte / fermée
+          if (code !== ABN_POSCHANGED) return;
+          // ABN_POSCHANGED : une autre barre a bougé -> on recalcule
           clearTimeout(barTimer); barTimer = setTimeout(() => { if (st.reserveSpace) layout(); }, 120);
         });
       } catch (e) { logger.warn('appbar : hook de message', e); }
+      fsTimer = setInterval(checkFullscreen, FULLSCREEN_POLL_MS);
+      if (fsTimer.unref) fsTimer.unref();
     }
     win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
 
@@ -190,12 +209,13 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   }
 
   return {
-    create, show, toggle, apply, patch, layout,
+    create, show, toggle, apply, patch, layout, checkFullscreen,
     get win() { return win; },
     get settings() { return { ...st }; },
     get collapsed() { return collapsed; },
+    get fullscreenApp() { return fullscreenApp; },
     setQuitting() { quitting = true; },
-    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); }
+    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(fsTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); }
   };
 }
 

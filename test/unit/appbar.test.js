@@ -19,7 +19,8 @@ const fakeWin = () => ({ getNativeWindowHandle: () => Buffer.from([1, 0, 0, 0, 0
 function fakeNative({ taskbarPx = 0, failOn = null } = {}) {
   const calls = [];
   return {
-    calls,
+    calls, quns: 5, // QUNS_ACCEPTS_NOTIFICATIONS : rien en plein écran
+    notificationState() { return this.quns; },
     register: (...a) => { calls.push(['new', ...a]); return failOn !== 'new'; },
     unregister: h => { calls.push(['remove', h]); },
     queryPos: (h, edge, rc) => { calls.push(['query', edge, rc]); return failOn === 'query' ? null : { ...rc, bottom: rc.bottom - taskbarPx }; },
@@ -67,16 +68,16 @@ test('appbar: échec Win32 -> null (repli recouvrement) et aucune réservation l
 
 /* ---- gestionnaire de fenêtre avec AppBar simulé ---- */
 function harness(initial, native, { platform = 'win32', now = Date.now, frame = 0 } = {}) {
-  const bounds = [];
+  const bounds = [], tops = [], hooks = {};
   let visible = true;
   const handlers = {};
   class FakeBW {
     constructor() { this.webContents = { on() {}, send() {} }; }
-    setMenuBarVisibility() {} loadFile() {} setAlwaysOnTop() {} setMinimumSize() {}
+    setMenuBarVisibility() {} loadFile() {} setAlwaysOnTop(v) { tops.push(v); } setMinimumSize() {}
     setBounds(b) { bounds.push({ ...b, width: b.width + frame, height: b.height + frame }); } getBounds() { return bounds.at(-1) || { x: 0, y: 0, width: 400, height: 700 }; }
     isVisible() { return visible; } isDestroyed() { return false; } isFocused() { return true; }
     show() { visible = true; (handlers.show || (() => {}))(); } hide() { visible = false; (handlers.hide || (() => {}))(); } focus() {}
-    on(ev, fn) { handlers[ev] = fn; } once() {} hookWindowMessage() {}
+    on(ev, fn) { handlers[ev] = fn; } once() {} hookWindowMessage(msg, fn) { hooks[msg] = fn; }
     getNativeWindowHandle() { return Buffer.from([7, 0, 0, 0, 0, 0, 0, 0]); }
   }
   const appBar = createAppBar({ native, screen, logger });
@@ -86,7 +87,7 @@ function harness(initial, native, { platform = 'win32', now = Date.now, frame = 
   // `external(b)` : Windows déplace la fenêtre lui-même (Win+flèches, réarrangement après changement de zone de travail).
   const external = b => { bounds.push(b); handlers.move(); };
   const manual = b => { handlers['will-move'](); bounds.push(b); handlers.move(); };
-  return { wm, bounds, native, patches, external, manual, hide: () => handlers.hide(), show: () => { visible = true; handlers.show(); } };
+  return { wm, bounds, native, patches, external, manual, tops, hooks, hide: () => handlers.hide(), show: () => { visible = true; handlers.show(); } };
 }
 
 test('fenêtre: réservation activée -> bornes issues de l\'AppBar ; désactivée -> recouvrement et retrait', () => {
@@ -188,5 +189,38 @@ test('fenêtre: 175 % (getBounds rend 2 px de plus) -> pas de repositionnement r
   h.manual({ ...h.bounds.at(-1), x: 0 }); // glisser sans redimensionner
   await wait(300);
   assert.equal(h.wm.settings.width, 400);
+  h.wm.dispose();
+});
+
+test('plein écran : ABN_FULLSCREENAPP fait passer le panneau derrière, puis le remet au-dessus', () => {
+  const h = harness({ dock: 'left', width: 400, reserveSpace: true, alwaysOnTop: true }, fakeNative());
+  h.wm.layout();
+  const msg = h.hooks[0x0401], u32 = n => { const b = Buffer.alloc(8); b.writeUInt32LE(n); return b; };
+  msg(u32(2), u32(1));
+  assert.equal(h.tops.at(-1), false);
+  assert.ok(h.wm.fullscreenApp);
+  h.wm.layout(); // un relayout ne doit pas le remettre au-dessus pendant le plein écran
+  assert.equal(h.tops.at(-1), false);
+  msg(u32(2), u32(0));
+  assert.equal(h.tops.at(-1), true);
+  h.wm.dispose();
+});
+
+test('plein écran : détection par interrogation (sans réservation) ; rien si « toujours au-dessus » est désactivé', () => {
+  const native = fakeNative();
+  const h = harness({ dock: 'left', width: 400, alwaysOnTop: true }, native);
+  h.wm.layout();
+  native.quns = 3; h.wm.checkFullscreen(); // QUNS_RUNNING_D3D_FULL_SCREEN (jeu)
+  assert.equal(h.tops.at(-1), false);
+  native.quns = 5; h.wm.checkFullscreen();
+  assert.equal(h.tops.at(-1), true);
+  h.wm.apply({ alwaysOnTop: false });
+  const n = h.tops.length;
+  native.quns = 2; h.wm.checkFullscreen();
+  assert.equal(h.tops.length, n); // aucune interrogation utile : le panneau n'est pas au-dessus
+  native.notificationState = () => { throw new Error('koffi'); };
+  h.wm.apply({ alwaysOnTop: true });
+  h.wm.checkFullscreen();
+  assert.equal(h.tops.at(-1), true); // erreur native -> on ne change rien
   h.wm.dispose();
 });

@@ -11,6 +11,7 @@ function loadNative(logger) {
     });
     const shell32 = koffi.load('shell32.dll');
     const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32_t dwMessage, _Inout_ APPBARDATA *pData)');
+    const SHQueryUserNotificationState = shell32.func('int32 __stdcall SHQueryUserNotificationState(_Out_ int32 *pquns)');
     const ABM = { NEW: 0, REMOVE: 1, QUERYPOS: 2, SETPOS: 3 };
     // Un HWND ne dépasse jamais 32 bits significatifs : un Number suffit (uintptr_t <-> Number côté koffi).
     const handle = buf => (buf.length >= 8 ? Number(buf.readBigUInt64LE(0)) : buf.readUInt32LE(0));
@@ -21,7 +22,9 @@ function loadNative(logger) {
       register: (hwnd, msg) => SHAppBarMessage(ABM.NEW, data(hwnd, 0, undefined, msg)) !== 0,
       unregister: hwnd => { SHAppBarMessage(ABM.REMOVE, data(hwnd)); },
       queryPos: (hwnd, edge, rc) => call(ABM.QUERYPOS, data(hwnd, edge, rc)).rc,
-      setPos: (hwnd, edge, rc) => call(ABM.SETPOS, data(hwnd, edge, rc)).rc
+      setPos: (hwnd, edge, rc) => call(ABM.SETPOS, data(hwnd, edge, rc)).rc,
+      /** État QUERY_USER_NOTIFICATION_STATE (0 si l'appel échoue). */
+      notificationState: () => { const out = [0]; return SHQueryUserNotificationState(out) === 0 ? out[0] : 0; }
     };
   } catch (e) {
     logger.warn('appbar : koffi / shell32 indisponible', e);
