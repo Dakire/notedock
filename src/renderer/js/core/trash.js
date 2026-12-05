@@ -5,7 +5,7 @@
  */
 export const RETENTION = [7, 30, 90];
 const DAY = 86400000;
-const NOTE_G = ['fid', 'fname', 'fmd5', 'fhash'], TASK_G = ['gid', 'glist', 'gupdated', 'ghash'];
+const NOTE_G = ['fid', 'fname', 'fmd5', 'fhash'], TASK_G = ['gid', 'glist', 'gupdated', 'ghash', 'calId', 'calHash'];
 
 export function toTrash(state, kind, item, now = Date.now()) {
   const days = state.settings.trashDays;

@@ -69,7 +69,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('vault:decrypt', (_e, pw, blob) => vault.decrypt(pw, blob));
 
   if (google) {
-    const { auth, tasks, people, drive, OPS, DRIVE_OPS } = google;
+    const { auth, tasks, people, drive, calendar, OPS, DRIVE_OPS, CAL_OPS } = google;
     handle('google:status', () => auth.status());
     handle('google:setClient', (_e, id, secret) => auth.setClient(id, secret));
     handle('google:connect', () => auth.connect());
@@ -78,6 +78,10 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     handle('google:drive', (_e, op, args) => {
       if (!DRIVE_OPS.includes(op)) throw new Error('Opération inconnue');
       return drive[op](...(Array.isArray(args) ? args.slice(0, 3) : []));
+    });
+    handle('google:calendar', (_e, op, args) => {
+      if (!CAL_OPS.includes(op)) throw new Error('Opération inconnue');
+      return calendar[op](...(Array.isArray(args) ? args.slice(0, 2) : []));
     });
     handle('google:call', (_e, op, args) => {
       if (!OPS.includes(op)) throw new Error('Opération inconnue');

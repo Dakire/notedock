@@ -47,8 +47,9 @@ function googleHtml(s) {
     <div class="row wrap"><button class="btn primary" data-sa2="g-connect" ${busy ? 'disabled' : ''}>Se connecter à Google</button><button class="btn" data-sa2="g-edit">Modifier les identifiants</button></div>`;
   }
   return `<p class="note-line">Connecté${g.email ? ` : ${esc(g.email)}` : ''}${g.persistent ? '' : ' · session uniquement (trousseau indisponible)'}</p>
-    ${g.contacts && g.drive ? '' : `<div class="row wrap"><span class="note-line">Autorisations manquantes : ${[g.contacts ? '' : 'contacts', g.drive ? '' : 'Drive'].filter(Boolean).join(', ')}.</span><button class="btn" data-sa2="g-connect">Autoriser</button></div>`}
+    ${g.contacts && g.drive && g.calendar ? '' : `<div class="row wrap"><span class="note-line">Autorisations manquantes : ${[g.contacts ? '' : 'contacts', g.drive ? '' : 'Drive', g.calendar ? '' : 'Agenda'].filter(Boolean).join(', ')}.</span><button class="btn" data-sa2="g-connect">Autoriser</button></div>`}
     ${sw('googleTasks', s.googleTasks, 'Synchroniser les tâches avec Google Tasks', 'Projets ↔ listes ; titre, description, échéance, terminée. Toutes les 5 min et à l’ouverture.')}
+    ${g.calendar ? sw('googleCalendar', s.googleCalendar, 'Échéances dans Google Agenda', 'Chaque tâche ouverte avec une échéance devient un événement « journée entière » (sens unique : NoteDock → Agenda). Retiré à la fin de la tâche.') : ''}
     ${g.drive ? sw('googleDrive', s.googleDrive, 'Synchroniser les notes avec Google Drive', 'Un fichier .md par note dans Mon Drive › NoteDock (lisible et sauvegardé partout).') : ''}
     <p class="note-line" id="gLine" role="status">${googleLine(s.googleLast)}</p>
     <div class="row wrap"><button class="btn" data-sa2="g-sync" ${busy ? 'disabled' : ''}>${ico('refresh')} Synchroniser maintenant</button><button class="btn danger" data-sa2="g-disconnect">Se déconnecter</button></div>`;

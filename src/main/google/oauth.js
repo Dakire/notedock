@@ -7,7 +7,7 @@ const path = require('path');
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
-const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/tasks', 'https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/drive.file'];
+const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/tasks', 'https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/calendar.events'];
 const b64url = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 const PAGE = (title, msg) => `<!doctype html><meta charset="utf-8"><title>NoteDock</title><body style="font:16px system-ui;margin:12vh auto;max-width:28em;text-align:center"><h2>${title}</h2><p>${msg}</p>`;
@@ -46,6 +46,7 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
     connected: !!secrets.refreshToken,
     contacts: !!secrets.refreshToken && String(secrets.scope).includes('contacts.readonly'),
     drive: !!secrets.refreshToken && String(secrets.scope).includes('drive.file'),
+    calendar: !!secrets.refreshToken && String(secrets.scope).includes('calendar.events'),
     persistent: canEncrypt(),
     email: secrets.email || ''
   });

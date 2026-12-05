@@ -10,7 +10,7 @@ import { cleanTemplate } from './templates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -25,7 +25,7 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
-  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30
+  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false
 });
 
 const byDefaultView = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updated || 0) - (a.updated || 0);
@@ -47,7 +47,9 @@ const MIGRATIONS = {
   // v6 -> v7 : note verrouillée (`locked`, corps = blob chiffré « nd1: ») : ajouté par `sanitize`.
   6: data => ({ ...data, v: 7 }),
   // v7 -> v8 : pièces jointes (`files`) sur notes et tâches : ajoutées par `sanitize`.
-  7: data => ({ ...data, v: 8 })
+  7: data => ({ ...data, v: 8 }),
+  // v8 -> v9 : lien Google Agenda (`calId`, `calHash` sur les tâches, `cknown`, réglage `googleCalendar`) : ajoutés par `sanitize`.
+  8: data => ({ ...data, v: 9 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -98,6 +100,7 @@ export function sanitizeSettings(raw) {
     driveLast: ts(s.driveLast, 0),
     reminders: bool(s.reminders, d.reminders),
     remindedDay: isYmd(s.remindedDay) ? s.remindedDay : '',
+    googleCalendar: bool(s.googleCalendar, d.googleCalendar),
     trashDays: s.trashDays === 0 || [7, 30, 90].includes(s.trashDays) ? s.trashDays : d.trashDays
   };
 }
@@ -146,6 +149,7 @@ export function sanitize(raw, inner = false) {
       completedAt: status === 'done' ? ts(t.completedAt, t0) : null,
       contact: cont(t.contact), archived: bool(t.archived, false), repeat: cleanRepeat(t.repeat),
       remindAt: Number.isFinite(t.remindAt) && t.remindAt > 0 ? t.remindAt : null, remindFired: bool(t.remindFired, false), files: files(t.files),
+      calId: gid(t.calId), calHash: typeof t.calHash === 'string' ? t.calHash.slice(0, 600) : null,
       ...gfields(t)
     };
   });
@@ -178,7 +182,7 @@ export function sanitize(raw, inner = false) {
   }
   const templates = inner ? [] : (Array.isArray(raw.templates) ? raw.templates : []).map(cleanTemplate).filter(Boolean).slice(0, 200);
 
-  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, trash, templates, history, gknown }, fixes };
+  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, trash, templates, history, cknown: inner ? [] : (Array.isArray(raw.cknown) ? raw.cknown.filter(gid).slice(-5000) : []), gknown }, fixes };
 }
 
 /** Applique les migrations. Renvoie { newer:true, version } si les données viennent du futur. */
@@ -212,10 +216,10 @@ export function createSeed(today = new Date()) {
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
-    gknown: [], trash: [], templates: [], history: {},
+    gknown: [], trash: [], templates: [], history: {}, cknown: [],
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, remindAt: null, remindFired: false, files: [], ...gfields({})
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
     }]
   };
 }

@@ -12,6 +12,7 @@ const { createTasksApi, OPS: GOOGLE_OPS } = require('./google/tasks-api');
 const { createAttachments } = require('./attachments');
 const { createPeopleApi } = require('./google/people-api');
 const { createDriveApi, DRIVE_OPS } = require('./google/drive-api');
+const { createCalendarApi, CAL_OPS } = require('./google/calendar-api');
 const { createUpdater } = require('./updater');
 const { registerIpc } = require('./ipc');
 const { hardenApp } = require('./security');
@@ -81,7 +82,7 @@ function boot() {
   });
 
   const gAuth = createGoogleAuth({ dir: userData, safeStorage, openExternal, logger });
-  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), drive: createDriveApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS, DRIVE_OPS };
+  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), drive: createDriveApi({ getToken: () => gAuth.getAccessToken() }), calendar: createCalendarApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS, DRIVE_OPS, CAL_OPS };
 
   registerIpc({
     attachments: createAttachments({ dir: userData, nativeImage, shell, logger }),

@@ -43,7 +43,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
     disconnect: () => ipcRenderer.invoke('google:disconnect'),
     call: (op, ...args) => ipcRenderer.invoke('google:call', op, args),
     contacts: q => ipcRenderer.invoke('google:contacts', q),
-    drive: (op, ...args) => ipcRenderer.invoke('google:drive', op, args)
+    drive: (op, ...args) => ipcRenderer.invoke('google:drive', op, args),
+    calendar: (op, ...args) => ipcRenderer.invoke('google:calendar', op, args)
   }),
   onSettings: cb => sub('settings:patch', cb),
   onQuick: cb => sub('quick', cb),

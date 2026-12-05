@@ -46,7 +46,7 @@ test('oauth : flux complet PKCE, jetons chiffrés au repos, reconnexion au redé
       fetch(`${q.get('redirect_uri')}?code=CODE1&state=${q.get('state')}`).catch(() => {});
     }); }
   });
-  assert.deepEqual(auth.status(), { configured: false, connected: false, contacts: false, drive: false, persistent: true, email: '' });
+  assert.deepEqual(auth.status(), { configured: false, connected: false, contacts: false, drive: false, calendar: false, persistent: true, email: '' });
   assert.throws(() => auth.setClient('x', 'y'), /invalide/);
   auth.setClient(CID, SECRET);
   const st = await auth.connect();
