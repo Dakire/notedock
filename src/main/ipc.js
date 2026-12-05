@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { isTrustedSender } = require('./security');
 const { readZip } = require('./zip');
+const vault = require('./vault');
 
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
 function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
@@ -41,6 +42,9 @@ function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, u
     if (!app.isPackaged) return; // jamais en développement : on n'enregistre pas electron.exe au démarrage
     try { app.setLoginItemSettings({ openAtLogin: !!enabled }); } catch (e) { logger.warn('login item', e); }
   });
+
+  handle('vault:encrypt', (_e, pw, text) => vault.encrypt(pw, text));
+  handle('vault:decrypt', (_e, pw, blob) => vault.decrypt(pw, blob));
 
   if (google) {
     const { auth, tasks, people, drive, OPS, DRIVE_OPS } = google;

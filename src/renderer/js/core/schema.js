@@ -10,7 +10,7 @@ import { cleanTemplate } from './templates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -18,6 +18,7 @@ export const DOCKS = ['left', 'right', 'float'];
 export const TASK_SORTS = ['manual', 'smart'];
 export const DENSITIES = ['comfortable', 'compact'];
 export const FONT_SIZES = ['sm', 'md', 'lg'];
+export const LOCKED_MAX = 300000; // un corps chiffré (base64 + sel/IV/tag) dépasse le texte clair d'environ 35 %
 export const LIMITS = { title: 300, text: 100000, tag: 40, tags: 20, name: 80, items: 50000 };
 export const WIDTH = { min: 300, max: 900, def: 400 };
 
@@ -42,7 +43,9 @@ const MIGRATIONS = {
   // v4 -> v5 : modèles (`templates`), rappels à heure précise des tâches (`remindAt`, `remindFired`) : ajoutés par `sanitize`.
   4: data => ({ ...data, v: 5 }),
   // v5 -> v6 : historique des notes (`history`) : ajouté par `sanitize`.
-  5: data => ({ ...data, v: 6 })
+  5: data => ({ ...data, v: 6 }),
+  // v6 -> v7 : note verrouillée (`locked`, corps = blob chiffré « nd1: ») : ajouté par `sanitize`.
+  6: data => ({ ...data, v: 7 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -114,8 +117,9 @@ export function sanitize(raw, inner = false) {
   }));
   const projectIds = new Set(projects.map(p => p.id));
 
+  const isBlob = n => n.locked === true && typeof n.body === 'string' && n.body.startsWith('nd1:');
   const notes = list(raw.notes).map((n, i) => ({
-    id: takeId(n.id), title: str(n.title, LIMITS.title), body: str(n.body, LIMITS.text),
+    id: takeId(n.id), title: str(n.title, LIMITS.title), body: str(n.body, isBlob(n) ? LOCKED_MAX : LIMITS.text), locked: isBlob(n),
     color: oneOf(n.color, COLORS, 'yellow'), pinned: bool(n.pinned, false), archived: bool(n.archived, false),
     tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0),
     contact: cont(n.contact),
@@ -196,7 +200,7 @@ export function createSeed(today = new Date()) {
   return {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
+      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],

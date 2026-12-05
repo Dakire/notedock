@@ -35,6 +35,7 @@ export function serialize(n) {
   const head = ['---', `nd: ${n.id}`, `color: ${n.color}`, `pinned: ${!!n.pinned}`, `archived: ${!!n.archived}`];
   if (n.tags && n.tags.length) head.push(`tags: ${n.tags.join(', ')}`);
   if (n.contact) head.push(`contact: ${[n.contact.name, n.contact.email, n.contact.phone, n.contact.org].map(clean1).join(' | ')}`);
+  if (n.locked) head.push('locked: true');
   head.push('---', '');
   return head.join('\n') + (n.body || '');
 }
@@ -54,6 +55,7 @@ export function parseNote(name, text) {
   out.color = COLORS.includes(x.color) ? x.color : null;
   out.pinned = x.pinned === 'true' ? true : x.pinned === 'false' ? false : null;
   out.archived = x.archived === 'true' ? true : x.archived === 'false' ? false : null;
+  out.locked = x.locked === 'true' && out.body.startsWith('nd1:');
   out.tags = x.tags !== undefined ? parseTags(x.tags) : null;
   if (x.contact !== undefined) {
     const [name = '', email = '', phone = '', org = ''] = x.contact.split('|').map(s => s.trim());
@@ -100,7 +102,7 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
   const fromFile = async (f, n) => {
     const text = await api.get(f.id);
     const p = parseNote(f.name, text);
-    n.title = p.title; n.body = p.body;
+    n.title = p.title; n.body = p.body; n.locked = p.locked;
     if (p.color) n.color = p.color;
     if (p.pinned !== null) n.pinned = p.pinned;
     if (p.archived !== null) n.archived = p.archived;
@@ -128,7 +130,7 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
       if (twin) { n = twin; n.fid = f.id; byFid.set(f.id, n); } // même note copiée d'un autre appareil : on relie au lieu de dupliquer
       else {
         const created = await safe(`import « ${f.name} »`, async () => {
-          const nn = { id: uid(), title: '', body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: maxOrder() + 1, created: now, updated: now, contact: null, fid: f.id, fname: f.name, fmd5: null, fhash: null };
+          const nn = { id: uid(), title: '', body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: maxOrder() + 1, created: now, updated: now, locked: false, contact: null, fid: f.id, fname: f.name, fmd5: null, fhash: null };
           await fromFile(f, nn);
           return nn;
         });
@@ -163,7 +165,7 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
   return { work: { ...W, gknown: known }, stats };
 }
 
-const CONTENT = ['title', 'body', 'color', 'pinned', 'archived', 'tags', 'contact', 'updated'];
+const CONTENT = ['title', 'body', 'locked', 'color', 'pinned', 'archived', 'tags', 'contact', 'updated'];
 const LINK = ['fid', 'fname', 'fmd5', 'fhash'];
 
 /** Reporte la fusion dans l'état vivant sans écraser ce que l'utilisateur a tapé pendant les échanges réseau. */

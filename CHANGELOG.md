@@ -2,6 +2,10 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
 
+## 0.1.4
+- **Notes verrouillées (chiffrement)** : bouton cadenas dans la note. Le contenu est chiffré par le processus principal (AES-256-GCM, clé dérivée du mot de passe par scrypt N=2^15, sel et IV aléatoires, authentification : toute altération est détectée) ; il n'apparaît jamais en clair dans `data.json`, les sauvegardes, la corbeille, l'historique (supprimé au verrouillage), l'export Markdown ni sur Google Drive (le fichier `.md` porte `locked: true` et le texte chiffré). Le mot de passe n'est ni stocké ni journalisé : il ne vit que dans la fiche ouverte (oublié = note irrécupérable). Modifications rechiffrées automatiquement, déverrouillage/retrait du verrou possibles. Le titre et les tags restent visibles ; le contenu est exclu de la recherche.
+- Schéma v7 (migration automatique). 87 tests unitaires, 22 e2e.
+
 ## 0.1.3
 - **Historique des versions d'une note** : un instantané « avant édition » est conservé à chaque modification suivie d'une fermeture (20 versions max par note, ~4 M de caractères au total, les plus anciennes sont retirées d'abord). Bouton horloge dans la note : liste datée avec aperçu, restauration réversible (l'état courant est lui aussi conservé). L'historique suit la note à la corbeille et disparaît avec elle.
 - Schéma v6 (migration automatique). 82 tests unitaires, 21 e2e.

@@ -50,7 +50,7 @@ export function importKeep(texts, existing = [], { now = Date.now() } = {}) {
     const key = `${norm(p.title)}\n${norm(p.body)}`;
     if (seen.has(key)) { skipped++; continue; }
     seen.add(key);
-    notes.push({ id: uid(), ...p, order: 0, contact: null, fid: null, fname: null, fmd5: null, fhash: null });
+    notes.push({ id: uid(), ...p, order: 0, locked: false, contact: null, fid: null, fname: null, fmd5: null, fhash: null });
   }
   // Les plus récemment modifiées en premier, comme dans Keep.
   notes.sort((a, b) => b.updated - a.updated).forEach((n, i) => { n.order = base + i; });

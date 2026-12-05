@@ -11,7 +11,7 @@ import { ico } from './ui/icons.js';
 import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
-import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch } from './ui/sheet.js';
+import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault } from './ui/sheet.js';
 import { setContext, updateLine, googleLine } from './ui/settings.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
@@ -360,7 +360,7 @@ $('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => 
 window.addEventListener('error', e => { console.error('Erreur renderer:', e.message, e.filename, e.lineno); toast.show('Erreur inattendue (voir le journal)'); });
 window.addEventListener('unhandledrejection', e => { console.error('Promesse rejetée:', e.reason && (e.reason.stack || e.reason.message || e.reason)); });
 window.addEventListener('pagehide', () => { store.flush(); });
-api.onFlush(async () => { await store.flush(); api.flushed(); });
+api.onFlush(async () => { if (ui.sheet && ui.sheet.pw) persistVault(ui.sheet); await flushVault(); await store.flush(); api.flushed(); });
 api.onQuick(() => { ui.sheet && closeSheet(); $('#quick').focus(); });
 api.onSettings(p => { store.mutate(st => { Object.assign(st.settings, p); }); applyAppearance(); });
 

@@ -366,6 +366,38 @@ test('historique : version conservée à la fermeture, restauration réversible'
     await page.locator('.contact', { hasText: 'version A' }).locator('[data-hv]').click();
     await page.locator('.sheet .s-body').waitFor();
     assert.equal(await page.inputValue('.sheet .s-body'), 'version A');
-    await waitFor(async () => { const d = readData(dir); const h = d.history[d.notes.find(n => n.title === 'Plan serveur').id] || []; return h.some(v => v.body === 'version B'); });
+    await waitFor(async () => { try { const d = readData(dir); const h = d.history[d.notes.find(n => n.title === 'Plan serveur').id] || []; return h.some(v => v.body === 'version B'); } catch { return false; } }); // le fichier est écrit avec un léger différé
+  } finally { await closeApp(app); }
+});
+
+test('note verrouillée : chiffrée sur disque, mauvais mot de passe refusé, déverrouillage, retrait', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=notes]');
+    await page.fill('#quick', 'Coffre'); await page.press('#quick', 'Enter');
+    await page.locator('.note', { hasText: 'Coffre' }).click();
+    await page.fill('.sheet .s-body', 'code du portail 4812');
+    await page.click('.sheet [data-sa=lock]');
+    await page.fill('#vPw', 'court'); await page.fill('#vPw2', 'court'); await page.click('[data-sa=lock-go]');
+    await page.locator('#vErr', { hasText: '8 caractères' }).waitFor();
+    await page.fill('#vPw', 'mot de passe solide'); await page.fill('#vPw2', 'mot de passe solide'); await page.click('[data-sa=lock-go]');
+    await waitFor(async () => { const n = readData(dir).notes.find(x => x.title === 'Coffre'); return n && n.locked && n.body.startsWith('nd1:'); });
+    const raw = fs.readFileSync(path.join(dir, 'data.json'), 'utf8');
+    assert.ok(!raw.includes('4812')); // jamais en clair sur le disque (données, historique)
+    await page.locator('.note.locked', { hasText: 'Coffre' }).click();
+    await page.fill('#vPw', 'mauvais'); await page.click('[data-sa=unlock-go]');
+    await page.locator('#vErr', { hasText: 'incorrect' }).waitFor();
+    await page.fill('#vPw', 'mot de passe solide'); await page.click('[data-sa=unlock-go]');
+    await page.locator('.sheet .s-body').waitFor();
+    assert.equal(await page.inputValue('.sheet .s-body'), 'code du portail 4812');
+    await page.fill('.sheet .s-body', 'code du portail 9999');
+    await page.click('.sheet [data-sa=close]');
+    await waitFor(async () => !fs.readFileSync(path.join(dir, 'data.json'), 'utf8').includes('9999') && readData(dir).notes.find(x => x.title === 'Coffre').body.startsWith('nd1:'));
+    await page.locator('.note.locked', { hasText: 'Coffre' }).click();
+    await page.fill('#vPw', 'mot de passe solide'); await page.click('[data-sa=unlock-go]');
+    assert.equal(await page.inputValue('.sheet .s-body'), 'code du portail 9999'); // la modification a bien été rechiffrée
+    page.once('dialog', d => d.accept());
+    await page.click('.sheet [data-sa=unlock-perm]');
+    await waitFor(async () => { const n = readData(dir).notes.find(x => x.title === 'Coffre'); return n && !n.locked && n.body === 'code du portail 9999'; });
   } finally { await closeApp(app); }
 });

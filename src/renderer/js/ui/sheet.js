@@ -27,7 +27,7 @@ const getProj = id => store.get().projects.find(p => p.id === id);
 
 export function openSheet(s) {
   lastFocus = focusKey(document.activeElement);
-  if (s.type === 'note') { const n = getNote(s.id); if (n) s.base = { title: n.title, body: n.body }; }
+  if (s.type === 'note') { const n = getNote(s.id); if (n && !n.locked) s.base = { title: n.title, body: n.body }; }
   ui.sheet = s;
   renderSheet();
 }
@@ -44,6 +44,8 @@ export function closeSheet() {
   const s = ui.sheet;
   if (!s) return;
   commitHistory(s);
+  if (s.pw) persistVault(s);
+  clearVault(s);
   // Une note/tâche laissée vide est supprimée silencieusement.
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.title.trim() && !n.body.trim()) store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); }
   if (s.type === 'task') { const t = getTask(s.id); if (t && !t.title.trim()) store.mutate(st => { st.tasks = st.tasks.filter(x => x !== t); }); }
@@ -58,7 +60,7 @@ export function renderSheet() {
   if (!s) { el.hidden = true; el.innerHTML = ''; return; }
   const st = store.get();
   let html;
-  if (s.type === 'note') html = noteSheet(getNote(s.id));
+  if (s.type === 'note') html = noteSheet(getNote(s.id), s);
   else if (s.type === 'task') html = taskSheet(st, getTask(s.id));
   else if (s.type === 'settings') html = settingsHtml(st);
   else if (s.type === 'trash') html = trashSheet(st);
@@ -97,18 +99,77 @@ const contactHtml = o => (o && o.contact
 const pickerHtml = '<div class="row"><input class="s-in grow" id="cQ" autocomplete="off" spellcheck="false" placeholder="Nom, société, e-mail…" aria-label="Rechercher un contact"><button class="btn" data-c="cancel">Annuler</button></div><div id="cRes" class="cres" role="listbox" aria-live="polite"></div>';
 const contactSection = o => `<div class="lbl">Contact</div><div id="cBox">${contactHtml(o)}</div>`;
 
-function noteSheet(n) {
+/* ---------- Notes verrouillées (chiffrement dans le processus principal ; le mot de passe ne vit que dans la fiche ouverte) ---------- */
+let pendingVault = Promise.resolve();
+/** Attendre les chiffrements en cours (appelé avant la fermeture de l'application). */
+export const flushVault = () => pendingVault;
+function clearVault(s) { clearTimeout(s.t); s.pw = null; s.plain = undefined; s.dirty = false; s.mode = null; }
+export function persistVault(s) {
+  if (!s.pw || !s.dirty) return;
+  clearTimeout(s.t); s.dirty = false;
+  const { pw, plain: text, id } = s;
+  pendingVault = pendingVault.then(async () => {
+    try {
+      const blob = await window.api.vault.encrypt(pw, text);
+      store.mutate(st => { const n = st.notes.find(x => x.id === id); if (n && n.locked) { n.body = blob; n.updated = now(); } });
+    } catch (e) { s.dirty = true; toast.show('Échec du chiffrement : modifications non enregistrées'); }
+  });
+}
+const vaultErr = m => { const e = $('#vErr'); if (e) e.textContent = m; };
+const cleanErr = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+function vaultForm(n, s) {
+  const top = `<div class="s-top">${dots(n.color)}<span class="grow"></span><button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>`;
+  if (s.mode === 'lock') {
+    return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Verrouiller la note" tabindex="-1">${top}
+    <h3>${ico('lock')} Verrouiller cette note</h3>
+    <p class="note-line">Le contenu sera chiffré (AES-256-GCM, clé dérivée par scrypt) : illisible sur le disque, dans les sauvegardes et sur Google Drive. Le titre et les tags restent visibles. <b>Mot de passe oublié = note perdue</b> : il n’existe aucun moyen de la récupérer.</p>
+    <input class="s-in" id="vPw" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="Mot de passe (8 caractères minimum)" aria-label="Mot de passe">
+    <input class="s-in" id="vPw2" type="password" autocomplete="new-password" maxlength="256" placeholder="Confirmer le mot de passe" aria-label="Confirmer le mot de passe">
+    <p class="note-line" id="vErr" role="alert"></p>
+    <div class="row"><button class="btn" data-sa="lock-cancel">Annuler</button><span class="grow"></span><button class="btn primary" data-sa="lock-go">Verrouiller</button></div></div>`;
+  }
+  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Note verrouillée" tabindex="-1">${top}
+    <h3>${ico('lock')} ${esc(n.title || 'Note verrouillée')}</h3>
+    <p class="note-line">Cette note est chiffrée. Saisissez son mot de passe pour la lire.</p>
+    <input class="s-in" id="vPw" type="password" autocomplete="off" maxlength="256" placeholder="Mot de passe" aria-label="Mot de passe">
+    <p class="note-line" id="vErr" role="alert"></p>
+    <div class="row"><span class="grow"></span><button class="btn primary" data-sa="unlock-go">Déverrouiller</button></div></div>`;
+}
+
+async function lockGo() {
+  const s = ui.sheet, n = getNote(s.id), a = $('#vPw').value, b = $('#vPw2').value;
+  if (a.length < 8) return vaultErr('8 caractères minimum.');
+  if (a !== b) return vaultErr('Les deux mots de passe ne correspondent pas.');
+  try {
+    const body = n.body;
+    const blob = await window.api.vault.encrypt(a, body);
+    store.mutate(st => { const x = st.notes.find(y => y.id === s.id); x.body = blob; x.locked = true; x.updated = now(); delete st.history[x.id]; });
+    s.base = null; clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée');
+  } catch (e) { vaultErr(cleanErr(e)); }
+}
+async function unlockGo() {
+  const s = ui.sheet, n = getNote(s.id), pw = $('#vPw').value;
+  if (!pw) return;
+  try { const plain = await window.api.vault.decrypt(pw, n.body); s.pw = pw; s.plain = plain; s.dirty = false; renderSheet(); }
+  catch (e) { vaultErr(cleanErr(e)); $('#vPw').select(); }
+}
+
+function noteSheet(n, s = {}) {
+  if (s.mode === 'lock' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
+  const vaulted = n.locked;
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
     <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
-    <button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
-    <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>
+    ${vaulted ? `<button class="ib on" data-sa="relock" title="Verrouiller maintenant">${ico('lock')}</button><button class="ib" data-sa="unlock-perm" title="Retirer le verrouillage">🔓</button>`
+    : `<button class="ib" data-sa="lock" title="Verrouiller (chiffrer) la note">${ico('lock')}</button><button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
+    <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>`}
     <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
     <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
     <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
   <input class="s-title" placeholder="Titre" maxlength="300" value="${esc(n.title)}" aria-label="Titre">
   ${tools()}
-  <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(n.body)}</textarea>
+  <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(vaulted ? s.plain : n.body)}</textarea>
   <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
   ${contactSection(n)}</div>`;
 }
@@ -176,7 +237,7 @@ function useTemplate(id) {
   if (!t) return;
   const f = instantiate(t), at = now();
   if (t.kind === 'note') {
-    const n = { id: uid(), title: f.title, body: f.body, color: f.color, pinned: false, archived: false, tags: f.tags, order: Math.min(0, ...st.notes.map(x => x.order)) - 1, created: at, updated: at, contact: null, fid: null, fname: null, fmd5: null, fhash: null };
+    const n = { id: uid(), title: f.title, body: f.body, color: f.color, pinned: false, archived: false, locked: false, tags: f.tags, order: Math.min(0, ...st.notes.map(x => x.order)) - 1, created: at, updated: at, contact: null, fid: null, fname: null, fmd5: null, fhash: null };
     store.mutate(s => { s.notes.push(n); });
     openSheet({ type: 'note', id: n.id });
   } else {
@@ -215,12 +276,19 @@ function wire() {
     return;
   }
   const isNote = s.type === 'note';
+  if (isNote && !$('.s-body', el)) { // formulaires de verrouillage / déverrouillage
+    const pw = $('#vPw', el), go = () => (s.mode === 'lock' ? lockGo() : unlockGo());
+    for (const i of $$('input', el)) i.onkeydown = e => { if (e.key === 'Enter') go(); };
+    if (pw) pw.focus();
+    return;
+  }
   const find = () => (isNote ? getNote(s.id) : getTask(s.id));
   const field = isNote ? 'body' : 'desc';
   const edit = fn => store.mutate(() => { const o = find(); if (o) { fn(o); o.updated = now(); } });
   $('.s-title', el).oninput = e => edit(o => { o.title = e.target.value; });
   const ta = $('.s-body', el);
-  ta.oninput = () => edit(o => { o[field] = ta.value; });
+  if (isNote && getNote(s.id).locked) ta.oninput = () => { s.plain = ta.value; s.dirty = true; clearTimeout(s.t); s.t = setTimeout(() => persistVault(s), 1200); };
+  else ta.oninput = () => edit(o => { o[field] = ta.value; });
   ta.onkeydown = e => listKeys(e, ta);
   $('.s-tags', el).oninput = e => edit(o => { o.tags = parseTags(e.target.value); });
   wireContact($('#cBox', el), find, edit);
@@ -399,8 +467,18 @@ function handleAction(act) {
   if (s.type === 'note') {
     const n = getNote(s.id);
     if (act === 'pin') { store.mutate(() => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
-    if (act === 'archive') { commitHistory(s); store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
-    if (act === 'tpl') saveTemplate(fromNote(n));
+    if (act === 'archive') { commitHistory(s); if (s.pw) persistVault(s); store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
+    if (act === 'lock') { s.mode = 'lock'; renderSheet(); }
+    if (act === 'lock-cancel') { s.mode = null; renderSheet(); }
+    if (act === 'lock-go') lockGo();
+    if (act === 'unlock-go') unlockGo();
+    if (act === 'relock') { persistVault(s); clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée'); }
+    if (act === 'unlock-perm' && window.confirm('Retirer le chiffrement ? Le contenu sera de nouveau stocké en clair (et synchronisé en clair sur Drive).')) {
+      const plain = s.plain; clearVault(s);
+      store.mutate(() => { n.body = plain; n.locked = false; n.updated = now(); });
+      s.base = { title: n.title, body: n.body }; renderSheet(); store.emit(); toast.show('Verrouillage retiré');
+    }
+    if (act === 'tpl' && !n.locked) saveTemplate(fromNote(n));
     if (act === 'hist') { commitHistory(s); ui.sheet = { type: 'history', id: s.id }; renderSheet(); }
     if (act === 'del') { store.snapshot(); store.mutate(st => { toTrash(st, 'note', n); }); finish('Note mise à la corbeille'); }
   } else if (s.type === 'task' && act === 'tpl') {

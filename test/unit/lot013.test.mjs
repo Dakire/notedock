@@ -34,6 +34,6 @@ test('schéma v6 : migration et nettoyage de l’historique', () => {
   const raw = createSeed(); const id = raw.notes[0].id;
   raw.v = 5; raw.history = { [id]: [{ at: 5, title: 'a', body: 'b' }, { at: 'x', title: 3 }, null], fantome: [{ at: 1, title: '', body: 'z' }] };
   const r = loadState(JSON.stringify(raw)).state;
-  assert.equal(r.v, 6); assert.equal(r.history[id].length, 1); assert.equal(r.history.fantome, undefined);
+  assert.ok(r.v >= 6); assert.equal(r.history[id].length, 1); assert.equal(r.history.fantome, undefined);
   delete raw.history; assert.deepEqual(loadState(JSON.stringify(raw)).state.history, {});
 });

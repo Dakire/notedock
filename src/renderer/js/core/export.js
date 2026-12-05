@@ -15,7 +15,7 @@ export function toMarkdown(state, today = new Date()) {
   }
   out.push('## Notes', '');
   for (const n of state.notes) {
-    out.push(`### ${n.title || '(sans titre)'}${n.archived ? ' *(archivée)*' : ''}`, '', n.body);
+    out.push(`### ${n.title || '(sans titre)'}${n.archived ? ' *(archivée)*' : ''}${n.locked ? ' *(verrouillée)*' : ''}`, '', n.locked ? '*(contenu chiffré : non exporté en Markdown)*' : n.body);
     if (n.contact) out.push('', `👤 ${n.contact.name}${n.contact.email ? ` <${n.contact.email}>` : ''}`);
     if (n.tags.length) out.push('', n.tags.map(x => '#' + x).join(' '));
     out.push('');
