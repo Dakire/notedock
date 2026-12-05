@@ -16,6 +16,8 @@ import { setContext, updateLine, googleLine } from './ui/settings.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
 import { importKeep } from './core/keep.js';
+import { setTaskStatus } from './core/repeat.js';
+import { purgeExpired } from './core/trash.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
 
@@ -52,6 +54,14 @@ const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock:
 
 const APPEARANCE = ['theme', 'accent', 'density', 'fontSize'];
 const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'];
+function purgeTrash() {
+  const st = store.get();
+  if (!st || store.isReadOnly()) return;
+  const probe = { settings: st.settings, trash: [...st.trash] };
+  if (purgeExpired(probe)) store.mutate(s => { purgeExpired(s); });
+}
+setInterval(purgeTrash, 60 * 60 * 1000);
+
 function setSetting(key, value) {
   store.mutate(st => { st.settings[key] = value; });
   if (APPEARANCE.includes(key)) applyAppearance();
@@ -59,6 +69,7 @@ function setSetting(key, value) {
   if (key === 'dock') api.dockChanged();
   if (key === 'openAtLogin') api.setLogin(value);
   if (key === 'autoUpdate') api.syncSettings({ autoUpdate: value });
+  if (key === 'trashDays') purgeTrash();
   if ((key === 'googleTasks' || key === 'googleDrive') && value) syncNow();
 }
 /** Rerend les paramètres en conservant défilement et focus. */
@@ -151,7 +162,10 @@ function quickAdd(open) {
   }
   input.value = '';
 }
-const setStatus = (t, status) => { t.status = status; t.completedAt = status === 'done' ? now() : null; t.updated = now(); };
+const setStatus = (t, status) => {
+  const next = setTaskStatus(t, status);
+  if (next) toast.show(`Tâche reconduite : prochaine échéance le ${next.split('-').reverse().join('/')}`);
+};
 
 /* ---------- Actions des paramètres ---------- */
 const stamp = () => ymd(new Date());
@@ -188,6 +202,7 @@ const SETTINGS_ACTIONS = {
   'update-check': () => { api.updateCheck(); },
   'update-install': () => { api.updateInstall(); },
   'open-data': () => api.openData(),
+  'open-trash': () => openSheet({ type: 'trash' }),
   'open-logs': () => api.openLogs(),
   quit: () => api.quit(),
   async 'export-json'() { await store.flush(); if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(store.get(), null, 2))) toast.show('Export enregistré'); },
@@ -242,7 +257,7 @@ document.addEventListener('click', async e => {
   }
 
   const set = e.target.closest('[data-setting]');
-  if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
+  if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' || k === 'trashDays' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
   const tg = e.target.closest('[data-toggle]');
   if (tg) { const k = tg.dataset.toggle; setSetting(k, !store.get().settings[k]); refreshSettings(`[data-toggle="${k}"]`); return; }
   const a2 = e.target.closest('[data-sa2]');
@@ -365,5 +380,6 @@ async function boot() {
   document.documentElement.dataset.ready = '1';
   setTimeout(syncNow, 4000);
   setTimeout(checkReminders, 8000);
+  purgeTrash();
 }
 boot();

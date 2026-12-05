@@ -26,6 +26,7 @@ export function taskVisible(t, ui, today = new Date()) {
   const inProject = ui.project === 'all' || (ui.project === 'none' ? !t.project : t.project === ui.project);
   if (!inProject || !matchQuery(t, ui.q)) return false;
   if (ui.tag && !t.tags.includes(ui.tag)) return false;
+  if (t.archived) return ui.view !== 'board' && ui.smart === 'archived';
   if (ui.view === 'board') return true;
   const day = ymd(today), week = ymd(addDays(today, 7));
   switch (ui.smart) {
@@ -33,11 +34,12 @@ export function taskVisible(t, ui, today = new Date()) {
     case 'today': return t.status !== 'done' && !!t.due && t.due <= day;
     case 'week': return t.status !== 'done' && !!t.due && t.due <= week;
     case 'done': return t.status === 'done';
+    case 'archived': return false;
     default: return true;
   }
 }
 
 export const visibleTasks = (state, ui, today) => state.tasks.filter(t => taskVisible(t, ui, today));
 
-export const openTaskCount = state => state.tasks.filter(t => t.status !== 'done').length;
+export const openTaskCount = state => state.tasks.filter(t => t.status !== 'done' && !t.archived).length;
 export const activeNoteCount = state => state.notes.filter(n => !n.archived).length;

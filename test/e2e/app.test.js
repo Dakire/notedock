@@ -296,3 +296,30 @@ test('import Google Keep : notes, listes, étiquettes, corbeille ignorée, doubl
     assert.equal(readData(dir).notes.filter(n => n.title === 'Idée Keep').length, 1);
   } finally { await closeApp(app); }
 });
+
+test('corbeille, archivage et récurrence des tâches', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=tasks]');
+    await page.fill('#quick', 'Sauvegarde hebdo @auj'); await page.press('#quick', 'Enter');
+    const card = () => page.locator('.task', { hasText: 'Sauvegarde hebdo' });
+    await card().click();
+    await page.click('[data-rep=week]');
+    await page.click('.sheet [data-sa=close]');
+    // terminer = reconduire : la tâche reste à faire, échéance repoussée
+    await card().locator('.chk').click();
+    await page.locator('#toast', { hasText: 'reconduite' }).waitFor();
+    await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Sauvegarde hebdo'); return t && t.status === 'todo' && t.repeat && t.repeat.every === 'week' && t.due > new Date().toISOString().slice(0, 10); });
+    // archiver : disparaît des actives, visible dans « Archivées »
+    await card().click(); await page.click('[data-sa=archive]');
+    await expectCount(page, '.task', 0, 'Sauvegarde hebdo');
+    await page.click('[data-act=smart][data-v=archived]');
+    await expectCount(page, '.task', 1, 'Sauvegarde hebdo');
+    // supprimer -> corbeille -> restaurer
+    await card().click(); await page.click('[data-sa=del]');
+    await waitFor(async () => readData(dir).trash.length === 1 && readData(dir).tasks.every(x => x.title !== 'Sauvegarde hebdo'));
+    await page.click('#btnSettings'); await page.click('[data-sa2=open-trash]');
+    await page.locator('.contact', { hasText: 'Sauvegarde hebdo' }).locator('[data-tr=restore]').click();
+    await waitFor(async () => readData(dir).trash.length === 0 && readData(dir).tasks.some(x => x.title === 'Sauvegarde hebdo'));
+  } finally { await closeApp(app); }
+});

@@ -1,3 +1,4 @@
+import { repeatLabel } from '../core/repeat.js';
 import { esc } from '../core/util.js';
 import { ymd } from '../core/dates.js';
 import { dueInfo } from '../core/dates.js';
@@ -105,7 +106,7 @@ function renderNotes(state) {
 
 /* ---------- Tâches ---------- */
 function tasksFilters(state) {
-  const smart = [['open', 'Actives'], ['today', 'Aujourd’hui'], ['week', '7 jours'], ['done', 'Terminées']];
+  const smart = [['open', 'Actives'], ['today', 'Aujourd’hui'], ['week', '7 jours'], ['done', 'Terminées'], ['archived', 'Archivées']];
   const projects = [chip('project', 'all', 'Tous', ui.project === 'all'), chip('project', 'none', 'Boîte de réception', ui.project === 'none')]
     .concat(state.projects.map(p =>
       chip('project', p.id, esc(p.name), ui.project === p.id, `<span class="pd d-${p.color}"></span>`) +
@@ -117,7 +118,7 @@ function tasksFilters(state) {
 
 const taskCard = (state, t) => {
   const p0 = state.projects.find(x => x.id === t.project);
-  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.prio, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
+  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.prio, t.repeat && t.repeat.every + t.repeat.n, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
   return cached(taskCache, t.id, sig, () => buildTask(state, t));
 };
 function buildTask(state, t) {
@@ -126,6 +127,7 @@ function buildTask(state, t) {
     p && ui.project === 'all' ? `<span class="badge"><span class="pd d-${p.color}"></span>${esc(p.name)}</span>` : '',
     t.contact ? `<span class="badge" title="${esc(t.contact.email || 'Contact')}">👤 ${esc(t.contact.name)}</span>` : '',
     di ? `<span class="badge ${di.cls}">${ico('cal')}${di.label}</span>` : '',
+    t.repeat ? `<span class="badge" title="${esc(repeatLabel(t.repeat))}">↻</span>` : '',
     t.prio ? `<span class="badge p${t.prio}">${ico('flag')}${PRIO_LABELS[t.prio]}</span>` : '',
     pr.t ? `<span class="badge">${ico('checksq')}${pr.d}/${pr.t}</span>` : '',
     ...t.tags.map(x => `<span class="badge">#${esc(x)}</span>`)
@@ -147,7 +149,7 @@ function renderTasks(state) {
   }
   if (!all.length) {
     if (ui.q || ui.tag) return '<div class="empty"><b>Aucun résultat</b><span>Essaie un autre mot ou retire le filtre.</span></div>';
-    return `<div class="empty"><b>${ui.smart === 'done' ? 'Rien de terminé' : 'Rien à faire 🎉'}</b><span>Ajoute une tâche ci-dessous.</span></div>`;
+    return `<div class="empty"><b>${ui.smart === 'done' ? 'Rien de terminé' : ui.smart === 'archived' ? 'Aucune tâche archivée' : 'Rien à faire 🎉'}</b><span>Ajoute une tâche ci-dessous.</span></div>`;
   }
   let budget = ui.limit.tasks; // plafond partagé entre les groupes
   const take = a => { const part = a.slice(0, Math.max(0, budget)); budget -= part.length; return part; };

@@ -1,5 +1,6 @@
 import { clamp, str, uid } from './util.js';
 import { isYmd, ymd } from './dates.js';
+import { cleanRepeat } from './repeat.js';
 
 /**
  * Format de données NoteDock.
@@ -8,7 +9,7 @@ import { isYmd, ymd } from './dates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -22,7 +23,7 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
-  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: ''
+  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30
 });
 
 const byDefaultView = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updated || 0) - (a.updated || 0);
@@ -34,7 +35,9 @@ const MIGRATIONS = {
     return { ...data, v: 2, notes, tasks };
   },
   // v2 -> v3 : champs de synchronisation Google (gid…) ajoutés par `sanitize` ; rien d'autre à convertir.
-  2: data => ({ ...data, v: 3 })
+  2: data => ({ ...data, v: 3 }),
+  // v3 -> v4 : corbeille (`trash`), archivage et récurrence des tâches (`archived`, `repeat`), `trashDays` : ajoutés par `sanitize`.
+  3: data => ({ ...data, v: 4 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -78,7 +81,8 @@ export function sanitizeSettings(raw) {
     googleDrive: bool(s.googleDrive, d.googleDrive),
     driveLast: ts(s.driveLast, 0),
     reminders: bool(s.reminders, d.reminders),
-    remindedDay: isYmd(s.remindedDay) ? s.remindedDay : ''
+    remindedDay: isYmd(s.remindedDay) ? s.remindedDay : '',
+    trashDays: s.trashDays === 0 || [7, 30, 90].includes(s.trashDays) ? s.trashDays : d.trashDays
   };
 }
 
@@ -87,7 +91,7 @@ const cleanTags = v => (Array.isArray(v)
   : []);
 
 /** Nettoie/valide un état arbitraire. Ne jette que ce qui est inexploitable ; compte les corrections. */
-export function sanitize(raw) {
+export function sanitize(raw, inner = false) {
   let fixes = 0;
   const ids = new Set();
   const takeId = id => {
@@ -123,7 +127,7 @@ export function sanitize(raw) {
       due: isYmd(t.due) ? t.due : null, tags: cleanTags(t.tags), order: ord(t.order, i),
       created: ts(t.created, t0), updated: ts(t.updated, t0),
       completedAt: status === 'done' ? ts(t.completedAt, t0) : null,
-      contact: cont(t.contact),
+      contact: cont(t.contact), archived: bool(t.archived, false), repeat: cleanRepeat(t.repeat),
       ...gfields(t)
     };
   });
@@ -132,7 +136,19 @@ export function sanitize(raw) {
   const gknown = (Array.isArray(raw.gknown) ? raw.gknown : []).filter(x => isObj(x) && (x.kind === 'task' || x.kind === 'project' || x.kind === 'note') && gid(x.gid))
     .map(x => ({ kind: x.kind, gid: x.gid })).slice(-5000);
 
-  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, gknown }, fixes };
+  // Corbeille : chaque élément repasse par le même nettoyage (projets conservés pour les tâches).
+  let trash = [];
+  if (!inner && Array.isArray(raw.trash)) {
+    const es = raw.trash.filter(e => isObj(e) && (e.kind === 'note' || e.kind === 'task') && isObj(e.item)).slice(-1000);
+    const clean = es.map(e => sanitize({ projects: raw.projects, [e.kind === 'note' ? 'notes' : 'tasks']: [e.item] }, true).state)
+      .map((st, i) => ({ kind: es[i].kind, at: ts(es[i].at, t0), item: es[i].kind === 'note' ? st.notes[0] : st.tasks[0] }))
+      .filter(e => e.item);
+    // Un identifiant déjà présent dans les listes actives (restauration + copie) ne doit pas exister en double.
+    const live = new Set([...notes, ...tasks].map(x => x.id));
+    trash = clean.filter(e => !live.has(e.item.id));
+  }
+
+  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, trash, gknown }, fixes };
 }
 
 /** Applique les migrations. Renvoie { newer:true, version } si les données viennent du futur. */
@@ -166,10 +182,10 @@ export function createSeed(today = new Date()) {
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
-    gknown: [],
+    gknown: [], trash: [],
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, ...gfields({})
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, ...gfields({})
     }]
   };
 }

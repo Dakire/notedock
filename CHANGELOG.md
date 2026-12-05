@@ -1,6 +1,12 @@
 # Changelog
 
-Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
+Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
+
+## 0.1.1
+- **Corbeille** : les notes et tâches supprimées sont conservées 7 / 30 (défaut) / 90 jours, ou supprimées aussitôt (réglage « Jamais »). Restauration, suppression définitive, « Vider » ; purge automatique au démarrage et toutes les heures. Les liens Google sont retirés à l'envoi à la corbeille (la restauration recrée l'élément au lieu d'être prise pour une suppression distante).
+- **Archivage des tâches** (comme les notes) : bouton dans la fiche, filtre « Archivées », hors décompte et hors Kanban.
+- **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer la tâche avance l'échéance (sans arriéré si elle était très en retard, fins de mois et années bissextiles gérées), décoche les sous-tâches et la remet « à faire ». Badge ↻ sur la carte.
+- Schéma de données v4 (migration automatique depuis v3). 74 tests unitaires, 19 e2e.
 
 ## 0.1.0
 - **Import Google Keep** (export Takeout, `.zip` ou `.json`) : notes, listes → cases à cocher, étiquettes → tags, couleur, épinglage, archive, liens ; corbeille ignorée, doublons évités, annulation possible. Lecteur ZIP intégré sans dépendance, borné contre les archives piégées (entrées, taille par fichier et totale).

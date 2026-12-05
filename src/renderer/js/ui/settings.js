@@ -92,6 +92,12 @@ export function settingsHtml(st) {
 
   <section><h4>Google</h4>${googleHtml(s)}</section>
 
+  <section><h4>Corbeille</h4>
+    <p class="note-line">Notes et tâches supprimées : récupérables pendant…</p>
+    ${seg('trashDays', [[0, 'Jamais'], [7, '7 jours'], [30, '30 jours'], [90, '90 jours']], s.trashDays)}
+    <div class="row"><button class="btn" data-sa2="open-trash">Ouvrir la corbeille (${st.trash.length})</button></div>
+  </section>
+
   <section><h4>Données</h4>
     <p class="note-line">Tout est enregistré localement, sans compte ni cloud. Sauvegardes automatiques quotidiennes (14 jours).</p>
     <div class="row wrap">

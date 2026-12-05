@@ -2,6 +2,8 @@ import { esc, now, uid } from '../core/util.js';
 import { ymd, addDays } from '../core/dates.js';
 import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
+import { setTaskStatus, repeatLabel, cleanRepeat } from '../core/repeat.js';
+import { toTrash, restore, daysLeft } from '../core/trash.js';
 import * as store from '../store.js';
 import { ico } from './icons.js';
 import { $, $$, labelize, focusables, focusKey } from './dom.js';
@@ -46,6 +48,7 @@ export function renderSheet() {
   if (s.type === 'note') html = noteSheet(getNote(s.id));
   else if (s.type === 'task') html = taskSheet(st, getTask(s.id));
   else if (s.type === 'settings') html = settingsHtml(st);
+  else if (s.type === 'trash') html = trashSheet(st);
   else html = projectSheet(s.id ? getProj(s.id) : null);
   el.innerHTML = `<div class="backdrop" data-sa="close"></div>${html}`;
   el.hidden = false;
@@ -84,7 +87,7 @@ function noteSheet(n) {
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
     <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
     <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
-    <button class="ib danger" data-sa="del" title="Supprimer">${ico('trash')}</button>
+    <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
     <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
   <input class="s-title" placeholder="Titre" maxlength="300" value="${esc(n.title)}" aria-label="Titre">
   ${tools()}
@@ -97,7 +100,8 @@ function taskSheet(st, t) {
   const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
   return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Édition de la tâche" tabindex="-1">
   <div class="s-top"><span class="grow"></span>
-    <button class="ib danger" data-sa="del" title="Supprimer">${ico('trash')}</button>
+    <button class="ib" data-sa="archive" title="${t.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
+    <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
     <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
   <input class="s-title" placeholder="Titre de la tâche" maxlength="300" value="${esc(t.title)}" aria-label="Titre">
   <div class="lbl">Statut</div>${seg('status', STATUS_LABELS, t.status)}
@@ -105,6 +109,8 @@ function taskSheet(st, t) {
   <div class="lbl">Échéance</div>
   <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="Échéance">
     <div class="segb"><button data-due="0">Auj.</button><button data-due="1">Dem.</button><button data-due="7">+7j</button><button data-due="x" title="Retirer l’échéance">✕</button></div></div>
+  <div class="lbl">Répétition</div>
+  ${repeatHtml(t)}
   <div class="lbl">Projet</div>
   <select id="sProj" aria-label="Projet"><option value="">Boîte de réception</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
   <div class="lbl">Description / sous-tâches</div>
@@ -112,6 +118,24 @@ function taskSheet(st, t) {
   <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches)">${esc(t.desc)}</textarea>
   <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags">
   ${contactSection(t)}</div>`;
+}
+
+const REPEATS = [['', 'Jamais'], ['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'An']];
+const repeatHtml = t => {
+  const r = cleanRepeat(t.repeat);
+  return `<div class="row wrap"><div class="segb" role="group">${REPEATS.map(([v, l]) => `<button data-rep="${v}" class="${(r ? r.every : '') === v ? 'on' : ''}" aria-pressed="${(r ? r.every : '') === v}">${l}</button>`).join('')}</div>
+    ${r ? `<label class="note-line">tous les <input type="number" class="s-in" id="sRepN" min="1" max="99" value="${r.n}" style="width:4.5em" aria-label="Intervalle de répétition"></label>` : ''}</div>
+    ${r ? `<p class="note-line">${esc(repeatLabel(r))} : terminer la tâche avance l’échéance (${t.due ? '' : 'à partir d’aujourd’hui, '}sous-tâches décochées).</p>` : ''}`;
+};
+
+function trashSheet(st) {
+  const days = st.settings.trashDays;
+  const rows = st.trash.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<div class="contact"><span class="cinfo"><b>${e.kind === 'note' ? '📝' : '✅'} ${esc(e.item.title.trim() || '(sans titre)')}</b><small>${days ? `Supprimée définitivement dans ${daysLeft(e, days)} j` : ''}</small></span>
+    <button class="btn" data-tr="restore" data-i="${i}">Restaurer</button><button class="ib danger" data-tr="purge" data-i="${i}" title="Supprimer définitivement" aria-label="Supprimer définitivement">${ico('x')}</button></div>`).join('');
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Corbeille" tabindex="-1"><div class="s-top"><b>Corbeille</b><span class="grow"></span>
+    ${st.trash.length ? '<button class="btn danger" data-tr="empty">Vider</button>' : ''}<button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
+  <p class="note-line">${days ? `Les éléments supprimés sont conservés ${days} jours.` : 'La corbeille est désactivée : les suppressions sont définitives.'} Réglage dans Paramètres.</p>
+  ${rows || '<div class="empty"><b>Corbeille vide</b></div>'}</div>`;
 }
 
 function projectSheet(p) {
@@ -127,7 +151,7 @@ function projectSheet(p) {
 /* ---------- liaison des champs ---------- */
 function wire() {
   const s = ui.sheet, el = $('#sheet');
-  if (s.type === 'settings') return;
+  if (s.type === 'settings' || s.type === 'trash') return;
   if (s.type === 'project') {
     $('#pName').addEventListener('keydown', e => { if (e.key === 'Enter') saveProject(); });
     return;
@@ -145,6 +169,7 @@ function wire() {
   if (!isNote) {
     $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
     $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
+    const rn = $('#sRepN'); if (rn) rn.oninput = e => edit(o => { o.repeat = cleanRepeat({ ...o.repeat, n: parseInt(e.target.value, 10) }); });
   }
 }
 
@@ -252,12 +277,19 @@ export function sheetClick(e) {
     const [k, v] = set.dataset.set.split(':');
     store.mutate(() => {
       const t = getTask(s.id);
-      if (k === 'status') { t.status = v; t.completedAt = v === 'done' ? now() : null; } else t[k] = Number(v);
-      t.updated = now();
+      if (k === 'status') { const next = setTaskStatus(t, v); if (next) toast.show(`Tâche reconduite : prochaine échéance le ${next.split('-').reverse().join('/')}`); } else { t[k] = Number(v); t.updated = now(); }
     });
     renderSheet();
     return true;
   }
+  const rep = e.target.closest('[data-rep]');
+  if (rep && s.type === 'task') {
+    store.mutate(() => { const t = getTask(s.id); t.repeat = cleanRepeat({ every: rep.dataset.rep, n: (t.repeat && t.repeat.n) || 1 }); t.updated = now(); });
+    renderSheet();
+    return true;
+  }
+  const tr = e.target.closest('[data-tr]');
+  if (tr && s.type === 'trash') { trashAction(tr.dataset.tr, Number(tr.dataset.i)); return true; }
   const due = e.target.closest('[data-due]');
   if (due && s.type === 'task') {
     const v = due.dataset.due;
@@ -265,6 +297,12 @@ export function sheetClick(e) {
     return true;
   }
   return false;
+}
+
+function trashAction(act, i) {
+  if (act === 'restore') { let kind; store.mutate(st => { kind = restore(st, i); }); store.emit(); renderSheet(); toast.show(kind === 'note' ? 'Note restaurée' : 'Tâche restaurée'); }
+  else if (act === 'purge') { store.mutate(st => { st.trash.splice(i, 1); }); renderSheet(); }
+  else if (act === 'empty') { if (window.confirm('Vider la corbeille définitivement ?')) { store.mutate(st => { st.trash.length = 0; }); renderSheet(); } }
 }
 
 function handleAction(act) {
@@ -278,9 +316,12 @@ function handleAction(act) {
     const n = getNote(s.id);
     if (act === 'pin') { store.mutate(() => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
     if (act === 'archive') { store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
-    if (act === 'del') { store.snapshot(); store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); finish('Note supprimée'); }
+    if (act === 'del') { store.snapshot(); store.mutate(st => { toTrash(st, 'note', n); }); finish('Note mise à la corbeille'); }
+  } else if (s.type === 'task' && act === 'archive') {
+    const t = getTask(s.id);
+    store.mutate(() => { t.archived = !t.archived; t.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(t.archived ? 'Tâche archivée' : 'Tâche désarchivée');
   } else if (s.type === 'task' && act === 'del') {
-    store.snapshot(); store.mutate(st => { st.tasks = st.tasks.filter(x => x.id !== s.id); }); finish('Tâche supprimée');
+    store.snapshot(); store.mutate(st => { toTrash(st, 'task', st.tasks.find(x => x.id === s.id)); }); finish('Tâche mise à la corbeille');
   } else if (s.type === 'project' && act === 'del') {
     store.snapshot();
     store.mutate(st => { st.tasks.forEach(t => { if (t.project === s.id) t.project = null; }); st.projects = st.projects.filter(p => p.id !== s.id); });
