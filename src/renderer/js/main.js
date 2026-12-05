@@ -160,7 +160,7 @@ async function syncNow() {
     if (doCal) errors.push(...(await runCalendarSync(store, capi)).errors);
     store.mutate(st => { st.settings.googleLast = Date.now(); });
     gstate.state = 'ok'; gstate.message = errors.length ? `${errors.length} élément(s) en échec, nouvel essai au prochain passage` : '';
-    if (errors.length) console.error('Synchro Google :', errors.join(' | '));
+    if (errors.length) console.error('Synchro Google :', errors.map(m => String(m).replace(/«[^»]*»/g, '«…»')).join(' | ')); // pas de contenu dans le journal
   } catch (e) {
     gstate.state = 'error'; gstate.message = cleanErr(e);
     await refreshGoogle(); // jeton révoqué -> l'interface propose de se reconnecter

@@ -15,7 +15,7 @@ const sameBounds = (a, b) => a.x === b.x && a.y === b.y && a.width === b.width &
  * `settings` est l'état fenêtre courant ; `onPatch(p)` prévient le renderer d'un changement venu du main
  * (déplacement à la souris, menu de la zone de notification).
  */
-function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null, platform = process.platform, now = Date.now }) {
+function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null, platform = process.platform, now = Date.now, devTools = false }) {
   const st = { dock: 'left', width: 400, alwaysOnTop: true, autoHide: false, reserveSpace: false, ...initial };
   let win = null;
   let quitting = false, collapsed = false, programmatic = false;
@@ -141,7 +141,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
       frame: false, show: false, maximizable: false, fullscreenable: false, backgroundColor: '#16181d', title: 'NoteDock', icon: paths.icon,
       webPreferences: {
         preload: paths.preload, contextIsolation: true, nodeIntegration: false, sandbox: true,
-        webSecurity: true, allowRunningInsecureContent: false, spellcheck: true, devTools: !!process.env.NOTEDOCK_DEVTOOLS
+        webSecurity: true, allowRunningInsecureContent: false, spellcheck: true, devTools: !!devTools
       }
     });
     win.setMenuBarVisibility(false);

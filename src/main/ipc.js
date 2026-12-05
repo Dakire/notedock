@@ -8,7 +8,7 @@ const vault = require('./vault');
 const KEEP_ZIP_MAX = 1024 * 1024 * 1024; // archive Takeout lue en mémoire : au-delà, importer les .json extraits
 
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
-function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
+function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google, onSettingsSync = () => {}, onDockChanged = () => {} }) {
   const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
   const handle = (ch, fn) => ipcMain.handle(ch, (ev, ...a) => {
     if (!trusted(ev)) { logger.warn('IPC refusé', ch); throw new Error('Expéditeur non autorisé'); }
@@ -31,6 +31,8 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   on('win:hide', () => { const w = getWindow(); if (w) w.hide(); });
   on('app:quit', () => requestQuit());
   on('app:flushed', () => onFlushed());
+  on('settings:sync', (_e, s) => { if (s && typeof s === 'object') onSettingsSync(s); });
+  on('dock:changed', () => onDockChanged());
   on('notify:show', (_e, title, body) => {
     if (typeof title !== 'string' || typeof body !== 'string' || !Notification.isSupported()) return;
     const n = new Notification({ title: title.slice(0, 120), body: body.slice(0, 400), silent: false });

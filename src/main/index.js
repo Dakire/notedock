@@ -19,7 +19,8 @@ const { hardenApp } = require('./security');
 
 // --- Configuration d'environnement (tests / CI) : à faire AVANT le verrou d'instance ---
 if (process.env.NOTEDOCK_DATA_DIR) app.setPath('userData', process.env.NOTEDOCK_DATA_DIR);
-if (process.env.NOTEDOCK_NO_SANDBOX) app.commandLine.appendSwitch('no-sandbox');
+// Réservé au développement et aux tests : sans effet dans l'application installée.
+if (process.env.NOTEDOCK_NO_SANDBOX && !app.isPackaged) app.commandLine.appendSwitch('no-sandbox');
 app.setName('NoteDock');
 if (process.platform === 'win32') app.setAppUserModelId('dev.notedock.app');
 
@@ -54,6 +55,7 @@ function boot() {
     paths: { html: path.join(rendererDir, 'index.html'), preload: path.join(__dirname, '..', 'preload', 'index.js'), icon: iconPath },
     initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide, reserveSpace: saved.reserveSpace === true },
     appBar: createAppBar({ native: loadNative(logger), screen, logger }),
+    devTools: !app.isPackaged && !!process.env.NOTEDOCK_DEVTOOLS,
     onPatch: p => { send('settings:patch', p); if (trayCtl) trayCtl.refresh(); }
   });
   let trayCtl = null;
@@ -61,7 +63,7 @@ function boot() {
   const updater = createUpdater({ app, logger, send: s => send('update:status', s), getAutoUpdate: () => autoUpdate });
 
   /* ---- Fermeture : on laisse le renderer écrire ses dernières modifications ---- */
-  let flushing = false, flushed = false, flushTimer = null;
+  let flushing = false, flushed = false, flushTimer = null, flushWaiter = null;
   const finishFlush = () => { clearTimeout(flushTimer); flushed = true; app.quit(); };
   app.on('before-quit', e => {
     wm.setQuitting();
@@ -77,8 +79,8 @@ function boot() {
     if (flushed || !wm.win || wm.win.isDestroyed()) { updater.install(); return resolve(); }
     send('app:flush');
     const t = setTimeout(done, 2500);
-    ipcMain.once('app:flushed', done);
-    function done() { clearTimeout(t); flushed = true; updater.install(); resolve(); }
+    flushWaiter = done; // appelé par le canal 'app:flushed' (expéditeur vérifié dans ipc.js)
+    function done() { clearTimeout(t); flushWaiter = null; if (flushed) return; flushed = true; updater.install(); resolve(); }
   });
 
   const gAuth = createGoogleAuth({ dir: userData, safeStorage, openExternal, logger });
@@ -89,10 +91,11 @@ function boot() {
     attachments: createAttachments({ dir: userData, nativeImage, shell, logger }),
     Notification,
     ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,
-    onFlushed: () => { if (flushing) finishFlush(); },
+    onFlushed: () => { if (flushWaiter) flushWaiter(); else if (flushing) finishFlush(); },
+    onSettingsSync: s => { if (typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } },
+    onDockChanged: () => { if (trayCtl) trayCtl.refresh(); },
     requestQuit, installUpdate, getWindow: () => wm.win, google
   });
-  ipcMain.on('settings:sync', (_e, s) => { if (s && typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } });
 
   app.on('second-instance', () => wm.show());
   app.on('window-all-closed', () => { /* l'app reste dans la zone de notification */ });
@@ -102,7 +105,6 @@ function boot() {
     Menu.setApplicationMenu(null);
     wm.create();
     try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit }); } catch (e) { logger.warn('zone de notification indisponible', e); }
-    if (trayCtl) ipcMain.on('dock:changed', () => trayCtl.refresh());
     const reg = (accel, fn) => { try { if (!globalShortcut.register(accel, fn)) logger.warn('raccourci déjà utilisé', accel); } catch (e) { logger.warn('raccourci', accel, e); } };
     reg('CommandOrControl+Alt+N', () => wm.toggle());
     reg('CommandOrControl+Alt+Q', () => { wm.show(); send('quick'); });

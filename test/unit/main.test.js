@@ -148,3 +148,24 @@ test('security: les requêtes réseau des pages sont annulées, celles du proces
   assert.deepEqual(run({ url: 'https://api.github.com/x' }), { cancel: false });
   assert.deepEqual(run({ url: 'https://x', webContentsId: 0 }), { cancel: false });
 });
+
+test('ipc: settings:sync, dock:changed et app:flushed refusent un expéditeur étranger', () => {
+  const { registerIpc } = require('../../src/main/ipc');
+  const { pathToFileURL } = require('url');
+  const rendererDir = path.join(tmp(), 'renderer');
+  const on = {}, warned = [];
+  const ipcMain = { on: (ch, fn) => { on[ch] = fn; }, handle() {} };
+  const got = { sync: [], dock: 0, flushed: 0 };
+  registerIpc({
+    ipcMain, rendererDir, logger: { warn: (...a) => warned.push(a[1]), error() {}, info() {} },
+    onSettingsSync: s => got.sync.push(s), onDockChanged: () => { got.dock++; }, onFlushed: () => { got.flushed++; },
+    wm: {}, storage: {}, attachments: {}, updater: {}, app: {}, shell: {}, dialog: {}, Notification: {}
+  });
+  const good = { senderFrame: { url: pathToFileURL(path.join(rendererDir, 'index.html')).href } };
+  const evil = { senderFrame: { url: 'https://evil.example/' } };
+  on['settings:sync'](evil, { autoUpdate: false }); on['dock:changed'](evil); on['app:flushed'](evil);
+  assert.deepEqual(got, { sync: [], dock: 0, flushed: 0 });
+  assert.deepEqual(warned, ['settings:sync', 'dock:changed', 'app:flushed']);
+  on['settings:sync'](good, { autoUpdate: false }); on['settings:sync'](good, 'pas un objet'); on['dock:changed'](good); on['app:flushed'](good);
+  assert.deepEqual(got, { sync: [{ autoUpdate: false }], dock: 1, flushed: 1 });
+});
