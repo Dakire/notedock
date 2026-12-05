@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.1.6. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.1.7. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -26,6 +26,10 @@ Dernière mise à jour : 0.1.6. Les cases cochées sont faites ; le reste attend
 ## À valider en conditions réelles (testé seulement avec des simulations)
 - [ ] **Google** (Tasks, Drive, Contacts, Agenda) : première connexion réelle avec son propre projet Google Cloud (voir `docs/google-setup.md` : activer les 4 API, mettre l'écran de consentement « In production » pour éviter l'expiration du jeton au bout de 7 jours). Vérifier en particulier l'effacement d'une échéance côté Tasks (`due: null`).
 - [ ] **Windows réel** : réservation d'espace écran (AppBar), installation, mise à jour automatique.
+  - [ ] 0.1.7 : panneau ancré + « Réserver l'espace » : Win+← / Win+→ depuis chaque bord, Win+↑ ; redimensionner et changer de bord à la souris ; vérifier que le panneau ne bouge plus seul.
+  - [ ] 0.1.7 : vidéo YouTube en plein écran (F11) et un jeu : le panneau passe derrière, puis revient au-dessus.
+  - [x] 0.1.7 : build installé démarre avec le fuse d'intégrité asar (vérifié ; un asar modifié est refusé).
+- [ ] **macOS arm64** (0.1.7) : vérifier que l'app démarre après le nouveau `resetAdHocDarwinSignature` des fuses.
 - [ ] **macOS réel** : lancement, dock, mise à jour.
 - [ ] **Linux** : AppImage / deb selon les environnements de bureau.
 
@@ -34,7 +38,9 @@ Dernière mise à jour : 0.1.6. Les cases cochées sont faites ; le reste attend
 - Note verrouillée : titre et tags en clair ; impossible avec des pièces jointes ; mot de passe oublié = note perdue ; pas de changement de mot de passe direct (déverrouiller, retirer le verrou, reverrouiller).
 - Agenda : sens unique ; un événement supprimé dans Agenda n'est recréé que si la tâche est modifiée.
 - Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock.
-- Alertes `npm audit` restantes : dépendances de développement uniquement (tar, glob, minimatch, esbuild).
+- Alertes `npm audit` : aucune en production (`npm audit --omit=dev`).
+- Fuse `GrantFileProtocolExtraPrivileges` laissé activé : le désactiver empêche la page (`file://`) de se charger.
+- Google : une création (POST) interrompue par une coupure réseau n'est pas renvoyée automatiquement (risque de doublon) ; elle repart au passage suivant.
 - Un push rapide sur `main` annule la CI du précédent : pousser une version à la fois pour que chacune soit publiée (0.1.2 à 0.1.4 n'ont pas de release propre).
 
 ## Idées de fonctionnalités

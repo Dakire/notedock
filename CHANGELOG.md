@@ -5,6 +5,16 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.1.7
+- **Correction : la fenêtre bougeait seule et bloquait le PC** après Win+← / Win+→, panneau ancré avec « Réserver l'espace » : le snap de Windows était pris pour un redimensionnement, d'où une boucle sans fin réservation → réarrangement par Windows → nouvelle réservation. Seuls les gestes à la souris changent désormais la largeur (Win+flèche change seulement de bord), une position inchangée n'est jamais renvoyée à Windows, la fenêtre n'est plus agrandissable, et un coupe-circuit désactive la réservation au-delà de 10 repositionnements en 3 s.
+- Mise à l'échelle fractionnaire (125 %, 175 %…) : tolérance de 3 px sur les bornes de la fenêtre (Windows rendait 2 px de plus, d'où des repositionnements inutiles et une largeur qui dérivait).
+- **Applications plein écran** (vidéo, jeu, présentation) : le panneau « toujours au-dessus » passe derrière, puis revient (Windows).
+- Google : délai de 30 s par requête, nouvel essai sur coupure réseau (sauf création, pour éviter les doublons), jeton renouvelé une fois sur 401, renouvellements regroupés ; la page « NoteDock est connecté ✓ » n'est plus coupée avant d'arriver au navigateur.
+- Import Google Keep : la limite de taille porte sur les octets réellement décompressés (une archive piégée pouvait saturer la mémoire) ; lecture asynchrone, 1 Go maximum.
+- Sauvegarde : asynchrone et sérialisée (le processus principal n'est plus bloqué jusqu'à 146 ms) ; nouvel essai si un antivirus verrouille `data.json` ; messages clairs (disque plein, fichier verrouillé).
+- Sécurité : expéditeur vérifié sur tous les canaux IPC ; `NOTEDOCK_DEVTOOLS` / `NOTEDOCK_NO_SANDBOX` ignorés dans l'app installée ; asar vérifié au démarrage (fuse d'intégrité) ; pas de titres de notes dans le journal.
+- Tests : 114 unitaires, 23 e2e, e2e désormais aussi sous Windows en CI.
+
 ## 0.1.6
 - **Échéances dans Google Agenda** (option, sens unique NoteDock → Agenda) : chaque tâche ouverte, non archivée, avec une échéance devient un événement « journée entière » (disponible, sans notification Google) sur l'agenda principal ; titre, description et date suivent la tâche ; terminer, archiver, supprimer la tâche ou retirer l'échéance retire l'événement. Désactiver l'option ou se déconnecter retire les événements créés. Seuls les événements créés par NoteDock sont touchés (jamais lus ni modifiés pour le reste de l'agenda).
 - Nouvelle permission Google `calendar.events` : les comptes déjà connectés cliquent sur « Autoriser » (paramètres › Google) ; activer aussi **Google Calendar API** dans le projet Google Cloud (voir `docs/google-setup.md`).
