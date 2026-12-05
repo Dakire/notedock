@@ -47,6 +47,10 @@ export function setTaskStatus(t, status, now = Date.now(), today = new Date()) {
     const base = isYmd(t.due) ? t.due : ymd(today);
     const next = nextDue(base, t.repeat, today);
     if (next) {
+      if (Number.isFinite(t.remindAt)) {
+        const days = Math.round((new Date(`${next}T00:00:00`) - new Date(`${base}T00:00:00`)) / 86400000);
+        const d = new Date(t.remindAt); d.setDate(d.getDate() + days); t.remindAt = d.getTime(); t.remindFired = false;
+      }
       t.due = next; t.status = 'todo'; t.completedAt = null; t.desc = uncheck(t.desc); t.updated = now;
       return next;
     }

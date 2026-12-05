@@ -52,10 +52,10 @@ test('corbeille désactivée (0 jour) : suppression définitive ; projet disparu
 });
 
 test('schéma v4 : migration depuis v3, corbeille nettoyée, tâches archivées/récurrentes', () => {
-  assert.equal(SCHEMA_VERSION, 4);
+  assert.ok(SCHEMA_VERSION >= 4);
   const old = createSeed(); old.v = 3; delete old.trash;
   const r = loadState(JSON.stringify(old));
-  assert.equal(r.state.v, 4); assert.deepEqual(r.state.trash, []); assert.equal(r.state.settings.trashDays, 30);
+  assert.equal(r.state.v, SCHEMA_VERSION); assert.deepEqual(r.state.trash, []); assert.equal(r.state.settings.trashDays, 30);
   const raw = { ...createSeed(), trash: [{ kind: 'note', at: 5, item: { id: 'zz', title: 'T', body: 'b', color: 'bleu?' } }, { kind: 'bad', item: {} }, null] };
   const k = loadState(JSON.stringify(raw)).state;
   assert.equal(k.trash.length, 1); assert.equal(k.trash[0].item.color, 'yellow'); assert.equal(k.trash[0].at, 5);

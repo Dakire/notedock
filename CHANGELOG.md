@@ -2,6 +2,11 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
 
+## 0.1.2
+- **Modèles** de notes et de tâches : 6 modèles intégrés (réunion, journal, checklist, snippet, déploiement, revue hebdo), vos propres modèles (bouton « modèle » d'une note/tâche), `{{date}}` remplacé à la création ; bouton dédié près du champ d'ajout.
+- **Rappels à heure précise** par tâche (date + heure, +1 h, demain 9 h) : notification de bureau et bandeau avec **report** (10 min, 1 h, demain 9 h). Les rappels de plus de 24 h manqués (application fermée) ne sont plus notifiés. Sur une tâche récurrente, le rappel suit l'échéance.
+- Schéma v5 (migration automatique). 79 tests unitaires, 20 e2e.
+
 ## 0.1.1
 - **Corbeille** : les notes et tâches supprimées sont conservées 7 / 30 (défaut) / 90 jours, ou supprimées aussitôt (réglage « Jamais »). Restauration, suppression définitive, « Vider » ; purge automatique au démarrage et toutes les heures. Les liens Google sont retirés à l'envoi à la corbeille (la restauration recrée l'élément au lieu d'être prise pour une suppression distante).
 - **Archivage des tâches** (comme les notes) : bouton dans la fiche, filtre « Archivées », hors décompte et hors Kanban.

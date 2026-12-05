@@ -5,9 +5,9 @@ let timer = null;
 
 /** Notification temporaire, avec action "Annuler" optionnelle (gérée par data-sa="undo"). */
 export const toast = {
-  show(msg, { undo = false, ms = 5000 } = {}) {
+  show(msg, { undo = false, ms = 5000, actions = [] } = {}) {
     const t = $('#toast');
-    t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-sa="undo">Annuler</button>' : ''}`;
+    t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-sa="undo">Annuler</button>' : ''}${actions.map(([id, label]) => `<button data-toast="${esc(id)}">${esc(label)}</button>`).join('')}`;
     t.hidden = false;
     clearTimeout(timer);
     timer = setTimeout(() => { t.hidden = true; }, ms);

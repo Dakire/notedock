@@ -17,6 +17,7 @@ import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
 import { importKeep } from './core/keep.js';
 import { setTaskStatus } from './core/repeat.js';
+import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
@@ -99,6 +100,29 @@ function checkReminders() {
   store.mutate(s => { s.settings.remindedDay = ymd(new Date()); });
 }
 setInterval(checkReminders, 10 * 60 * 1000);
+
+/* ---------- Rappels à heure précise (notification + report) ---------- */
+let snoozeIds = [];
+function checkTaskReminders() {
+  const st = store.get();
+  if (!st || store.isReadOnly()) return;
+  const { fire, stale } = dueReminders(st.tasks);
+  if (!fire.length && !stale.length) return;
+  const ids = new Set([...fire, ...stale].map(t => t.id));
+  store.mutate(s => { for (const t of s.tasks) if (ids.has(t.id)) t.remindFired = true; });
+  if (!fire.length) return;
+  const name = t => t.title.trim() || '(sans titre)';
+  const more = fire.length > 1 ? ` (+${fire.length - 1})` : '';
+  snoozeIds = fire.map(t => t.id);
+  if (api.notify) api.notify(`⏰ ${name(fire[0])}${more}`, fire.slice(0, 3).map(t => `• ${name(t).slice(0, 60)}`).join('\n'));
+  toast.show(`⏰ ${name(fire[0])}${more}`, { ms: 60000, actions: [['snooze:10m', 'Reporter 10 min'], ['snooze:1h', '1 h'], ['snooze:tomorrow', 'Demain 9 h'], ['snooze:ok', 'OK']] });
+}
+setInterval(checkTaskReminders, 30 * 1000);
+function snoozeReminders(kind) {
+  const ids = new Set(snoozeIds); snoozeIds = [];
+  if (kind !== 'ok') store.mutate(s => { for (const t of s.tasks) if (ids.has(t.id)) setReminder(t, snoozeAt(kind)); });
+  toast.hide();
+}
 let gStatus = { configured: false, connected: false, persistent: true, email: '', editing: false };
 function pushGoogleCtx() { setContext({ google: gStatus, gsync: { ...gstate } }); }
 async function refreshGoogle() {
@@ -256,6 +280,8 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  const tb = e.target.closest('[data-toast]');
+  if (tb && tb.dataset.toast.startsWith('snooze:')) { snoozeReminders(tb.dataset.toast.slice(7)); return; }
   const set = e.target.closest('[data-setting]');
   if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' || k === 'trashDays' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
   const tg = e.target.closest('[data-toggle]');
@@ -316,6 +342,8 @@ document.addEventListener('keydown', e => {
 
 /* ---------- Contrôles statiques ---------- */
 $('#btnPin').onclick = () => setSetting('alwaysOnTop', !store.get().settings.alwaysOnTop);
+$('#btnTpl').innerHTML = ico('tpl');
+$('#btnTpl').onclick = () => openSheet({ type: 'templates' });
 $('#btnSettings').onclick = () => openSheet({ type: 'settings' });
 $('#btnHide').onclick = () => api.hide();
 $('#btnAdd').onclick = () => {
@@ -380,6 +408,7 @@ async function boot() {
   document.documentElement.dataset.ready = '1';
   setTimeout(syncNow, 4000);
   setTimeout(checkReminders, 8000);
+  setTimeout(checkTaskReminders, 3000);
   purgeTrash();
 }
 boot();

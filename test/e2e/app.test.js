@@ -323,3 +323,31 @@ test('corbeille, archivage et récurrence des tâches', async () => {
     await waitFor(async () => readData(dir).trash.length === 0 && readData(dir).tasks.some(x => x.title === 'Sauvegarde hebdo'));
   } finally { await closeApp(app); }
 });
+
+test('modèles (intégré + perso) et rappel à heure précise avec report', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    // modèle intégré -> note préremplie
+    await page.click('#btnTpl');
+    await page.locator('.contact', { hasText: 'Compte rendu de réunion' }).locator('[data-tp=use]').click();
+    await page.locator('.sheet .s-title').waitFor();
+    assert.match(await page.inputValue('.sheet .s-title'), /^Réunion \d{2}\/\d{2}\/\d{4}$/);
+    assert.match(await page.inputValue('.sheet .s-body'), /## Décisions/);
+    // enregistrer comme modèle perso
+    await page.click('.sheet [data-sa=tpl]');
+    await waitFor(async () => readData(dir).templates.length === 1);
+    await page.click('.sheet [data-sa=close]');
+    // tâche + rappel dans le passé proche -> notification + report
+    await page.click('[data-tab=tasks]');
+    await page.fill('#quick', 'Appeler le client'); await page.press('#quick', 'Enter');
+    await page.locator('.task', { hasText: 'Appeler le client' }).click();
+    await page.evaluate(() => {});
+    await page.fill('#sRemind', new Date(Date.now() - 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+    await page.dispatchEvent('#sRemind', 'change');
+    await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Appeler le client'); return t && Number.isFinite(t.remindAt) && t.remindFired === false; });
+    await page.click('.sheet [data-sa=close]');
+    await page.locator('#toast [data-toast="snooze:1h"]').waitFor({ timeout: 40000 });
+    await page.click('#toast [data-toast="snooze:1h"]');
+    await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Appeler le client'); return t.remindFired === false && t.remindAt > Date.now() + 50 * 60000; });
+  } finally { await closeApp(app); }
+});

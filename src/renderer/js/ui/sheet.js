@@ -4,6 +4,8 @@ import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
 import { setTaskStatus, repeatLabel, cleanRepeat } from '../core/repeat.js';
 import { toTrash, restore, daysLeft } from '../core/trash.js';
+import { BUILTIN, instantiate, fromNote, fromTask } from '../core/templates.js';
+import { toLocalInput, fromLocalInput, setReminder, snoozeAt } from '../core/remindat.js';
 import * as store from '../store.js';
 import { ico } from './icons.js';
 import { $, $$, labelize, focusables, focusKey } from './dom.js';
@@ -49,6 +51,7 @@ export function renderSheet() {
   else if (s.type === 'task') html = taskSheet(st, getTask(s.id));
   else if (s.type === 'settings') html = settingsHtml(st);
   else if (s.type === 'trash') html = trashSheet(st);
+  else if (s.type === 'templates') html = templatesSheet(st);
   else html = projectSheet(s.id ? getProj(s.id) : null);
   el.innerHTML = `<div class="backdrop" data-sa="close"></div>${html}`;
   el.hidden = false;
@@ -86,6 +89,7 @@ function noteSheet(n) {
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
     <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
+    <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>
     <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
     <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
     <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
@@ -100,6 +104,7 @@ function taskSheet(st, t) {
   const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
   return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Édition de la tâche" tabindex="-1">
   <div class="s-top"><span class="grow"></span>
+    <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>
     <button class="ib" data-sa="archive" title="${t.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
     <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
     <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
@@ -109,6 +114,9 @@ function taskSheet(st, t) {
   <div class="lbl">Échéance</div>
   <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="Échéance">
     <div class="segb"><button data-due="0">Auj.</button><button data-due="1">Dem.</button><button data-due="7">+7j</button><button data-due="x" title="Retirer l’échéance">✕</button></div></div>
+  <div class="lbl">Rappel</div>
+  <div class="row wrap"><input type="datetime-local" class="s-in grow" id="sRemind" value="${toLocalInput(t.remindAt)}" aria-label="Rappel à une heure précise">
+    <div class="segb"><button data-rem="1h" title="Dans 1 heure">+1 h</button><button data-rem="tomorrow" title="Demain 9 h">Dem. 9 h</button><button data-rem="x" title="Retirer le rappel">✕</button></div></div>
   <div class="lbl">Répétition</div>
   ${repeatHtml(t)}
   <div class="lbl">Projet</div>
@@ -127,6 +135,32 @@ const repeatHtml = t => {
     ${r ? `<label class="note-line">tous les <input type="number" class="s-in" id="sRepN" min="1" max="99" value="${r.n}" style="width:4.5em" aria-label="Intervalle de répétition"></label>` : ''}</div>
     ${r ? `<p class="note-line">${esc(repeatLabel(r))} : terminer la tâche avance l’échéance (${t.due ? '' : 'à partir d’aujourd’hui, '}sous-tâches décochées).</p>` : ''}`;
 };
+
+function templatesSheet(st) {
+  const kindIco = k => (k === 'note' ? '📝' : '✅');
+  const row = (t, own) => `<div class="contact"><span class="cinfo"><b>${kindIco(t.kind)} ${esc(t.name)}</b><small>${t.kind === 'note' ? 'Note' : 'Tâche'}${own ? ' · à vous' : ''}</small></span>
+    <button class="btn primary" data-tp="use" data-id="${esc(t.id)}">Créer</button>${own ? `<button class="ib danger" data-tp="del" data-id="${esc(t.id)}" title="Supprimer ce modèle" aria-label="Supprimer ce modèle">${ico('x')}</button>` : ''}</div>`;
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Modèles" tabindex="-1"><div class="s-top"><b>Nouveau depuis un modèle</b><span class="grow"></span>
+    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
+  ${st.templates.length ? `<div class="lbl">Mes modèles</div>${st.templates.map(t => row(t, true)).join('')}` : ''}
+  <div class="lbl">Intégrés</div>${BUILTIN.map(t => row(t, false)).join('')}
+  <p class="note-line">Astuce : le bouton modèle d’une note ou d’une tâche l’enregistre ici. <code>{{date}}</code> devient la date du jour.</p></div>`;
+}
+
+function useTemplate(id) {
+  const st = store.get(), t = [...st.templates, ...BUILTIN].find(x => x.id === id);
+  if (!t) return;
+  const f = instantiate(t), at = now();
+  if (t.kind === 'note') {
+    const n = { id: uid(), title: f.title, body: f.body, color: f.color, pinned: false, archived: false, tags: f.tags, order: Math.min(0, ...st.notes.map(x => x.order)) - 1, created: at, updated: at, contact: null, fid: null, fname: null, fmd5: null, fhash: null };
+    store.mutate(s => { s.notes.push(n); });
+    openSheet({ type: 'note', id: n.id });
+  } else {
+    const task = { id: uid(), title: f.title, desc: f.body, project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: f.prio, due: null, tags: f.tags, order: Math.min(0, ...st.tasks.map(x => x.order)) - 1, created: at, updated: at, completedAt: null, contact: null, archived: false, repeat: f.repeat, remindAt: null, remindFired: false };
+    store.mutate(s => { s.tasks.push(task); });
+    openSheet({ type: 'task', id: task.id });
+  }
+}
 
 function trashSheet(st) {
   const days = st.settings.trashDays;
@@ -151,7 +185,7 @@ function projectSheet(p) {
 /* ---------- liaison des champs ---------- */
 function wire() {
   const s = ui.sheet, el = $('#sheet');
-  if (s.type === 'settings' || s.type === 'trash') return;
+  if (s.type === 'settings' || s.type === 'trash' || s.type === 'templates') return;
   if (s.type === 'project') {
     $('#pName').addEventListener('keydown', e => { if (e.key === 'Enter') saveProject(); });
     return;
@@ -169,6 +203,7 @@ function wire() {
   if (!isNote) {
     $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
     $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
+    $('#sRemind').onchange = e => edit(o => { setReminder(o, fromLocalInput(e.target.value)); });
     const rn = $('#sRepN'); if (rn) rn.oninput = e => edit(o => { o.repeat = cleanRepeat({ ...o.repeat, n: parseInt(e.target.value, 10) }); });
   }
 }
@@ -288,6 +323,17 @@ export function sheetClick(e) {
     renderSheet();
     return true;
   }
+  const rem = e.target.closest('[data-rem]');
+  if (rem && s.type === 'task') {
+    store.mutate(() => { const t = getTask(s.id); setReminder(t, rem.dataset.rem === 'x' ? null : snoozeAt(rem.dataset.rem)); $('#sRemind').value = toLocalInput(t.remindAt); });
+    return true;
+  }
+  const tp = e.target.closest('[data-tp]');
+  if (tp && s.type === 'templates') {
+    if (tp.dataset.tp === 'use') useTemplate(tp.dataset.id);
+    else { store.mutate(st => { st.templates = st.templates.filter(x => x.id !== tp.dataset.id); }); renderSheet(); }
+    return true;
+  }
   const tr = e.target.closest('[data-tr]');
   if (tr && s.type === 'trash') { trashAction(tr.dataset.tr, Number(tr.dataset.i)); return true; }
   const due = e.target.closest('[data-due]');
@@ -305,6 +351,12 @@ function trashAction(act, i) {
   else if (act === 'empty') { if (window.confirm('Vider la corbeille définitivement ?')) { store.mutate(st => { st.trash.length = 0; }); renderSheet(); } }
 }
 
+function saveTemplate(t) {
+  if (!t) return;
+  store.mutate(st => { st.templates.push(t); st.templates = st.templates.slice(-200); });
+  toast.show(`Modèle « ${t.name} » enregistré`);
+}
+
 function handleAction(act) {
   const s = ui.sheet;
   if (act === 'close') return closeSheet();
@@ -316,7 +368,10 @@ function handleAction(act) {
     const n = getNote(s.id);
     if (act === 'pin') { store.mutate(() => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
     if (act === 'archive') { store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
+    if (act === 'tpl') saveTemplate(fromNote(n));
     if (act === 'del') { store.snapshot(); store.mutate(st => { toTrash(st, 'note', n); }); finish('Note mise à la corbeille'); }
+  } else if (s.type === 'task' && act === 'tpl') {
+    saveTemplate(fromTask(getTask(s.id)));
   } else if (s.type === 'task' && act === 'archive') {
     const t = getTask(s.id);
     store.mutate(() => { t.archived = !t.archived; t.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(t.archived ? 'Tâche archivée' : 'Tâche désarchivée');

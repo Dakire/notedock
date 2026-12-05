@@ -21,6 +21,8 @@ const ICONS = {
   head: '<path d="M6 4v16M18 4v16M6 12h12"/>',
   flag: '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  tpl: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/>',
+  bell: '<path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/>',
   refresh: '<path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'
 };
