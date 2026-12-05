@@ -6,24 +6,27 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root } = require('./helpers');
 
+// Sous Windows à mise à l'échelle fractionnaire (125 %, 175 %…), getBounds() d'une fenêtre sans cadre peut différer de 1 à 2 px.
+const near = (a, b) => Math.abs(a - b) <= 3;
+
 test('docking : collé à gauche, pleine hauteur, puis à droite, puis flottant', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
     const wa = await workArea(app);
-    await waitFor(async () => (await bounds(app)).width === 400);
+    await waitFor(async () => near((await bounds(app)).width, 400));
     let b = await bounds(app);
-    assert.deepEqual([b.x, b.y, b.width, b.height], [wa.x, wa.y, 400, wa.height]);
+    assert.ok(near(b.x, wa.x) && near(b.y, wa.y) && near(b.width, 400) && near(b.height, wa.height), JSON.stringify(b));
 
     await page.click('[data-dock=right]');
     b = await waitFor(async () => { const x = await bounds(app); return x.x > wa.x ? x : null; });
-    assert.equal(b.x + b.width, wa.x + wa.width); assert.equal(b.height, wa.height);
+    assert.ok(near(b.x + b.width, wa.x + wa.width) && near(b.height, wa.height), JSON.stringify(b));
 
     await page.click('[data-dock=float]');
     b = await waitFor(async () => { const x = await bounds(app); return x.height < wa.height ? x : null; });
     assert.ok(b.width >= 300 && b.y >= wa.y);
     await page.click('[data-dock=left]');
-    b = await waitFor(async () => { const x = await bounds(app); return x.height === wa.height && x.x === wa.x ? x : null; });
-    assert.equal(b.width, 400);
+    b = await waitFor(async () => { const x = await bounds(app); return near(x.height, wa.height) && near(x.x, wa.x) ? x : null; });
+    assert.ok(near(b.width, 400), JSON.stringify(b));
   } finally { await closeApp(app); }
 });
 
@@ -32,7 +35,7 @@ test('paramètres : largeur appliquée à la fenêtre et mémorisée', async () 
   try {
     await page.click('#btnSettings');
     await page.locator('#wRange').evaluate(el => { el.value = '560'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-    await waitFor(async () => (await bounds(app)).width === 560);
+    await waitFor(async () => near((await bounds(app)).width, 560));
     await waitFor(() => { try { return readData(dir).settings.width === 560; } catch { return false; } });
   } finally { await closeApp(app); }
 });

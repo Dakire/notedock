@@ -8,7 +8,12 @@ const MANUAL_MS = 600;   // un déplacement/redimensionnement est « manuel » s
 const LOOP_MAX = 10;     // repositionnements réels tolérés pendant LOOP_MS avec espace réservé…
 const LOOP_MS = 3000;    // …au-delà : boucle avec Windows, on coupe la réservation
 
-const sameBounds = (a, b) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+// Tolérance : sous Windows à mise à l'échelle fractionnaire (175 %…), getBounds() d'une fenêtre sans cadre rend
+// 1 à 2 px de plus que les bornes demandées. Une égalité stricte ne serait jamais vraie : chaque relayout
+// repositionnerait la fenêtre (et alimenterait le coupe-circuit anti-boucle) pour rien.
+const BOUNDS_SLACK = 3;
+const near = (a, b) => Math.abs(a - b) <= BOUNDS_SLACK;
+const sameBounds = (a, b) => near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height);
 
 /**
  * Gère la fenêtre unique : docking gauche/droite, flottant, masquage auto, récupération après crash.
@@ -101,7 +106,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
       if (st.dock === 'float') { floatBounds = b; return; }
       // Déplacement non manuel (Win+flèches, Windows qui réarrange après un changement de zone de travail…) :
       // on peut changer de bord, mais on ne reprend jamais la largeur imposée (demi-écran, etc.).
-      const width = isManual() ? dockGeo.clampWidth(b.width, area(b)) : st.width;
+      const width = isManual() && !near(b.width, st.width) ? dockGeo.clampWidth(b.width, area(b)) : st.width;
       const next = { dock: dockGeo.sideFor(b, area(b)), width };
       const changed = next.dock !== st.dock || next.width !== st.width;
       Object.assign(st, next);

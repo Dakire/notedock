@@ -66,14 +66,14 @@ test('appbar: échec Win32 -> null (repli recouvrement) et aucune réservation l
 });
 
 /* ---- gestionnaire de fenêtre avec AppBar simulé ---- */
-function harness(initial, native, { platform = 'win32', now = Date.now } = {}) {
+function harness(initial, native, { platform = 'win32', now = Date.now, frame = 0 } = {}) {
   const bounds = [];
   let visible = true;
   const handlers = {};
   class FakeBW {
     constructor() { this.webContents = { on() {}, send() {} }; }
     setMenuBarVisibility() {} loadFile() {} setAlwaysOnTop() {} setMinimumSize() {}
-    setBounds(b) { bounds.push(b); } getBounds() { return bounds.at(-1) || { x: 0, y: 0, width: 400, height: 700 }; }
+    setBounds(b) { bounds.push({ ...b, width: b.width + frame, height: b.height + frame }); } getBounds() { return bounds.at(-1) || { x: 0, y: 0, width: 400, height: 700 }; }
     isVisible() { return visible; } isDestroyed() { return false; } isFocused() { return true; }
     show() { visible = true; (handlers.show || (() => {}))(); } hide() { visible = false; (handlers.hide || (() => {}))(); } focus() {}
     on(ev, fn) { handlers[ev] = fn; } once() {} hookWindowMessage() {}
@@ -174,5 +174,19 @@ test('fenêtre: boucle de repositionnement avec Windows -> réservation coupée,
   assert.deepEqual(h.patches.at(-1), { reserveSpace: false });
   assert.equal(native.calls.at(-1)[0], 'remove');
   assert.deepEqual(h.bounds.at(-1), { x: 0, y: 0, width: 400, height: 690 });
+  h.wm.dispose();
+});
+
+test('fenêtre: 175 % (getBounds rend 2 px de plus) -> pas de repositionnement répété ni de dérive de largeur', async () => {
+  const h = harness({ dock: 'left', width: 400, reserveSpace: true }, fakeNative(), { frame: 2 });
+  h.wm.layout();
+  const n = h.bounds.length;
+  for (let i = 0; i < 20; i++) h.wm.layout(); // ABN_POSCHANGED, display-metrics-changed…
+  assert.equal(h.bounds.length, n);
+  assert.equal(h.wm.settings.reserveSpace, true); // le coupe-circuit ne s'est pas déclenché
+  await wait(350);
+  h.manual({ ...h.bounds.at(-1), x: 0 }); // glisser sans redimensionner
+  await wait(300);
+  assert.equal(h.wm.settings.width, 400);
   h.wm.dispose();
 });
