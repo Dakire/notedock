@@ -82,7 +82,8 @@ function boot() {
   });
 
   const gAuth = createGoogleAuth({ dir: userData, safeStorage, openExternal, logger });
-  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), drive: createDriveApi({ getToken: () => gAuth.getAccessToken() }), calendar: createCalendarApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS, DRIVE_OPS, CAL_OPS };
+  const getToken = opts => gAuth.getAccessToken(opts);
+  const google = { auth: gAuth, tasks: createTasksApi({ getToken }), people: createPeopleApi({ getToken }), drive: createDriveApi({ getToken }), calendar: createCalendarApi({ getToken }), OPS: GOOGLE_OPS, DRIVE_OPS, CAL_OPS };
 
   registerIpc({
     attachments: createAttachments({ dir: userData, nativeImage, shell, logger }),

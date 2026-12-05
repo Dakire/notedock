@@ -8,6 +8,7 @@ const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/tasks', 'https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/calendar.events'];
+const TIMEOUT_MS = 30000;
 const b64url = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 const PAGE = (title, msg) => `<!doctype html><meta charset="utf-8"><title>NoteDock</title><body style="font:16px system-ui;margin:12vh auto;max-width:28em;text-align:center"><h2>${title}</h2><p>${msg}</p>`;
@@ -23,6 +24,7 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
   let clientId = '', secrets = { clientSecret: '', refreshToken: '', email: '', scope: '' };
   let access = null; // { token, expiry } uniquement en mémoire
   let pending = null;
+  let refreshing = null; // un seul renouvellement de jeton à la fois (Tasks, Drive et Agenda tournent en parallèle)
   const canEncrypt = () => { try { return !!(safeStorage && safeStorage.isEncryptionAvailable()); } catch { return false; } };
 
   function load() {
@@ -62,7 +64,7 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
   }
 
   async function tokenRequest(params) {
-    const res = await fetch(U.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
+    const res = await fetch(U.token, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
     let j = {};
     try { j = await res.json(); } catch { /* corps vide */ }
     if (!res.ok) {
@@ -88,7 +90,12 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
       const server = http.createServer();
       const finish = (err, val) => {
         if (done) return; done = true;
-        clearTimeout(timer); server.close(); server.closeAllConnections && server.closeAllConnections();
+        clearTimeout(timer);
+        // Fermeture en douceur : la page de réponse doit d'abord arriver au navigateur (sinon « connexion réinitialisée »).
+        server.close();
+        if (server.closeIdleConnections) server.closeIdleConnections();
+        const force = setTimeout(() => { if (server.closeAllConnections) server.closeAllConnections(); }, 2000);
+        if (force.unref) force.unref();
         pending = null;
         if (err) reject(err); else resolve(val);
       };
@@ -126,15 +133,22 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
     return pending;
   }
 
-  async function getAccessToken() {
+  /** Jeton d'accès valide. `refresh: true` : le jeton en cache a été refusé (401), on en demande un neuf. */
+  async function getAccessToken({ refresh = false } = {}) {
     if (!secrets.refreshToken) throw new Error('Non connecté à Google');
+    if (refresh) access = null;
     if (access && access.expiry - now() > 60000) return access.token;
+    if (!refreshing) refreshing = renew().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  async function renew() {
     try {
       const t = await tokenRequest({ client_id: clientId, client_secret: secrets.clientSecret, refresh_token: secrets.refreshToken, grant_type: 'refresh_token' });
       access = { token: t.access_token, expiry: now() + (t.expires_in || 3600) * 1000 };
       return access.token;
     } catch (e) {
       if (e.code === 'invalid_grant') { secrets.refreshToken = ''; secrets.email = ''; secrets.scope = ''; access = null; persist(); throw new Error('Accès Google révoqué : reconnectez-vous'); }
+      if (e.name === 'TimeoutError' || e instanceof TypeError) throw new Error('Google injoignable (réseau) : nouvel essai plus tard');
       throw e;
     }
   }
@@ -143,7 +157,7 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
     const rt = secrets.refreshToken;
     secrets.refreshToken = ''; secrets.email = ''; secrets.scope = ''; access = null;
     persist();
-    if (rt) { try { await fetch(`${U.revoke}?token=${encodeURIComponent(rt)}`, { method: 'POST' }); } catch (e) { logger.warn('révocation Google', e); } }
+    if (rt) { try { await fetch(`${U.revoke}?token=${encodeURIComponent(rt)}`, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) }); } catch (e) { logger.warn('révocation Google', e); } }
     return status();
   }
 
