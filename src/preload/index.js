@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   hide: () => ipcRenderer.send('win:hide'),
   quit: () => ipcRenderer.send('app:quit'),
   flushed: () => ipcRenderer.send('app:flushed'),
+  attach: Object.freeze({
+    add: (name, bytes) => ipcRenderer.invoke('attach:add', name, bytes), pick: () => ipcRenderer.invoke('attach:pick'),
+    thumb: id => ipcRenderer.invoke('attach:thumb', id), image: id => ipcRenderer.invoke('attach:image', id),
+    open: id => ipcRenderer.invoke('attach:open', id), reveal: id => ipcRenderer.invoke('attach:reveal', id), gc: ids => ipcRenderer.invoke('attach:gc', ids)
+  }),
   vault: Object.freeze({ encrypt: (pw, text) => ipcRenderer.invoke('vault:encrypt', pw, text), decrypt: (pw, blob) => ipcRenderer.invoke('vault:decrypt', pw, blob) }),
   notify: (title, body) => ipcRenderer.send('notify:show', title, body),
   openExternal: url => ipcRenderer.send('shell:open', url),

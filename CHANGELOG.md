@@ -2,6 +2,12 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
 
+## 0.1.5
+- **Images et pièces jointes** sur les notes et les tâches : bouton « Ajouter un fichier… », collage d'une image (Ctrl+V) ou glisser-déposer dans la fiche. Vignettes sur les cartes (première image d'une note), badge 📎, aperçu, ouverture avec l'application du système, retrait.
+- Sécurité : seuls images et documents courants sont acceptés (png, jpg, gif, webp, pdf, txt, md, csv, json, zip, docx, xlsx, pptx, odt, ods, odp ; jamais d'exécutable ni de HTML), contenu des images vérifié par ses octets, 10 Mo par fichier, 1 Go au total, 20 fichiers par élément ; stockage dédoublonné par empreinte SHA-256 (`attachments/` dans le dossier de données, droits 0600) ; la page ne manipule que des empreintes validées. Ménage automatique des fichiers orphelins (7 jours de grâce, jamais en lecture seule).
+- Limites assumées : pièces jointes **locales** (non synchronisées avec Drive/Tasks, non incluses dans les sauvegardes JSON) ; indisponibles sur une note chiffrée (elles ne seraient pas protégées).
+- Schéma v8. 90 tests unitaires, 23 e2e.
+
 ## 0.1.4
 - **Notes verrouillées (chiffrement)** : bouton cadenas dans la note. Le contenu est chiffré par le processus principal (AES-256-GCM, clé dérivée du mot de passe par scrypt N=2^15, sel et IV aléatoires, authentification : toute altération est détectée) ; il n'apparaît jamais en clair dans `data.json`, les sauvegardes, la corbeille, l'historique (supprimé au verrouillage), l'export Markdown ni sur Google Drive (le fichier `.md` porte `locked: true` et le texte chiffré). Le mot de passe n'est ni stocké ni journalisé : il ne vit que dans la fiche ouverte (oublié = note irrécupérable). Modifications rechiffrées automatiquement, déverrouillage/retrait du verrou possibles. Le titre et les tags restent visibles ; le contenu est exclu de la recherche.
 - Schéma v7 (migration automatique). 87 tests unitaires, 22 e2e.

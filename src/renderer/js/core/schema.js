@@ -10,7 +10,7 @@ import { cleanTemplate } from './templates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -45,7 +45,9 @@ const MIGRATIONS = {
   // v5 -> v6 : historique des notes (`history`) : ajouté par `sanitize`.
   5: data => ({ ...data, v: 6 }),
   // v6 -> v7 : note verrouillée (`locked`, corps = blob chiffré « nd1: ») : ajouté par `sanitize`.
-  6: data => ({ ...data, v: 7 })
+  6: data => ({ ...data, v: 7 }),
+  // v7 -> v8 : pièces jointes (`files`) sur notes et tâches : ajoutées par `sanitize`.
+  7: data => ({ ...data, v: 8 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -61,6 +63,12 @@ const cont = c => {
   return name ? { id: cstr(c.id, 100), name, email: cstr(c.email, 200), phone: cstr(c.phone, 50), org: cstr(c.org, 200) } : null;
 };
 const gid = v => (typeof v === 'string' && /^[\w-]{1,200}$/.test(v) ? v : null);
+/** Pièces jointes : références {id = SHA-256, name, size, ext} (les fichiers vivent dans le dossier de données). */
+export const FILE_EXTS = ['png', 'jpg', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'json', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'];
+export const MAX_FILES = 20;
+const files = v => (Array.isArray(v) ? v : []).filter(f => isObj(f) && typeof f.id === 'string' && /^[0-9a-f]{64}$/.test(f.id) && FILE_EXTS.includes(f.ext))
+  .map(f => ({ id: f.id, name: cstr(f.name, 120) || 'fichier', size: Number.isFinite(f.size) && f.size > 0 ? Math.round(f.size) : 0, ext: f.ext }))
+  .filter((f, i, a) => a.findIndex(x => x.id === f.id) === i).slice(0, MAX_FILES);
 /** Champs de liaison Google (null tant que l'élément n'est pas synchronisé). */
 const gfields = o => ({
   gid: gid(o.gid), glist: gid(o.glist),
@@ -122,7 +130,7 @@ export function sanitize(raw, inner = false) {
     id: takeId(n.id), title: str(n.title, LIMITS.title), body: str(n.body, isBlob(n) ? LOCKED_MAX : LIMITS.text), locked: isBlob(n),
     color: oneOf(n.color, COLORS, 'yellow'), pinned: bool(n.pinned, false), archived: bool(n.archived, false),
     tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0),
-    contact: cont(n.contact),
+    contact: cont(n.contact), files: files(n.files),
     fid: gid(n.fid), fname: typeof n.fname === 'string' ? n.fname.slice(0, 200) : null,
     fmd5: typeof n.fmd5 === 'string' ? n.fmd5.slice(0, 64) : null, fhash: typeof n.fhash === 'string' ? n.fhash.slice(0, 64) : null
   }));
@@ -137,7 +145,7 @@ export function sanitize(raw, inner = false) {
       created: ts(t.created, t0), updated: ts(t.updated, t0),
       completedAt: status === 'done' ? ts(t.completedAt, t0) : null,
       contact: cont(t.contact), archived: bool(t.archived, false), repeat: cleanRepeat(t.repeat),
-      remindAt: Number.isFinite(t.remindAt) && t.remindAt > 0 ? t.remindAt : null, remindFired: bool(t.remindFired, false),
+      remindAt: Number.isFinite(t.remindAt) && t.remindAt > 0 ? t.remindAt : null, remindFired: bool(t.remindFired, false), files: files(t.files),
       ...gfields(t)
     };
   });
@@ -200,14 +208,14 @@ export function createSeed(today = new Date()) {
   return {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
+      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
     gknown: [], trash: [], templates: [], history: {},
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, remindAt: null, remindFired: false, ...gfields({})
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, remindAt: null, remindFired: false, files: [], ...gfields({})
     }]
   };
 }

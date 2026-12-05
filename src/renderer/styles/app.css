@@ -216,3 +216,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .drop-after{box-shadow:0 3px 0 0 var(--accent)}
 .task.doing.drop-before{box-shadow:inset 3px 0 0 var(--accent),0 -3px 0 0 var(--accent)}
 .task.doing.drop-after{box-shadow:inset 3px 0 0 var(--accent),0 3px 0 0 var(--accent)}
+
+/* Pièces jointes */
+.th{display:block;width:100%;max-height:120px;object-fit:cover;border-radius:7px;margin-bottom:6px;background:rgba(127,127,127,.15)}
+.att .aico{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden;border-radius:7px}
+.att .aico .th{width:44px;height:44px;max-height:none;margin:0}
+.prev:empty{display:none}.prev .big{display:block;max-width:100%;max-height:260px;border-radius:9px;margin:4px 0 8px}

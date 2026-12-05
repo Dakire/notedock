@@ -9,6 +9,7 @@ const { createAppBar } = require('./appbar');
 const { loadNative } = require('./appbar-win32');
 const { createGoogleAuth } = require('./google/oauth');
 const { createTasksApi, OPS: GOOGLE_OPS } = require('./google/tasks-api');
+const { createAttachments } = require('./attachments');
 const { createPeopleApi } = require('./google/people-api');
 const { createDriveApi, DRIVE_OPS } = require('./google/drive-api');
 const { createUpdater } = require('./updater');
@@ -83,6 +84,7 @@ function boot() {
   const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), drive: createDriveApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS, DRIVE_OPS };
 
   registerIpc({
+    attachments: createAttachments({ dir: userData, nativeImage, shell, logger }),
     Notification,
     ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,
     onFlushed: () => { if (flushing) finishFlush(); },

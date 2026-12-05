@@ -401,3 +401,36 @@ test('note verrouillée : chiffrée sur disque, mauvais mot de passe refusé, d�
     await waitFor(async () => { const n = readData(dir).notes.find(x => x.title === 'Coffre'); return n && !n.locked && n.body === 'code du portail 9999'; });
   } finally { await closeApp(app); }
 });
+
+test('pièces jointes : dépôt d’une image, vignette, type interdit refusé, retrait, pas sur une note chiffrée', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const drop = (name, b64) => page.evaluate(async ([n, b]) => {
+    const bytes = Uint8Array.from(atob(b), c => c.charCodeAt(0));
+    const dt = new DataTransfer(); dt.items.add(new File([bytes], n));
+    document.querySelector('#sheet .sheet').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, [name, b64]);
+  try {
+    await page.click('[data-tab=notes]');
+    await page.fill('#quick', 'Schéma réseau'); await page.press('#quick', 'Enter');
+    await page.locator('.note', { hasText: 'Schéma réseau' }).click();
+    await drop('schema.png', PNG);
+    await page.locator('#aBox .att', { hasText: 'schema.png' }).waitFor();
+    await waitFor(async () => (await page.getAttribute('#aBox .att img.th', 'src') || '').startsWith('data:image'));
+    await drop('virus.exe', Buffer.from('MZ').toString('base64'));
+    await page.locator('#aErr', { hasText: 'non pris en charge' }).waitFor();
+    await waitFor(async () => { try { const n = readData(dir).notes.find(x => x.title === 'Schéma réseau'); return n.files.length === 1 && n.files[0].name === 'schema.png'; } catch { return false; } });
+    assert.equal(fs.readdirSync(path.join(dir, 'attachments')).length, 1);
+    await page.click('.sheet [data-sa=close]');
+    await page.locator('.note', { hasText: 'Schéma réseau' }).locator('img.th').waitFor();
+    await page.locator('.note', { hasText: '📎 1' }).waitFor();
+    // une note avec pièce jointe ne peut pas être chiffrée
+    await page.locator('.note', { hasText: 'Schéma réseau' }).click();
+    await page.click('.sheet [data-sa=lock]');
+    await page.fill('#vPw', 'mot de passe solide'); await page.fill('#vPw2', 'mot de passe solide'); await page.click('[data-sa=lock-go]');
+    await page.locator('#vErr', { hasText: 'pièces jointes' }).waitFor();
+    await page.click('[data-sa=lock-cancel]');
+    await page.click('#aBox [data-at=rm]');
+    await waitFor(async () => { try { return readData(dir).notes.find(x => x.title === 'Schéma réseau').files.length === 0; } catch { return false; } });
+  } finally { await closeApp(app); }
+});

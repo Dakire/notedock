@@ -6,7 +6,7 @@ const { readZip } = require('./zip');
 const vault = require('./vault');
 
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
-function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
+function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
   const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
   const handle = (ch, fn) => ipcMain.handle(ch, (ev, ...a) => {
     if (!trusted(ev)) { logger.warn('IPC refusé', ch); throw new Error('Expéditeur non autorisé'); }
@@ -43,6 +43,28 @@ function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, u
     try { app.setLoginItemSettings({ openAtLogin: !!enabled }); } catch (e) { logger.warn('login item', e); }
   });
 
+  // Pièces jointes : tout est validé côté main (taille, type, identifiant) ; la page ne manipule que des empreintes.
+  handle('attach:add', (_e, name, bytes) => {
+    if (typeof name !== 'string' || !(bytes instanceof Uint8Array) || bytes.length > attachments.MAX_FILE) throw new Error('Fichier invalide');
+    return attachments.add(name, Buffer.from(bytes));
+  });
+  handle('attach:pick', async () => {
+    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images et documents', extensions: attachments.ALLOWED }] });
+    if (r.canceled) return { added: [], errors: [] };
+    const added = [], errors = [];
+    for (const f of r.filePaths.slice(0, 20)) {
+      try {
+        if (fs.statSync(f).size > attachments.MAX_FILE) throw new Error('Fichier trop volumineux (10 Mo maximum)');
+        added.push(attachments.add(path.basename(f), fs.readFileSync(f)));
+      } catch (e) { errors.push(`${path.basename(f)} : ${e.message}`); }
+    }
+    return { added, errors };
+  });
+  handle('attach:thumb', (_e, id) => attachments.thumb(id));
+  handle('attach:image', (_e, id) => attachments.image(id));
+  handle('attach:open', (_e, id) => attachments.open(id));
+  handle('attach:reveal', (_e, id) => attachments.reveal(id));
+  handle('attach:gc', (_e, ids) => attachments.gc(ids));
   handle('vault:encrypt', (_e, pw, text) => vault.encrypt(pw, text));
   handle('vault:decrypt', (_e, pw, blob) => vault.decrypt(pw, blob));
 

@@ -19,6 +19,7 @@ import { importKeep } from './core/keep.js';
 import { setTaskStatus } from './core/repeat.js';
 import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
+import { referencedIds } from './ui/attach.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
@@ -56,6 +57,13 @@ const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock:
 
 const APPEARANCE = ['theme', 'accent', 'density', 'fontSize'];
 const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'];
+/** Ménage des pièces jointes orphelines (jamais en lecture seule ; 7 jours de grâce côté main). */
+function gcAttachments() {
+  const st = store.get();
+  if (!st || store.isReadOnly() || !api.attach) return;
+  api.attach.gc(referencedIds(st)).catch(() => {});
+}
+
 function purgeTrash() {
   const st = store.get();
   if (!st || store.isReadOnly()) return;
@@ -411,5 +419,6 @@ async function boot() {
   setTimeout(checkReminders, 8000);
   setTimeout(checkTaskReminders, 3000);
   purgeTrash();
+  setTimeout(gcAttachments, 20000);
 }
 boot();

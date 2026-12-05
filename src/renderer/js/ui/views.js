@@ -1,4 +1,5 @@
 import { repeatLabel } from '../core/repeat.js';
+import { hydrateThumbs, thumbHtml, firstImage } from './attach.js';
 import { esc } from '../core/util.js';
 import { ymd } from '../core/dates.js';
 import { dueInfo } from '../core/dates.js';
@@ -45,6 +46,7 @@ function draw(state) {
   labelize($('#filters'));
   markLong();
   watchMore();
+  hydrateThumbs();
 }
 
 /* ---------- Notes ---------- */
@@ -57,16 +59,18 @@ const cached = (cache, id, sig, build) => {
   cache.set(id, { sig, html });
   return html;
 };
-const noteCard = n => cached(noteCache, n.id, [n.updated, n.pinned, n.color, n.title, n.body.length, n.locked, n.tags.join(), ui.expanded.has(n.id), n.contact && n.contact.name].join('|'), () => buildNote(n));
+const noteCard = n => cached(noteCache, n.id, [n.updated, n.pinned, n.color, n.title, n.body.length, n.locked, (n.files || []).map(f => f.id).join(), n.tags.join(), ui.expanded.has(n.id), n.contact && n.contact.name].join('|'), () => buildNote(n));
 const buildNote = n => {
   if (n.locked) return buildLocked(n);
   const short = n.body.length < 140 && n.body.split('\n').length < 6;
   const open = ui.expanded.has(n.id), pr = progress(n.body);
   const badge = (n.contact ? `<span class="badge" title="${esc(n.contact.email || 'Contact')}">👤 ${esc(n.contact.name)}</span>` : '') + (pr.t ? `<span class="badge${pr.d === pr.t ? ' ok' : ''}" title="Cases cochées">${ico('checksq')}${pr.d}/${pr.t}</span>` : '');
-  const foot = n.tags.length || badge ? `<div class="tags">${badge}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
+  const img = firstImage(n);
+  const files = (n.files || []).length ? `<span class="badge" title="Pièces jointes">📎 ${n.files.length}</span>` : '';
+  const foot = n.tags.length || badge || files ? `<div class="tags">${badge}${files}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
   // Le bouton est présent pour les notes non courtes ; le CSS ne l'affiche que si le texte est réellement coupé (classe .long, posée après mesure).
   const more = short ? '' : `<button class="xp" data-act="expand-note" data-id="${n.id}" aria-expanded="${open}">${open ? '▴ Réduire' : '▾ Tout afficher'}</button>`;
-  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
+  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
 };
 
 const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || 'Note verrouillée')} (verrouillée)">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || 'Note verrouillée')}</h3><div class="body short"><em>Contenu chiffré — ouvrir pour déverrouiller</em></div>${n.tags.length ? `<div class="tags">${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;
@@ -121,7 +125,7 @@ function tasksFilters(state) {
 
 const taskCard = (state, t) => {
   const p0 = state.projects.find(x => x.id === t.project);
-  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.prio, t.repeat && t.repeat.every + t.repeat.n, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
+  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.prio, t.repeat && t.repeat.every + t.repeat.n, (t.files || []).length, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
   return cached(taskCache, t.id, sig, () => buildTask(state, t));
 };
 function buildTask(state, t) {
@@ -130,6 +134,7 @@ function buildTask(state, t) {
     p && ui.project === 'all' ? `<span class="badge"><span class="pd d-${p.color}"></span>${esc(p.name)}</span>` : '',
     t.contact ? `<span class="badge" title="${esc(t.contact.email || 'Contact')}">👤 ${esc(t.contact.name)}</span>` : '',
     di ? `<span class="badge ${di.cls}">${ico('cal')}${di.label}</span>` : '',
+    (t.files || []).length ? `<span class="badge" title="Pièces jointes">📎 ${t.files.length}</span>` : '',
     t.repeat ? `<span class="badge" title="${esc(repeatLabel(t.repeat))}">↻</span>` : '',
     t.prio ? `<span class="badge p${t.prio}">${ico('flag')}${PRIO_LABELS[t.prio]}</span>` : '',
     pr.t ? `<span class="badge">${ico('checksq')}${pr.d}/${pr.t}</span>` : '',

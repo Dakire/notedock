@@ -4,6 +4,7 @@ import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
 import { setTaskStatus, repeatLabel, cleanRepeat } from '../core/repeat.js';
 import { toTrash, restore, daysLeft } from '../core/trash.js';
+import { attachHtml, lockedAttachNote, wireAttach, hydrateThumbs } from './attach.js';
 import { snapshot, versions, restoreVersion } from '../core/history.js';
 import { BUILTIN, instantiate, fromNote, fromTask } from '../core/templates.js';
 import { toLocalInput, fromLocalInput, setReminder, snoozeAt } from '../core/remindat.js';
@@ -97,6 +98,7 @@ const contactHtml = o => (o && o.contact
   ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="Retirer le contact" aria-label="Retirer le contact">${ico('x')}</button></div>`
   : '<button class="btn" data-c="pick">＋ Lier un contact</button>');
 const pickerHtml = '<div class="row"><input class="s-in grow" id="cQ" autocomplete="off" spellcheck="false" placeholder="Nom, société, e-mail…" aria-label="Rechercher un contact"><button class="btn" data-c="cancel">Annuler</button></div><div id="cRes" class="cres" role="listbox" aria-live="polite"></div>';
+const attachSection = o => `<div class="lbl">Pièces jointes</div><div id="aBox">${o.locked ? lockedAttachNote : attachHtml(o)}</div>`;
 const contactSection = o => `<div class="lbl">Contact</div><div id="cBox">${contactHtml(o)}</div>`;
 
 /* ---------- Notes verrouillées (chiffrement dans le processus principal ; le mot de passe ne vit que dans la fiche ouverte) ---------- */
@@ -139,6 +141,7 @@ function vaultForm(n, s) {
 
 async function lockGo() {
   const s = ui.sheet, n = getNote(s.id), a = $('#vPw').value, b = $('#vPw2').value;
+  if (n.files && n.files.length) return vaultErr('Retirez d’abord les pièces jointes : elles ne seraient pas chiffrées.');
   if (a.length < 8) return vaultErr('8 caractères minimum.');
   if (a !== b) return vaultErr('Les deux mots de passe ne correspondent pas.');
   try {
@@ -171,7 +174,8 @@ function noteSheet(n, s = {}) {
   ${tools()}
   <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(vaulted ? s.plain : n.body)}</textarea>
   <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
-  ${contactSection(n)}</div>`;
+  ${contactSection(n)}
+  ${attachSection(n)}</div>`;
 }
 
 function taskSheet(st, t) {
@@ -199,7 +203,8 @@ function taskSheet(st, t) {
   ${tools()}
   <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches)">${esc(t.desc)}</textarea>
   <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags">
-  ${contactSection(t)}</div>`;
+  ${contactSection(t)}
+  ${attachSection(t)}</div>`;
 }
 
 const REPEATS = [['', 'Jamais'], ['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'An']];
@@ -292,6 +297,8 @@ function wire() {
   ta.onkeydown = e => listKeys(e, ta);
   $('.s-tags', el).oninput = e => edit(o => { o.tags = parseTags(e.target.value); });
   wireContact($('#cBox', el), find, edit);
+  if (!(isNote && getNote(s.id).locked)) wireAttach($('#aBox', el), find, edit, () => { $('#aBox', el).innerHTML = attachHtml(find()); hydrateThumbs(el); });
+  hydrateThumbs(el);
   if (!isNote) {
     $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
     $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
