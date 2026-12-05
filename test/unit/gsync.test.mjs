@@ -208,3 +208,10 @@ test('schéma : champs Google conservés par sanitize, gknown filtré', () => {
   assert.equal(state.projects[0].gid, 'abc'); assert.equal(state.tasks[0].gid, 'g-1'); assert.equal(state.tasks[0].glist, 'L');
   assert.deepEqual(state.gknown, [{ kind: 'task', gid: 'g-1' }]);
 });
+
+test('schéma : contact lié conservé et assaini (nom requis, longueurs bornées)', () => {
+  const { state } = sanitize({ v: 3, notes: [{ id: 'n', title: 'x', body: '', contact: { id: 'people/c1', name: 'Alice', email: 'a@b.fr', phone: '1', org: 'ACME', extra: 'x' } }], projects: [],
+    tasks: [{ id: 't', title: 'y', contact: { name: '   ' } }, { id: 'u', title: 'z', contact: { email: 'seul@x.fr' } }, { id: 'w', title: 'w', contact: 'nope' }] });
+  assert.deepEqual(state.notes[0].contact, { id: 'people/c1', name: 'Alice', email: 'a@b.fr', phone: '1', org: 'ACME' });
+  assert.equal(state.tasks[0].contact, null); assert.equal(state.tasks[1].contact.name, 'seul@x.fr'); assert.equal(state.tasks[2].contact, null);
+});

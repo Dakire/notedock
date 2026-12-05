@@ -90,6 +90,17 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .note .pin{position:absolute;top:8px;right:9px;color:var(--accent);width:14px;height:14px}
 .note .pin svg{width:14px;height:14px;fill:currentColor}
 .body{max-height:11.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent);word-break:break-word;user-select:text}
+.contact{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:rgba(127,127,127,.14)}
+.contact .cinfo{flex:1;min-width:0;display:flex;flex-direction:column;word-break:break-word}
+.contact small,.cr small{opacity:.7;font-size:11px}
+.cres{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-height:200px;overflow-y:auto}
+.cr{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:6px 9px;border-radius:9px;background:rgba(127,127,127,.12)}
+.cr:hover,.cr:focus-visible{background:rgba(127,127,127,.26)}
+.note .xp{display:none;margin:6px 0 0;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(0,0,0,.14);color:inherit}
+.note.long .xp{display:inline-block}
+.note .xp:hover{background:rgba(0,0,0,.24)}
+.note.open .body{max-height:none;-webkit-mask-image:none;mask-image:none}
+.badge.ok{color:var(--ok,#3fb27f)}
 .body.short{-webkit-mask-image:none;mask-image:none}
 .body div{min-height:1.2em}
 .body .h{font-weight:700}

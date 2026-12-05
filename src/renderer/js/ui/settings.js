@@ -47,6 +47,7 @@ function googleHtml(s) {
     <div class="row wrap"><button class="btn primary" data-sa2="g-connect" ${busy ? 'disabled' : ''}>Se connecter à Google</button><button class="btn" data-sa2="g-edit">Modifier les identifiants</button></div>`;
   }
   return `<p class="note-line">Connecté${g.email ? ` : ${esc(g.email)}` : ''}${g.persistent ? '' : ' · session uniquement (trousseau indisponible)'}</p>
+    ${g.contacts ? '<p class="note-line">Contacts : accès autorisé ✓ (lier un client à une note ou une tâche depuis sa fiche)</p>' : '<div class="row wrap"><span class="note-line">Contacts non autorisés.</span><button class="btn" data-sa2="g-connect">Autoriser l’accès aux contacts</button></div>'}
     ${sw('googleTasks', s.googleTasks, 'Synchroniser les tâches avec Google Tasks', 'Projets ↔ listes ; titre, description, échéance, terminée. Toutes les 5 min et à l’ouverture.')}
     <p class="note-line" id="gLine" role="status">${googleLine(s.googleLast)}</p>
     <div class="row wrap"><button class="btn" data-sa2="g-sync" ${busy ? 'disabled' : ''}>${ico('refresh')} Synchroniser maintenant</button><button class="btn danger" data-sa2="g-disconnect">Se déconnecter</button></div>`;

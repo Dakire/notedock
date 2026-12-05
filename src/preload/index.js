@@ -33,7 +33,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
     setClient: (id, secret) => ipcRenderer.invoke('google:setClient', id, secret),
     connect: () => ipcRenderer.invoke('google:connect'),
     disconnect: () => ipcRenderer.invoke('google:disconnect'),
-    call: (op, ...args) => ipcRenderer.invoke('google:call', op, args)
+    call: (op, ...args) => ipcRenderer.invoke('google:call', op, args),
+    contacts: q => ipcRenderer.invoke('google:contacts', q)
   }),
   onSettings: cb => sub('settings:patch', cb),
   onQuick: cb => sub('quick', cb),

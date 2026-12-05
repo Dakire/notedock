@@ -3,6 +3,7 @@
 const BASE = 'https://tasks.googleapis.com/tasks/v1';
 const ID = /^(@default|[\w-]{1,200})$/;
 const BODY_KEYS = ['title', 'notes', 'status', 'due', 'completed'];
+const { createHttp } = require('./http');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Client minimal de l'API Google Tasks (ré-essais 429/5xx, pagination, arguments validés). */
@@ -15,26 +16,7 @@ function createTasksApi({ fetch = globalThis.fetch, getToken, base = BASE, wait 
     return o;
   };
 
-  async function call(method, pathname, { query, body } = {}) {
-    const url = `${base}${pathname}${query ? `?${new URLSearchParams(query)}` : ''}`;
-    for (let attempt = 0; ; attempt++) {
-      const res = await fetch(url, {
-        method,
-        headers: { authorization: `Bearer ${await getToken()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
-        body: body ? JSON.stringify(body) : undefined
-      });
-      if (res.status === 204) return null;
-      if ((res.status === 429 || res.status >= 500) && attempt < retries) {
-        const ra = Number(res.headers && res.headers.get && res.headers.get('retry-after'));
-        await wait(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : 500 * 2 ** attempt);
-        continue;
-      }
-      let j = null;
-      try { j = await res.json(); } catch { /* vide */ }
-      if (!res.ok) throw new Error(`Google Tasks ${res.status} : ${(j && j.error && j.error.message) || 'erreur'}`);
-      return j;
-    }
-  }
+  const call = createHttp({ fetch, getToken, base, wait, retries, label: 'Google Tasks' });
 
   async function paged(pathname, query) {
     const out = [];

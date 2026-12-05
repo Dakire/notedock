@@ -9,6 +9,7 @@ const { createAppBar } = require('./appbar');
 const { loadNative } = require('./appbar-win32');
 const { createGoogleAuth } = require('./google/oauth');
 const { createTasksApi, OPS: GOOGLE_OPS } = require('./google/tasks-api');
+const { createPeopleApi } = require('./google/people-api');
 const { createUpdater } = require('./updater');
 const { registerIpc } = require('./ipc');
 const { hardenApp } = require('./security');
@@ -78,7 +79,7 @@ function boot() {
   });
 
   const gAuth = createGoogleAuth({ dir: userData, safeStorage, openExternal, logger });
-  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS };
+  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS };
 
   registerIpc({
     ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,

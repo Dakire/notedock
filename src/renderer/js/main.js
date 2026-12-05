@@ -11,7 +11,7 @@ import { ico } from './ui/icons.js';
 import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
-import { openSheet, closeSheet, renderSheet, sheetClick, trapTab } from './ui/sheet.js';
+import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch } from './ui/sheet.js';
 import { setContext, updateLine, googleLine } from './ui/settings.js';
 import { runSync } from './core/gsync.js';
 import { toast, setBanner } from './ui/toast.js';
@@ -70,6 +70,7 @@ function refreshSettings(focusSel) {
 /* ---------- Google Tasks ---------- */
 const cleanErr = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const gapi = Object.fromEntries(['lists', 'defaultList', 'tasks', 'insert', 'patch', 'remove', 'insertList', 'patchList'].map(op => [op, (...a) => api.google.call(op, ...a)]));
+setContactSearch(q => (hasGoogle ? api.google.contacts(q) : Promise.reject(new Error('Connectez Google dans les paramètres pour chercher dans vos contacts'))));
 const gstate = { state: 'idle', message: '' };
 let gStatus = { configured: false, connected: false, persistent: true, email: '', editing: false };
 function pushGoogleCtx() { setContext({ google: gStatus, gsync: { ...gstate } }); }
@@ -144,10 +145,12 @@ const GOOGLE_ACTIONS = {
   'g-edit'() { gStatus.editing = true; pushGoogleCtx(); refreshSettings(); },
   'g-cancel'() { gStatus.editing = false; pushGoogleCtx(); refreshSettings(); },
   async 'g-connect'() {
+    const wasConnected = gStatus.connected;
     gstate.state = 'idle'; toast.show('Autorisez NoteDock dans la page Google ouverte…');
     try { gStatus = { ...(await api.google.connect()), editing: false }; } catch (e) { gstate.state = 'error'; gstate.message = cleanErr(e); pushGoogleCtx(); refreshSettings(); return toast.show(cleanErr(e)); }
     gstate.state = 'idle'; pushGoogleCtx();
-    setSetting('googleTasks', true); refreshSettings();
+    if (!wasConnected) setSetting('googleTasks', true);
+    refreshSettings();
   },
   async 'g-disconnect'() {
     if (!window.confirm('Se déconnecter de Google ? Vos tâches restent ici et dans Google, mais ne seront plus synchronisées.')) return;
@@ -225,6 +228,9 @@ document.addEventListener('click', async e => {
   switch (a.dataset.act) {
     case 'tab': ui.tab = a.dataset.tab; ui.tag = null; store.emit(); break;
     case 'quick-type': ui.quickType = ui.quickType === 'note' ? 'task' : 'note'; store.emit(); $('#quick').focus(); break;
+    case 'more-notes': ui.limit.notes += 100; store.emit(); break;
+    case 'more-tasks': ui.limit.tasks += 200; store.emit(); break;
+    case 'expand-note': e.stopPropagation(); if (!ui.expanded.delete(id)) ui.expanded.add(id); store.emit(); break;
     case 'expand-tasks': ui.allExpanded = !ui.allExpanded; store.emit(); break;
     case 'view': ui.view = ui.view === 'list' ? 'board' : 'list'; store.emit(); break;
     case 'smart': ui.smart = v; store.emit(); break;

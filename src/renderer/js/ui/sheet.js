@@ -11,6 +11,9 @@ import { toast } from './toast.js';
 import { render } from './views.js';
 
 let draftColor = 'blue';
+let contactSearch = async () => { throw new Error('Recherche de contacts indisponible'); };
+/** Injecté par main.js : (texte) -> Promise<[{id,name,email,phone,org}]>. */
+export const setContactSearch = fn => { contactSearch = fn; };
 let lastFocus = null; // sélecteur de l'élément qui avait le focus avant l'ouverture
 
 const getNote = id => store.get().notes.find(n => n.id === id);
@@ -70,6 +73,12 @@ const tools = () => `<div class="s-tools" role="toolbar" aria-label="Mise en for
   <button class="ib" data-ins="head" title="Titre">${ico('head')}</button>
   <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button></div>`;
 
+const contactHtml = o => (o && o.contact
+  ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="Retirer le contact" aria-label="Retirer le contact">${ico('x')}</button></div>`
+  : '<button class="btn" data-c="pick">＋ Lier un contact</button>');
+const pickerHtml = '<div class="row"><input class="s-in grow" id="cQ" autocomplete="off" spellcheck="false" placeholder="Nom, société, e-mail…" aria-label="Rechercher un contact"><button class="btn" data-c="cancel">Annuler</button></div><div id="cRes" class="cres" role="listbox" aria-live="polite"></div>';
+const contactSection = o => `<div class="lbl">Contact</div><div id="cBox">${contactHtml(o)}</div>`;
+
 function noteSheet(n) {
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
@@ -80,7 +89,8 @@ function noteSheet(n) {
   <input class="s-title" placeholder="Titre" maxlength="300" value="${esc(n.title)}" aria-label="Titre">
   ${tools()}
   <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(n.body)}</textarea>
-  <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags"></div>`;
+  <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
+  ${contactSection(n)}</div>`;
 }
 
 function taskSheet(st, t) {
@@ -100,7 +110,8 @@ function taskSheet(st, t) {
   <div class="lbl">Description / sous-tâches</div>
   ${tools()}
   <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches)">${esc(t.desc)}</textarea>
-  <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags"></div>`;
+  <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags">
+  ${contactSection(t)}</div>`;
 }
 
 function projectSheet(p) {
@@ -130,10 +141,43 @@ function wire() {
   ta.oninput = () => edit(o => { o[field] = ta.value; });
   ta.onkeydown = e => listKeys(e, ta);
   $('.s-tags', el).oninput = e => edit(o => { o.tags = parseTags(e.target.value); });
+  wireContact($('#cBox', el), find, edit);
   if (!isNote) {
     $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
     $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
   }
+}
+
+/** Sélecteur de contact : recherche Google (anti-rebond), ou saisie libre sans compte. */
+function wireContact(box, find, edit) {
+  let results = [], timer = null, seq = 0;
+  const paint = () => { box.innerHTML = contactHtml(find()); };
+  const manual = q => (q ? `<button class="cr" data-c="manual" role="option">Utiliser « ${esc(q)} » comme nom<small>sans lien avec Google Contacts</small></button>` : '');
+  const list = (q, items, msg = '') => {
+    $('#cRes', box).innerHTML = items.map((c, i) => `<button class="cr" data-c="use" data-i="${i}" role="option"><b>${esc(c.name || c.email)}</b><small>${esc([c.org, c.email, c.phone].filter(Boolean).join(' · '))}</small></button>`).join('')
+      + (msg ? `<p class="note-line">${esc(msg)}</p>` : '') + manual(q);
+  };
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-c]'); if (!b) return;
+    const c = b.dataset.c;
+    if (c === 'unlink') { edit(o => { o.contact = null; }); paint(); }
+    else if (c === 'pick') { box.innerHTML = pickerHtml; $('#cQ', box).focus(); }
+    else if (c === 'cancel') paint();
+    else if (c === 'use') { const ct = results[Number(b.dataset.i)]; if (ct) { edit(o => { o.contact = { ...ct }; }); paint(); } }
+    else if (c === 'manual') { const name = $('#cQ', box).value.trim().slice(0, 200); if (name) { edit(o => { o.contact = { id: '', name, email: '', phone: '', org: '' }; }); paint(); } }
+  });
+  box.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#cQ', box)) { e.stopPropagation(); paint(); } });
+  box.addEventListener('input', e => {
+    if (e.target.id !== 'cQ') return;
+    clearTimeout(timer);
+    const q = e.target.value.trim(), my = ++seq;
+    if (!q) { results = []; list('', []); return; }
+    list(q, [], 'Recherche…');
+    timer = setTimeout(async () => {
+      try { const r = await contactSearch(q); if (my === seq) { results = r; list(q, r, r.length ? '' : 'Aucun contact trouvé'); } }
+      catch (err) { if (my === seq) { results = []; list(q, [], String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); } }
+    }, 250);
+  });
 }
 
 /** Entrée prolonge les listes/cases ; Tab indente. */

@@ -1,13 +1,14 @@
 import { esc } from '../core/util.js';
+import { ymd } from '../core/dates.js';
 import { dueInfo } from '../core/dates.js';
 import { renderBody, progress } from '../core/markdown.js';
 import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeNoteCount } from '../core/filters.js';
 const ALL_TASK_LIMIT = 8;
+const NOTE_PAGE = 100, TASK_PAGE = 200; // rendu par tranches : DOM, mémoire et temps de rendu restent bornés
 import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 
-const tagsHtml = t => (t && t.length ? `<div class="tags">${t.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '');
 const chip = (act, val, label, on, extra = '') =>
   `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}">${extra}${label}</button>`;
 
@@ -19,7 +20,10 @@ export function render(state) {
   if (key) { const el = $(key); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
 }
 
+let viewKey = '';
 function draw(state) {
+  const key = [ui.tab, ui.q, ui.tag, ui.archive, ui.project, ui.smart, ui.view].join('|');
+  if (key !== viewKey) { viewKey = key; ui.limit.notes = NOTE_PAGE; ui.limit.tasks = TASK_PAGE; $('#list').scrollTop = 0; }
   $$('.tab').forEach(b => { const on = b.dataset.tab === ui.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('#cNotes').textContent = activeNoteCount(state);
   $('#cTasks').textContent = openTaskCount(state);
@@ -38,14 +42,53 @@ function draw(state) {
   $('#filters').innerHTML = ui.tab === 'notes' ? notesFilters(state) : ui.tab === 'tasks' ? tasksFilters(state) : allFilters(state);
   $('#list').innerHTML = ui.tab === 'notes' ? renderNotes(state) : ui.tab === 'tasks' ? renderTasks(state) : renderAll(state);
   labelize($('#filters'));
+  markLong();
+  watchMore();
 }
 
 /* ---------- Notes ---------- */
-const noteCard = n => {
-  const short = n.body.length < 140 && n.body.split('\n').length < 6;
-  return `<article class="note c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${tagsHtml(n.tags)}</article>`;
+const noteCache = new Map(), taskCache = new Map();
+const cached = (cache, id, sig, build) => {
+  if (cache.size > 6000) cache.clear();
+  const c = cache.get(id);
+  if (c && c.sig === sig) return c.html;
+  const html = build();
+  cache.set(id, { sig, html });
+  return html;
 };
-const notesGrid = a => `<div class="masonry" data-zone="notes">${a.map(noteCard).join('')}</div>`;
+const noteCard = n => cached(noteCache, n.id, [n.updated, n.pinned, n.color, n.title, n.body.length, n.tags.join(), ui.expanded.has(n.id), n.contact && n.contact.name].join('|'), () => buildNote(n));
+const buildNote = n => {
+  const short = n.body.length < 140 && n.body.split('\n').length < 6;
+  const open = ui.expanded.has(n.id), pr = progress(n.body);
+  const badge = (n.contact ? `<span class="badge" title="${esc(n.contact.email || 'Contact')}">👤 ${esc(n.contact.name)}</span>` : '') + (pr.t ? `<span class="badge${pr.d === pr.t ? ' ok' : ''}" title="Cases cochées">${ico('checksq')}${pr.d}/${pr.t}</span>` : '');
+  const foot = n.tags.length || badge ? `<div class="tags">${badge}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
+  // Le bouton est présent pour les notes non courtes ; le CSS ne l'affiche que si le texte est réellement coupé (classe .long, posée après mesure).
+  const more = short ? '' : `<button class="xp" data-act="expand-note" data-id="${n.id}" aria-expanded="${open}">${open ? '▴ Réduire' : '▾ Tout afficher'}</button>`;
+  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
+};
+
+/** Marque les notes dont le texte est réellement coupé (une lecture groupée puis une écriture groupée : pas de reflow en cascade). */
+function markLong() {
+  const bodies = $$('#list .note:not(.open) .body:not(.short)');
+  const cut = bodies.map(b => b.scrollHeight > b.clientHeight + 2);
+  bodies.forEach((b, i) => b.closest('.note').classList.toggle('long', cut[i]));
+}
+const moreBtn = (act, n, auto = true) => `<button class="more" data-act="${act}"${auto ? ' data-auto="1"' : ''}>Afficher ${n} autre${n > 1 ? 's' : ''}</button>`;
+const notesGrid = a => {
+  const shown = a.slice(0, ui.limit.notes), rest = a.length - shown.length;
+  return `<div class="masonry" data-zone="notes">${shown.map(noteCard).join('')}</div>${rest > 0 ? moreBtn('more-notes', rest) : ''}`;
+};
+
+/** Chargement progressif : quand le bouton « Afficher N autres » approche du bas de la liste, on l'active tout seul. */
+let moreObserver = null;
+function watchMore() {
+  if (typeof IntersectionObserver === 'undefined') return;
+  if (moreObserver) moreObserver.disconnect();
+  const b = $('#list .more[data-auto]');
+  if (!b) return;
+  moreObserver = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { moreObserver.disconnect(); b.click(); } }, { root: $('#list'), rootMargin: '300px' });
+  moreObserver.observe(b);
+}
 function notesFilters(state) {
   const tags = noteTags(state, ui.archive);
   return `<div class="chips" role="group" aria-label="Filtres">${chip('archive', '0', 'Notes', !ui.archive)}${chip('archive', '1', 'Archive', ui.archive)}<span class="sp"></span>${chip('tag', '', 'Tous', !ui.tag)}${tags.map(t => chip('tag', t, '#' + esc(t), ui.tag === t)).join('')}</div>`;
@@ -72,10 +115,16 @@ function tasksFilters(state) {
     `<div class="chips" role="group" aria-label="Projets">${projects}</div>`;
 }
 
-function taskCard(state, t) {
+const taskCard = (state, t) => {
+  const p0 = state.projects.find(x => x.id === t.project);
+  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.prio, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
+  return cached(taskCache, t.id, sig, () => buildTask(state, t));
+};
+function buildTask(state, t) {
   const p = state.projects.find(x => x.id === t.project), di = dueInfo(t.due), pr = progress(t.desc);
   const badges = [
     p && ui.project === 'all' ? `<span class="badge"><span class="pd d-${p.color}"></span>${esc(p.name)}</span>` : '',
+    t.contact ? `<span class="badge" title="${esc(t.contact.email || 'Contact')}">👤 ${esc(t.contact.name)}</span>` : '',
     di ? `<span class="badge ${di.cls}">${ico('cal')}${di.label}</span>` : '',
     t.prio ? `<span class="badge p${t.prio}">${ico('flag')}${PRIO_LABELS[t.prio]}</span>` : '',
     pr.t ? `<span class="badge">${ico('checksq')}${pr.d}/${pr.t}</span>` : '',
@@ -92,20 +141,25 @@ function renderTasks(state) {
   if (ui.view === 'board') {
     return `<div class="board">${STATUS_LABELS.map(([k, l]) => {
       const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
-      return `<div class="col" data-col="${k}"><div class="grp">${l} <b>${a.length}</b></div><div class="cards">${a.map(t => taskCard(state, t)).join('')}</div></div>`;
+      const rest = a.length - ui.limit.tasks;
+      return `<div class="col" data-col="${k}"><div class="grp">${l} <b>${a.length}</b></div><div class="cards">${a.slice(0, ui.limit.tasks).map(t => taskCard(state, t)).join('')}${rest > 0 ? moreBtn('more-tasks', rest, false) : ''}</div></div>`;
     }).join('')}</div>`;
   }
   if (!all.length) {
     if (ui.q || ui.tag) return '<div class="empty"><b>Aucun résultat</b><span>Essaie un autre mot ou retire le filtre.</span></div>';
     return `<div class="empty"><b>${ui.smart === 'done' ? 'Rien de terminé' : 'Rien à faire 🎉'}</b><span>Ajoute une tâche ci-dessous.</span></div>`;
   }
+  let budget = ui.limit.tasks; // plafond partagé entre les groupes
+  const take = a => { const part = a.slice(0, Math.max(0, budget)); budget -= part.length; return part; };
+  let html;
   if (ui.smart === 'open') {
-    return STATUS_LABELS.slice(0, 2).reverse().map(([k, l]) => {
+    html = STATUS_LABELS.slice(0, 2).reverse().map(([k, l]) => {
       const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
-      return a.length ? `<div class="grp">${l} <b>${a.length}</b></div>${a.map(t => taskCard(state, t)).join('')}` : '';
+      return a.length ? `<div class="grp">${l} <b>${a.length}</b></div>${take(a).map(t => taskCard(state, t)).join('')}` : '';
     }).join('');
-  }
-  return sortTasks(all, state.settings.taskSort).map(t => taskCard(state, t)).join('');
+  } else html = take(sortTasks(all, state.settings.taskSort)).map(t => taskCard(state, t)).join('');
+  const rest = all.length - (ui.limit.tasks - Math.max(0, budget));
+  return html + (rest > 0 ? moreBtn('more-tasks', rest) : '');
 }
 
 /* ---------- Page unifiée « Tout » : tâches ouvertes + notes sur la même page ---------- */
@@ -122,7 +176,7 @@ function renderAll(state) {
     if (ui.q || ui.tag) return '<div class="empty"><b>Aucun résultat</b><span>Essaie un autre mot ou retire le filtre.</span></div>';
     return '<div class="empty"><b>Rien ici pour l’instant</b><span>Tape dans le champ du bas puis Entrée.<br>Préfixes : <code>t:</code> tâche · <code>n:</code> note · <code>l:</code> liste</span></div>';
   }
-  const shown = ui.allExpanded ? tasks : tasks.slice(0, ALL_TASK_LIMIT);
+  const shown = (ui.allExpanded ? tasks : tasks.slice(0, ALL_TASK_LIMIT)).slice(0, ui.limit.tasks);
   const more = tasks.length - shown.length;
   const tasksHtml = tasks.length
     ? `<div class="grp">Tâches <b>${tasks.length}</b></div><div data-zone="tasks">${shown.map(t => taskCard(state, t)).join('')}</div>` +

@@ -27,7 +27,7 @@ async function fakeOAuth({ refreshFails = false } = {}) {
       const p = new URLSearchParams(await readBody(req)); seen.token.push(Object.fromEntries(p));
       if (p.get('grant_type') === 'refresh_token' && refreshFails) return json(res, 400, { error: 'invalid_grant' });
       const idt = `x.${Buffer.from(JSON.stringify({ email: 'moi@example.com' })).toString('base64')}.y`;
-      return json(res, 200, { access_token: `at-${seen.token.length}`, expires_in: 3600, id_token: idt, ...(p.get('grant_type') === 'authorization_code' ? { refresh_token: 'rt-secret-value' } : {}) });
+      return json(res, 200, { access_token: `at-${seen.token.length}`, expires_in: 3600, id_token: idt, scope: 'openid email https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/contacts.readonly', ...(p.get('grant_type') === 'authorization_code' ? { refresh_token: 'rt-secret-value' } : {}) });
     }
     if (u.pathname === '/revoke') { seen.revoked++; return json(res, 200, {}); }
     res.writeHead(404).end();
@@ -46,11 +46,11 @@ test('oauth : flux complet PKCE, jetons chiffrés au repos, reconnexion au redé
       fetch(`${q.get('redirect_uri')}?code=CODE1&state=${q.get('state')}`).catch(() => {});
     }); }
   });
-  assert.deepEqual(auth.status(), { configured: false, connected: false, persistent: true, email: '' });
+  assert.deepEqual(auth.status(), { configured: false, connected: false, contacts: false, persistent: true, email: '' });
   assert.throws(() => auth.setClient('x', 'y'), /invalide/);
   auth.setClient(CID, SECRET);
   const st = await auth.connect();
-  assert.equal(st.connected, true); assert.equal(st.email, 'moi@example.com');
+  assert.equal(st.connected, true); assert.equal(st.email, 'moi@example.com'); assert.equal(st.contacts, true);
   // PKCE : le vérificateur envoyé à l'échange correspond au challenge de l'URL d'autorisation
   const ex = g.seen.token[0];
   assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256');
@@ -64,7 +64,7 @@ test('oauth : flux complet PKCE, jetons chiffrés au repos, reconnexion au redé
   // redémarrage : connecté sans nouvelle autorisation ; rafraîchit au besoin
   let t = Date.now();
   const again = createGoogleAuth({ dir, safeStorage, logger, urls: g.urls, openExternal() {}, now: () => t });
-  assert.equal(again.status().connected, true);
+  assert.equal(again.status().connected, true); assert.equal(again.status().contacts, true);
   assert.equal(await again.getAccessToken(), 'at-2');       // nouveau jeton via refresh_token
   assert.equal(await again.getAccessToken(), 'at-2');       // réutilisé
   t += 3_600_000;
@@ -187,5 +187,27 @@ test('intégration : synchro complète via HTTP (envoi, import, modification, su
   state.tasks = state.tasks.filter(t => t.title !== 'Local B');
   await runSync(store, wrap, { now: Date.UTC(2031, 0, 3) });
   assert.ok([...tasks.get(state.projects[0].gid).values()][0].deleted);
+  stop(server);
+});
+
+test('people-api : résultats normalisés, échauffement unique, requête vide ignorée', async () => {
+  const { createPeopleApi } = require('../../src/main/google/people-api');
+  const calls = [];
+  const server = await listen((req, res) => {
+    const u = new URL(req.url, 'http://x'); calls.push(Object.fromEntries(u.searchParams));
+    json(res, 200, { results: [
+      { person: { resourceName: 'people/c1', names: [{ displayName: 'Alice Martin' }], emailAddresses: [{ value: 'alice@acme.fr' }], phoneNumbers: [{ value: '+33 1 23' }], organizations: [{ name: 'ACME' }] } },
+      { person: { resourceName: 'people/c2', emailAddresses: [{ value: 'sans-nom@x.fr' }] } },
+      { person: { names: [{ displayName: 'Sans id' }] } }] });
+  });
+  const api = createPeopleApi({ base: `http://127.0.0.1:${server.address().port}`, getToken: async () => 'T', wait: async () => {} });
+  assert.deepEqual(await api.search('  '), []);
+  assert.equal(calls.length, 0);
+  const r = await api.search('ali');
+  assert.deepEqual(r[0], { id: 'people/c1', name: 'Alice Martin', email: 'alice@acme.fr', phone: '+33 1 23', org: 'ACME' });
+  assert.equal(r.length, 2); // l'entrée sans identifiant est écartée
+  assert.equal(calls.length, 2); assert.equal(calls[0].query, ''); // échauffement
+  await api.search('bob');
+  assert.equal(calls.length, 3);
   stop(server);
 });

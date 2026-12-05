@@ -42,6 +42,13 @@ const oneOf = (v, list, def) => (list.includes(v) ? v : def);
 const bool = (v, def) => (typeof v === 'boolean' ? v : def);
 const ord = (v, i) => (Number.isFinite(v) ? v : i);
 const ts = (v, def) => (Number.isFinite(v) && v > 0 ? v : def);
+const cstr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+/** Contact lié (instantané copié depuis Google Contacts, utilisable hors ligne) ; null si absent/invalide. */
+const cont = c => {
+  if (!isObj(c)) return null;
+  const name = cstr(c.name, 200) || cstr(c.email, 200);
+  return name ? { id: cstr(c.id, 100), name, email: cstr(c.email, 200), phone: cstr(c.phone, 50), org: cstr(c.org, 200) } : null;
+};
 const gid = v => (typeof v === 'string' && /^[\w-]{1,200}$/.test(v) ? v : null);
 /** Champs de liaison Google (null tant que l'élément n'est pas synchronisé). */
 const gfields = o => ({
@@ -97,7 +104,8 @@ export function sanitize(raw) {
   const notes = list(raw.notes).map((n, i) => ({
     id: takeId(n.id), title: str(n.title, LIMITS.title), body: str(n.body, LIMITS.text),
     color: oneOf(n.color, COLORS, 'yellow'), pinned: bool(n.pinned, false), archived: bool(n.archived, false),
-    tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0)
+    tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0),
+    contact: cont(n.contact)
   }));
 
   const tasks = list(raw.tasks).map((t, i) => {
@@ -109,6 +117,7 @@ export function sanitize(raw) {
       due: isYmd(t.due) ? t.due : null, tags: cleanTags(t.tags), order: ord(t.order, i),
       created: ts(t.created, t0), updated: ts(t.updated, t0),
       completedAt: status === 'done' ? ts(t.completedAt, t0) : null,
+      contact: cont(t.contact),
       ...gfields(t)
     };
   });
@@ -147,14 +156,14 @@ export function createSeed(today = new Date()) {
   return {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t,
+      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t, contact: null,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
     gknown: [],
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, ...gfields({})
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, ...gfields({})
     }]
   };
 }

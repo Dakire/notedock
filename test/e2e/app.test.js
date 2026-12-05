@@ -231,3 +231,46 @@ test('Google : identifiants invalides refusés, valides -> bouton de connexion ;
     assert.ok(!raw.includes('GOCSPX-secretsecret'));
   } finally { await closeApp(app); }
 });
+
+test('notes longues : bouton « Tout afficher » sans ouvrir la note, absent des notes courtes', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=notes]');
+    await page.fill('#quick', `l: Longue: ${Array.from({ length: 25 }, (_, i) => `élément ${i + 1}`).join('; ')}`); await page.press('#quick', 'Enter');
+    await page.fill('#quick', 'Courte'); await page.press('#quick', 'Enter');
+    const long = page.locator('.note', { hasText: 'Longue' });
+    await long.locator('.xp').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.note', { hasText: 'Courte' }).locator('.xp').count(), 0);
+    const hh = async () => ((await long.boundingBox()) || { height: 0 }).height; // la carte est re-rendue : l'élément peut être absent un instant
+    const h0 = await hh();
+    await long.locator('.xp').click();
+    await waitFor(async () => (await hh()) > h0 + 100);
+    assert.equal(await page.locator('#sheet').isHidden(), true); // la note ne s'est pas ouverte
+    assert.equal(await long.locator('.xp').getAttribute('aria-expanded'), 'true');
+    assert.match(await long.locator('.badge').first().textContent(), /0\/25/); // progression des cases
+    await long.locator('.xp').click();
+    await waitFor(async () => { const h = await hh(); return h > 0 && h <= h0 + 2; });
+  } finally { await closeApp(app); }
+});
+
+test('contacts : lier un client à une tâche (saisie libre sans Google), badge, recherche, retrait', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=tasks]');
+    await page.fill('#quick', 'Envoyer le devis'); await page.press('#quick', 'Enter');
+    await page.locator('.task', { hasText: 'Envoyer le devis' }).click();
+    await page.click('[data-c=pick]');
+    await page.fill('#cQ', 'Dupont SARL');
+    await page.click('[data-c=manual]'); // pas de compte Google : option de saisie libre
+    await page.locator('#cBox .contact', { hasText: 'Dupont SARL' }).waitFor();
+    await page.click('.sheet [data-sa=close]');
+    await page.locator('.task', { hasText: 'Envoyer le devis' }).locator('.badge', { hasText: 'Dupont SARL' }).waitFor();
+    await waitFor(() => { try { return readData(dir).tasks.some(t => t.contact && t.contact.name === 'Dupont SARL'); } catch { return false; } });
+    await page.fill('#search', 'dupont');
+    await expectCount(page, '.task', 1);
+    await page.fill('#search', '');
+    await page.locator('.task', { hasText: 'Envoyer le devis' }).click();
+    await page.click('[data-c=unlink]');
+    await page.locator('[data-c=pick]').waitFor();
+  } finally { await closeApp(app); }
+});

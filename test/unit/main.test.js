@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { createStorage } = require('../../src/main/storage');
 const dock = require('../../src/main/dock');
-const { isSafeExternalUrl, isTrustedSender } = require('../../src/main/security');
+const { isSafeExternalUrl, isTrustedSender, blockRendererNetwork } = require('../../src/main/security');
 const { createUpdater } = require('../../src/main/updater');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notedock-'));
@@ -113,4 +113,13 @@ test('updater: cycle complet avec un autoUpdater simulé', async () => {
   fake.checkForUpdates = async () => { throw new Error('ENOTFOUND github.com'); };
   const u2 = createUpdater({ app: { isPackaged: true }, logger: { info() {}, warn() {}, error() {} }, send() {}, getAutoUpdate: () => false, env: {}, load: () => ({ autoUpdater: Object.assign(new EventEmitter(), { checkForUpdates: async () => { throw new Error('x'); } }) }) });
   await u2.check(true); u.stop(); u2.stop();
+});
+
+test('security: les requêtes réseau des pages sont annulées, celles du processus principal passent', () => {
+  let handler = null;
+  blockRendererNetwork({ webRequest: { onBeforeRequest: (_f, fn) => { handler = fn; } } });
+  const run = d => { let r; handler(d, x => { r = x; }); return r; };
+  assert.deepEqual(run({ url: 'https://evil.example/x', webContentsId: 3 }), { cancel: true });
+  assert.deepEqual(run({ url: 'https://api.github.com/x' }), { cancel: false });
+  assert.deepEqual(run({ url: 'https://x', webContentsId: 0 }), { cancel: false });
 });

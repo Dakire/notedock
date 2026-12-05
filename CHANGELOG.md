@@ -2,6 +2,12 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.8
+- **Notes longues** : bouton « ▾ Tout afficher / ▴ Réduire » directement sur la carte (affiché seulement si le texte est réellement coupé), sans ouvrir la note. Badge de progression des cases (3/5) sur les notes.
+- **Contacts Google** : lier un client (nom, société, e-mail, téléphone) à une note ou une tâche depuis sa fiche, recherche dans vos contacts Google ou saisie libre ; badge sur les cartes, recherche et export Markdown tiennent compte du contact. Lecture seule (`contacts.readonly`).
+- **Performances** : rendu par tranches de 100 notes / 200 tâches avec chargement progressif au défilement, cache du HTML des cartes. Mesuré sur 2000 notes + 2000 tâches : démarrage 2,7 s → 0,6 s, changement d'onglet 1,9 s → 0,13 s, mémoire 1,3 Go → 0,56 Go, ajout d'une note 1,8 s → 0,09 s. Script `scripts/perf.js`.
+- **Sécurité** : Electron 33 → 45 (Chromium à jour), electron-builder 26, requêtes réseau des pages bloquées en plus de la CSP, permissions périphériques refusées. `npm audit` production : 0 vulnérabilité.
+
 ## 0.0.7
 - **Synchronisation Google Tasks** (bidirectionnelle) : projets ↔ listes, tâches ↔ tâches (titre, description, échéance, terminée). Connexion OAuth « application de bureau » (boucle locale + PKCE) avec vos propres identifiants Google ; secret et jeton chiffrés par le trousseau de l'OS ; synchro toutes les 5 min, à l'ouverture et à la demande ; conflit = le plus récent gagne ; suppressions propagées ; aucune suppression sur la foi d'une lecture échouée. Guide : `docs/google-setup.md`.
 - Schéma v3 (champs `gid`/`glist`/`ghash`/`gupdated`, `gknown`) avec migration automatique.

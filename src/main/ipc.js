@@ -36,11 +36,12 @@ function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger
   });
 
   if (google) {
-    const { auth, tasks, OPS } = google;
+    const { auth, tasks, people, OPS } = google;
     handle('google:status', () => auth.status());
     handle('google:setClient', (_e, id, secret) => auth.setClient(id, secret));
     handle('google:connect', () => auth.connect());
     handle('google:disconnect', () => auth.disconnect());
+    handle('google:contacts', (_e, q) => (typeof q === 'string' ? people.search(q) : []));
     handle('google:call', (_e, op, args) => {
       if (!OPS.includes(op)) throw new Error('Opération inconnue');
       return tasks[op](...(Array.isArray(args) ? args.slice(0, 3) : []));

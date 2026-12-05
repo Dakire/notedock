@@ -17,6 +17,14 @@ function isTrustedSender(frameUrl, rendererDir) {
   return frameUrl.startsWith(base);
 }
 
+/**
+ * Ceinture et bretelles en plus de la CSP : toute requête réseau issue d'une PAGE (webContentsId défini) est annulée.
+ * Les requêtes du processus principal (mises à jour, Google) n'ont pas de webContentsId et restent possibles.
+ */
+function blockRendererNetwork(sess) {
+  sess.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, cb) => cb({ cancel: !!details.webContentsId }));
+}
+
 /** Durcissement : aucune permission web, aucune navigation, aucun webview, ouverture externe filtrée. */
 function hardenApp({ app, session, shell, logger }) {
   const openExternal = url => {
@@ -32,9 +40,11 @@ function hardenApp({ app, session, shell, logger }) {
   const lock = s => {
     s.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     s.setPermissionCheckHandler(() => false);
+    if (s.setDevicePermissionHandler) s.setDevicePermissionHandler(() => false);
+    blockRendererNetwork(s);
   };
   app.whenReady().then(() => lock(session.defaultSession));
   return { openExternal };
 }
 
-module.exports = { isSafeExternalUrl, isTrustedSender, hardenApp };
+module.exports = { isSafeExternalUrl, isTrustedSender, hardenApp, blockRendererNetwork };

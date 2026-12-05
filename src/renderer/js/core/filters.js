@@ -1,6 +1,6 @@
 import { addDays, ymd } from './dates.js';
 
-const textOf = o => [o.title, o.body ?? o.desc, (o.tags || []).join(' ')].join('\n').toLowerCase();
+const textOf = o => [o.title, o.body ?? o.desc, (o.tags || []).join(' '), o.contact ? `${o.contact.name} ${o.contact.email} ${o.contact.org}` : ''].join('\n').toLowerCase();
 export const matchQuery = (o, q) => !q || textOf(o).includes(q);
 
 /** Ordre d'affichage des notes : épinglées d'abord, puis ordre manuel, puis plus récentes. */
