@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createStorage } = require('../../src/main/storage');
+const { createStorage, MAX_BYTES } = require('../../src/main/storage');
 const dock = require('../../src/main/dock');
 const { isSafeExternalUrl, isTrustedSender, blockRendererNetwork } = require('../../src/main/security');
 const { createUpdater } = require('../../src/main/updater');
@@ -19,6 +19,31 @@ test('storage: aller-retour et écriture atomique (pas de .tmp résiduel)', () =
   assert.equal(s.load().text, '{"a":1}');
   assert.ok(!fs.existsSync(path.join(dir, 'data.json.tmp')));
 });
+test('storage: rename verrouillé (antivirus) -> ré-essais puis succès ; verrou durable -> erreur claire, ancien fichier intact', () => {
+  const dir = tmp();
+  let fails = 3; const waits = [];
+  const fsx = { ...fs, renameSync: (a, b) => { if (fails-- > 0) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); fs.renameSync(a, b); } };
+  const s = createStorage(dir, { fsx, sleep: ms => waits.push(ms) });
+  s.save('{"v":1}');
+  assert.equal(fs.readFileSync(s.file, 'utf8'), '{"v":1}');
+  assert.equal(waits.length, 3);
+  fails = 99;
+  assert.throws(() => s.save('{"v":2}'), /verrouillé/);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), '{"v":1}');
+  assert.ok(!fs.existsSync(s.file + '.tmp'));
+});
+
+test('storage: disque plein -> message clair, pas de .tmp orphelin ; taille comptée en octets', () => {
+  const dir = tmp();
+  const fsx = { ...fs, writeSync: () => { throw Object.assign(new Error('nospc'), { code: 'ENOSPC' }); } };
+  const s = createStorage(dir, { fsx });
+  assert.throws(() => s.save('{"a":1}'), /Disque plein/);
+  assert.ok(!fs.existsSync(path.join(dir, 'data.json.tmp')));
+  const big = JSON.stringify({ t: 'é'.repeat(Math.ceil(MAX_BYTES / 2) + 10) });
+  assert.ok(big.length < MAX_BYTES);
+  assert.throws(() => createStorage(tmp()).save(big), /volumineuses/);
+});
+
 test('storage: refuse les données invalides sans toucher au fichier', () => {
   const dir = tmp(), s = createStorage(dir);
   s.save('{"ok":true}');
