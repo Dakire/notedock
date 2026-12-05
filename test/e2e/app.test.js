@@ -242,11 +242,12 @@ test('notes longues : bouton « Tout afficher » sans ouvrir la note, absent des
     await long.locator('.xp').waitFor({ state: 'visible' });
     assert.equal(await page.locator('.note', { hasText: 'Courte' }).locator('.xp').count(), 0);
     const hh = async () => ((await long.boundingBox()) || { height: 0 }).height; // la carte est re-rendue : l'élément peut être absent un instant
-    const h0 = await hh();
+    let h0 = 0; // hauteur repliée stable (la carte peut encore se mettre en page)
+    await waitFor(async () => { const h = await hh(); const ok = h > 0 && h === h0; h0 = h; return ok; });
     await long.locator('.xp').click();
+    await waitFor(async () => (await long.locator('.xp').getAttribute('aria-expanded')) === 'true');
     await waitFor(async () => (await hh()) > h0 + 100);
     assert.equal(await page.locator('#sheet').isHidden(), true); // la note ne s'est pas ouverte
-    assert.equal(await long.locator('.xp').getAttribute('aria-expanded'), 'true');
     assert.match(await long.locator('.badge').first().textContent(), /0\/25/); // progression des cases
     await long.locator('.xp').click();
     await waitFor(async () => { const h = await hh(); return h > 0 && h <= h0 + 2; });
