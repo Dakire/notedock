@@ -351,3 +351,21 @@ test('modèles (intégré + perso) et rappel à heure précise avec report', asy
     await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Appeler le client'); return t.remindFired === false && t.remindAt > Date.now() + 50 * 60000; });
   } finally { await closeApp(app); }
 });
+
+test('historique : version conservée à la fermeture, restauration réversible', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.click('[data-tab=notes]');
+    await page.fill('#quick', 'Plan serveur'); await page.press('#quick', 'Enter');
+    await page.locator('.note', { hasText: 'Plan serveur' }).click();
+    await page.fill('.sheet .s-body', 'version A');
+    await page.click('.sheet [data-sa=close]');
+    await page.locator('.note', { hasText: 'Plan serveur' }).click();
+    await page.fill('.sheet .s-body', 'version B');
+    await page.click('.sheet [data-sa=hist]');
+    await page.locator('.contact', { hasText: 'version A' }).locator('[data-hv]').click();
+    await page.locator('.sheet .s-body').waitFor();
+    assert.equal(await page.inputValue('.sheet .s-body'), 'version A');
+    await waitFor(async () => { const d = readData(dir); const h = d.history[d.notes.find(n => n.title === 'Plan serveur').id] || []; return h.some(v => v.body === 'version B'); });
+  } finally { await closeApp(app); }
+});

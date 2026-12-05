@@ -4,6 +4,7 @@ import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
 import { setTaskStatus, repeatLabel, cleanRepeat } from '../core/repeat.js';
 import { toTrash, restore, daysLeft } from '../core/trash.js';
+import { snapshot, versions, restoreVersion } from '../core/history.js';
 import { BUILTIN, instantiate, fromNote, fromTask } from '../core/templates.js';
 import { toLocalInput, fromLocalInput, setReminder, snoozeAt } from '../core/remindat.js';
 import * as store from '../store.js';
@@ -26,13 +27,23 @@ const getProj = id => store.get().projects.find(p => p.id === id);
 
 export function openSheet(s) {
   lastFocus = focusKey(document.activeElement);
+  if (s.type === 'note') { const n = getNote(s.id); if (n) s.base = { title: n.title, body: n.body }; }
   ui.sheet = s;
   renderSheet();
+}
+
+/** Instantané « avant édition » de la note si elle a changé pendant cette ouverture. */
+function commitHistory(s) {
+  if (!s || s.type !== 'note' || !s.base) return;
+  const n = getNote(s.id);
+  if (n && (n.title !== s.base.title || n.body !== s.base.body)) store.mutate(st => { snapshot(st, n.id, s.base); });
+  s.base = null;
 }
 
 export function closeSheet() {
   const s = ui.sheet;
   if (!s) return;
+  commitHistory(s);
   // Une note/tâche laissée vide est supprimée silencieusement.
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.title.trim() && !n.body.trim()) store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); }
   if (s.type === 'task') { const t = getTask(s.id); if (t && !t.title.trim()) store.mutate(st => { st.tasks = st.tasks.filter(x => x !== t); }); }
@@ -52,6 +63,7 @@ export function renderSheet() {
   else if (s.type === 'settings') html = settingsHtml(st);
   else if (s.type === 'trash') html = trashSheet(st);
   else if (s.type === 'templates') html = templatesSheet(st);
+  else if (s.type === 'history') html = historySheet(st, getNote(s.id));
   else html = projectSheet(s.id ? getProj(s.id) : null);
   el.innerHTML = `<div class="backdrop" data-sa="close"></div>${html}`;
   el.hidden = false;
@@ -89,6 +101,7 @@ function noteSheet(n) {
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
     <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
+    <button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
     <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>
     <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
     <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
@@ -135,6 +148,17 @@ const repeatHtml = t => {
     ${r ? `<label class="note-line">tous les <input type="number" class="s-in" id="sRepN" min="1" max="99" value="${r.n}" style="width:4.5em" aria-label="Intervalle de répétition"></label>` : ''}</div>
     ${r ? `<p class="note-line">${esc(repeatLabel(r))} : terminer la tâche avance l’échéance (${t.due ? '' : 'à partir d’aujourd’hui, '}sous-tâches décochées).</p>` : ''}`;
 };
+
+const fmtAt = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function historySheet(st, n) {
+  const vs = n ? versions(st, n.id) : [];
+  const rows = vs.map(v => `<div class="contact"><span class="cinfo"><b>${fmtAt(v.at)} · ${esc(v.title.trim() || '(sans titre)')}</b><small>${esc(v.body.replace(/\s+/g, ' ').slice(0, 140))}${v.body.length > 140 ? '…' : ''}</small></span>
+    <button class="btn" data-hv="${v.at}">Restaurer</button></div>`).join('');
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Historique" tabindex="-1"><div class="s-top"><b>Historique de la note</b><span class="grow"></span>
+    <button class="btn" data-sa="hist-back">Retour</button><button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
+  <p class="note-line">Une version est conservée à chaque fois que vous modifiez et fermez la note (20 versions max). Restaurer garde aussi la version actuelle.</p>
+  ${rows || '<div class="empty"><b>Pas encore d’historique</b><span>Modifiez la note puis fermez-la.</span></div>'}</div>`;
+}
 
 function templatesSheet(st) {
   const kindIco = k => (k === 'note' ? '📝' : '✅');
@@ -185,7 +209,7 @@ function projectSheet(p) {
 /* ---------- liaison des champs ---------- */
 function wire() {
   const s = ui.sheet, el = $('#sheet');
-  if (s.type === 'settings' || s.type === 'trash' || s.type === 'templates') return;
+  if (s.type === 'settings' || s.type === 'trash' || s.type === 'templates' || s.type === 'history') return;
   if (s.type === 'project') {
     $('#pName').addEventListener('keydown', e => { if (e.key === 'Enter') saveProject(); });
     return;
@@ -323,6 +347,13 @@ export function sheetClick(e) {
     renderSheet();
     return true;
   }
+  const hv = e.target.closest('[data-hv]');
+  if (hv && s.type === 'history') {
+    let ok = false;
+    store.mutate(st => { const n = st.notes.find(x => x.id === s.id); ok = !!n && restoreVersion(st, n, Number(hv.dataset.hv)); });
+    if (ok) { openSheet({ type: 'note', id: s.id }); store.emit(); toast.show('Version restaurée'); }
+    return true;
+  }
   const rem = e.target.closest('[data-rem]');
   if (rem && s.type === 'task') {
     store.mutate(() => { const t = getTask(s.id); setReminder(t, rem.dataset.rem === 'x' ? null : snoozeAt(rem.dataset.rem)); $('#sRemind').value = toLocalInput(t.remindAt); });
@@ -363,12 +394,14 @@ function handleAction(act) {
   if (act === 'psave') return saveProject();
   if (act === 'undo') { if (store.undo()) { toast.hide(); } return; }
   if (!s) return;
+  if (s.type === 'history') { if (act === 'hist-back') openSheet({ type: 'note', id: s.id }); return; }
   const finish = msg => { ui.sheet = null; renderSheet(); store.emit(); toast.show(msg, { undo: true }); };
   if (s.type === 'note') {
     const n = getNote(s.id);
     if (act === 'pin') { store.mutate(() => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
-    if (act === 'archive') { store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
+    if (act === 'archive') { commitHistory(s); store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
     if (act === 'tpl') saveTemplate(fromNote(n));
+    if (act === 'hist') { commitHistory(s); ui.sheet = { type: 'history', id: s.id }; renderSheet(); }
     if (act === 'del') { store.snapshot(); store.mutate(st => { toTrash(st, 'note', n); }); finish('Note mise à la corbeille'); }
   } else if (s.type === 'task' && act === 'tpl') {
     saveTemplate(fromTask(getTask(s.id)));

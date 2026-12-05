@@ -19,6 +19,7 @@ import { importKeep } from './core/keep.js';
 import { setTaskStatus } from './core/repeat.js';
 import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
+import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
 
@@ -58,8 +59,8 @@ const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'];
 function purgeTrash() {
   const st = store.get();
   if (!st || store.isReadOnly()) return;
-  const probe = { settings: st.settings, trash: [...st.trash] };
-  if (purgeExpired(probe)) store.mutate(s => { purgeExpired(s); });
+  const probe = { settings: st.settings, trash: [...st.trash], notes: st.notes, history: { ...st.history } };
+  if (purgeExpired(probe) + pruneHistory(probe)) store.mutate(s => { purgeExpired(s); pruneHistory(s); });
 }
 setInterval(purgeTrash, 60 * 60 * 1000);
 

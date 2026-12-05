@@ -2,6 +2,10 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
 
+## 0.1.3
+- **Historique des versions d'une note** : un instantané « avant édition » est conservé à chaque modification suivie d'une fermeture (20 versions max par note, ~4 M de caractères au total, les plus anciennes sont retirées d'abord). Bouton horloge dans la note : liste datée avec aperçu, restauration réversible (l'état courant est lui aussi conservé). L'historique suit la note à la corbeille et disparaît avec elle.
+- Schéma v6 (migration automatique). 82 tests unitaires, 21 e2e.
+
 ## 0.1.2
 - **Modèles** de notes et de tâches : 6 modèles intégrés (réunion, journal, checklist, snippet, déploiement, revue hebdo), vos propres modèles (bouton « modèle » d'une note/tâche), `{{date}}` remplacé à la création ; bouton dédié près du champ d'ajout.
 - **Rappels à heure précise** par tâche (date + heure, +1 h, demain 9 h) : notification de bureau et bandeau avec **report** (10 min, 1 h, demain 9 h). Les rappels de plus de 24 h manqués (application fermée) ne sont plus notifiés. Sur une tâche récurrente, le rappel suit l'échéance.

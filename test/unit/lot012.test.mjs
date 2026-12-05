@@ -48,10 +48,10 @@ test('tâche récurrente : le rappel suit l’échéance', () => {
 });
 
 test('schéma v5 : migration depuis v4', () => {
-  assert.equal(SCHEMA_VERSION, 5);
+  assert.ok(SCHEMA_VERSION >= 5);
   const old = createSeed(); old.v = 4; delete old.templates; delete old.tasks[0].remindAt;
   const r = loadState(JSON.stringify(old)).state;
-  assert.equal(r.v, 5); assert.deepEqual(r.templates, []); assert.equal(r.tasks[0].remindAt, null); assert.equal(r.tasks[0].remindFired, false);
+  assert.equal(r.v, SCHEMA_VERSION); assert.deepEqual(r.templates, []); assert.equal(r.tasks[0].remindAt, null); assert.equal(r.tasks[0].remindFired, false);
   const raw = { ...createSeed(), templates: [{ kind: 'task', name: 'Ok', body: 'b' }, { kind: 'zzz', name: 'bad' }, null] };
   assert.equal(loadState(JSON.stringify(raw)).state.templates.length, 1);
 });

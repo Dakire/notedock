@@ -10,7 +10,7 @@ import { cleanTemplate } from './templates.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -40,7 +40,9 @@ const MIGRATIONS = {
   // v3 -> v4 : corbeille (`trash`), archivage et récurrence des tâches (`archived`, `repeat`), `trashDays` : ajoutés par `sanitize`.
   3: data => ({ ...data, v: 4 }),
   // v4 -> v5 : modèles (`templates`), rappels à heure précise des tâches (`remindAt`, `remindFired`) : ajoutés par `sanitize`.
-  4: data => ({ ...data, v: 5 })
+  4: data => ({ ...data, v: 5 }),
+  // v5 -> v6 : historique des notes (`history`) : ajouté par `sanitize`.
+  5: data => ({ ...data, v: 6 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -152,9 +154,19 @@ export function sanitize(raw, inner = false) {
     trash = clean.filter(e => !live.has(e.item.id));
   }
 
+  const history = {};
+  if (!inner && isObj(raw.history)) {
+    const known = new Set([...notes.map(n => n.id), ...trash.filter(e => e.kind === 'note').map(e => e.item.id)]);
+    for (const [id, list] of Object.entries(raw.history)) {
+      if (id === '__proto__' || !known.has(id) || !Array.isArray(list)) continue;
+      const vs = list.filter(v => isObj(v) && typeof v.title === 'string' && typeof v.body === 'string')
+        .map(v => ({ at: ts(v.at, t0), title: v.title.slice(0, LIMITS.title), body: v.body.slice(0, LIMITS.text) })).slice(-20);
+      if (vs.length) history[id] = vs;
+    }
+  }
   const templates = inner ? [] : (Array.isArray(raw.templates) ? raw.templates : []).map(cleanTemplate).filter(Boolean).slice(0, 200);
 
-  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, trash, templates, gknown }, fixes };
+  return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, trash, templates, history, gknown }, fixes };
 }
 
 /** Applique les migrations. Renvoie { newer:true, version } si les données viennent du futur. */
@@ -188,7 +200,7 @@ export function createSeed(today = new Date()) {
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
-    gknown: [], trash: [], templates: [],
+    gknown: [], trash: [], templates: [], history: {},
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
       project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, remindAt: null, remindFired: false, ...gfields({})
