@@ -34,18 +34,23 @@ jobs:
           xvfb-run -a -s "-screen 0 1600x900x24" npm run test:e2e
 
   unit-cross-platform:
-    name: Tests unitaires (${{ matrix.os }})
+    name: Tests (${{ matrix.os }}) ; e2e sous Windows
     strategy:
       fail-fast: false
       matrix: { os: [windows-latest, macos-latest] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      # Fenêtre, ancrage et réservation d'espace (AppBar) sont propres à Windows : e2e sur le vrai Electron.
+      - name: Tests e2e sur le vrai Electron (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 12
+        run: npm run test:e2e
 
   build:
     name: Build ${{ matrix.name }}
