@@ -38,9 +38,26 @@ test('zip : garde-fous (invalide, bombe de décompression, trop d\'entrées, tot
   // taille annoncée mensongère (petite) mais contenu réel énorme : l'inflate est borné
   const lie = makeZip([{ name: 'Keep/a.json', data: Buffer.alloc(3 * 1024 * 1024, 'a') }]);
   lie.writeUInt32LE(10, lie.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 24);
-  assert.throws(() => readZip(lie, { limits: { entries: 10, perEntry: 1024 * 1024, total: 1e9 } }));
+  assert.equal(readZip(lie, { limits: { entries: 10, perEntry: 1024 * 1024, total: 1e9 } }).length, 0);
+  assert.throws(() => readZip(Buffer.concat([makeZip([{ name: 'a', data: 'x' }]).subarray(0, 10), Buffer.alloc(40)])), /invalide|corrompue/);
   assert.throws(() => readZip(makeZip([{ name: 'a', data: 'x' }, { name: 'b', data: 'y' }]), { limits: { entries: 1, perEntry: 10, total: 100 } }), /volumineuse/);
   assert.throws(() => readZip(makeZip([{ name: 'a', data: 'x'.repeat(50) }, { name: 'b', data: 'y'.repeat(50) }]), { limits: { entries: 5, perEntry: 100, total: 80 } }), /volumineuse/);
+});
+
+test('zip : bombe à plusieurs entrées qui mentent sur leur taille -> limite totale appliquée aux octets réels', () => {
+  const entries = Array.from({ length: 30 }, (_, i) => ({ name: `Keep/n${i}.json`, data: Buffer.alloc(1024 * 1024, 32) }));
+  const zip = makeZip(entries);
+  for (let at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])); at >= 0; at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), at + 4)) zip.writeUInt32LE(0, at + 24);
+  assert.ok(zip.length < 200 * 1024);
+  assert.throws(() => readZip(zip, { limits: { entries: 100, perEntry: 2 * 1024 * 1024, total: 10 * 1024 * 1024 } }), /volumineuse/);
+  const ok = readZip(zip, { limits: { entries: 100, perEntry: 2 * 1024 * 1024, total: 64 * 1024 * 1024 } });
+  assert.equal(ok.length, 30);
+});
+
+test('zip : entrée deflate corrompue -> message clair', () => {
+  const zip = makeZip([{ name: 'Keep/a.json', data: 'x'.repeat(2000) }]);
+  zip.fill(0xff, 30 + 'Keep/a.json'.length, 30 + 'Keep/a.json'.length + 4);
+  assert.throws(() => readZip(zip), /corrompue/);
 });
 
 test('keep : conversion des notes, listes, couleurs, labels, corbeille et doublons', async () => {

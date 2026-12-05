@@ -5,6 +5,8 @@ const { isTrustedSender } = require('./security');
 const { readZip } = require('./zip');
 const vault = require('./vault');
 
+const KEEP_ZIP_MAX = 1024 * 1024 * 1024; // archive Takeout lue en mémoire : au-delà, importer les .json extraits
+
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
 function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
   const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
@@ -105,12 +107,13 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     if (r.canceled || !r.filePaths.length) return null;
     const texts = [];
     let bytes = 0;
+    // Lectures asynchrones : une grosse archive ne gèle pas l'interface pendant le chargement.
     for (const f of r.filePaths.slice(0, 5000)) {
-      const size = fs.statSync(f).size;
+      const { size } = await fs.promises.stat(f);
       if (/\.zip$/i.test(f)) {
-        if (size > 2 * 1024 * 1024 * 1024) throw new Error('Archive trop volumineuse');
-        for (const e of readZip(fs.readFileSync(f), { filter: n => /(^|\/)Keep\/[^/]+\.json$/i.test(n) || /^[^/]+\.json$/i.test(n) })) { bytes += e.data.length; texts.push(e.data.toString('utf8')); }
-      } else if (/\.json$/i.test(f) && size <= 5 * 1024 * 1024) { bytes += size; texts.push(fs.readFileSync(f, 'utf8')); }
+        if (size > KEEP_ZIP_MAX) throw new Error('Archive trop volumineuse (1 Go maximum) : extrayez-la et importez les fichiers .json du dossier Keep');
+        for (const e of readZip(await fs.promises.readFile(f), { filter: n => /(^|\/)Keep\/[^/]+\.json$/i.test(n) || /^[^/]+\.json$/i.test(n) })) { bytes += e.data.length; texts.push(e.data.toString('utf8')); }
+      } else if (/\.json$/i.test(f) && size <= 5 * 1024 * 1024) { bytes += size; texts.push(await fs.promises.readFile(f, 'utf8')); }
       if (bytes > 200 * 1024 * 1024) throw new Error('Trop de données');
     }
     return texts;
