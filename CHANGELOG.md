@@ -2,6 +2,9 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
 
+## Hors version
+- Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
+
 ## 0.1.6
 - **Échéances dans Google Agenda** (option, sens unique NoteDock → Agenda) : chaque tâche ouverte, non archivée, avec une échéance devient un événement « journée entière » (disponible, sans notification Google) sur l'agenda principal ; titre, description et date suivent la tâche ; terminer, archiver, supprimer la tâche ou retirer l'échéance retire l'événement. Désactiver l'option ou se déconnecter retire les événements créés. Seuls les événements créés par NoteDock sont touchés (jamais lus ni modifiés pour le reste de l'agenda).
 - Nouvelle permission Google `calendar.events` : les comptes déjà connectés cliquent sur « Autoriser » (paramètres › Google) ; activer aussi **Google Calendar API** dans le projet Google Cloud (voir `docs/google-setup.md`).

@@ -17,8 +17,16 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` ``` ```` code, `##` titres, liens.
 
+## Fonctions détaillées
+- **Corbeille** : suppressions récupérables 7 / 30 (défaut) / 90 jours (ou définitives), purge automatique. **Archivage** des notes et des tâches (filtre « Archivées »).
+- **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche, avec notification et report (10 min, 1 h, demain 9 h).
+- **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
+- **Historique** d'une note : 20 versions conservées, restauration réversible.
+- **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
+- **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON).
+
 ## Synchronisation Google
-Tâches ↔ Google Tasks, notes ↔ Google Drive (dossier `NoteDock`), contacts en lecture seule, avec **vos propres identifiants OAuth** (aucun serveur intermédiaire) : voir [docs/google-setup.md](docs/google-setup.md).
+Tâches ↔ Google Tasks, notes ↔ Google Drive (dossier `NoteDock`), échéances → Google Agenda (sens unique, événements « journée entière »), contacts en lecture seule, avec **vos propres identifiants OAuth** (aucun serveur intermédiaire) : voir [docs/google-setup.md](docs/google-setup.md).
 
 ## Importer Google Keep
 Keep n'a pas d'API publique pour les comptes personnels. Exportez vos notes sur [Google Takeout](https://takeout.google.com/) (produit « Keep »), puis *Paramètres → Données → Importer depuis Keep…* et choisissez le `.zip` (ou les `.json`). Les notes sont converties (listes → cases à cocher, étiquettes → tags, couleur, épinglage, archive) ; la corbeille est ignorée et les doublons sont évités. Annulation possible juste après.
@@ -45,19 +53,20 @@ src/renderer/   UI (modules ES, bundlée par esbuild -> build/renderer)
   js/ui/        vues, fiches, paramètres
 test/unit       node:test (core + main) ·  test/e2e : Electron réel via playwright-core
 ```
-Choix : logique métier pure et testée à part ; `main.js` ne fait que de la délégation d'événements ; aucune dépendance runtime hormis `electron-updater`.
+Choix : logique métier pure et testée à part ; `main.js` ne fait que de la délégation d'événements ; dépendances runtime : `electron-updater` et `koffi` (liaison Win32 pour la réservation d'espace écran, chargée seulement sous Windows).
 
 ## Fiabilité
 - Écriture **atomique** (tmp + fsync + rename), refus d'écrire du JSON invalide, flush garanti à la fermeture.
 - Sauvegardes : `data.json.bak` (glissante) + 1 copie/jour pendant 14 jours (`backups/`).
 - Fichier corrompu → conservé (`data.corrupt-*.json`) et dernière sauvegarde restaurée avec un bandeau d'information.
 - Données d'une version future → **lecture seule** (jamais écrasées). Schéma versionné (`SCHEMA_VERSION`, `MIGRATIONS`).
+- Les suppressions passent par la corbeille ; les notes gardent un historique de versions.
 - Échec d'écriture → bandeau + ré-essais automatiques. Crash du renderer → rechargement (limité). Journal : menu Paramètres → Journal technique.
 
-Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support/NoteDock/` · Linux `~/.config/NoteDock/`.
+Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support/NoteDock/` · Linux `~/.config/NoteDock/` (`data.json`, `backups/`, `attachments/`). Les pièces jointes ne sont pas dans les sauvegardes `data.json` : copiez aussi `attachments/`.
 
 ## Sécurité
-`contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), navigation / fenêtres / webviews bloqués, IPC limité à notre page, URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
+`contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), notes verrouillées chiffrées en AES-256-GCM (chiffrement dans le processus principal, mot de passe jamais stocké), pièces jointes limitées à des types sûrs (jamais d'exécutable) et vérifiées par leurs octets, navigation / fenêtres / webviews bloqués, IPC limité à notre page, URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
 
 ## Mises à jour automatiques
 `electron-updater` lit les **Releases GitHub** (vérification au démarrage puis toutes les 6 h, téléchargement en arrière-plan, installation à la fermeture ou via « Redémarrer et installer »). Actif uniquement pour la version **installée** (pas portable, pas en dev).
@@ -65,8 +74,10 @@ Le dépôt est public : le client lit les Releases sans jeton.
 ⚠️ Les binaires ne sont pas signés (SmartScreen / Gatekeeper afficheront un avertissement). macOS exige une signature pour la mise à jour automatique.
 
 ## Publier une version
-1. `package.json` → `version`, mettre à jour `CHANGELOG.md`, commit sur `main` (la CI doit être verte).
-2. `git tag v1.2.3 && git push origin v1.2.3` : la CI vérifie que le tag = version, construit Windows/Linux/macOS, calcule `SHA256SUMS.txt` et publie la Release.
+1. `package.json` → `version`, mettre à jour `CHANGELOG.md`, commit et push sur `main`.
+2. Quand la CI est verte et que le tag `vX.Y.Z` n'existe pas encore, elle le crée, construit Windows/Linux/macOS, calcule `SHA256SUMS.txt` et publie la Release. (Un tag poussé à la main reste possible.)
+
+Attention : un nouveau push sur `main` annule la CI du push précédent encore en cours ; si deux versions sont poussées coup sur coup, seule la dernière est publiée.
 
 ## Licence
 [MIT](LICENSE)
