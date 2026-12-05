@@ -4,7 +4,7 @@ const path = require('path');
 const { isTrustedSender } = require('./security');
 
 /** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
-function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
+function registerIpc({ Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google }) {
   const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
   const handle = (ch, fn) => ipcMain.handle(ch, (ev, ...a) => {
     if (!trusted(ev)) { logger.warn('IPC refusé', ch); throw new Error('Expéditeur non autorisé'); }
@@ -27,6 +27,12 @@ function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger
   on('win:hide', () => { const w = getWindow(); if (w) w.hide(); });
   on('app:quit', () => requestQuit());
   on('app:flushed', () => onFlushed());
+  on('notify:show', (_e, title, body) => {
+    if (typeof title !== 'string' || typeof body !== 'string' || !Notification.isSupported()) return;
+    const n = new Notification({ title: title.slice(0, 120), body: body.slice(0, 400), silent: false });
+    n.on('click', () => wm.show());
+    n.show();
+  });
   on('shell:open', (_e, url) => openExternal(url));
   on('shell:data', () => shell.showItemInFolder(storage.file));
   on('shell:logs', () => shell.showItemInFolder(logger.file));
@@ -36,12 +42,16 @@ function registerIpc({ ipcMain, dialog, shell, app, storage, wm, updater, logger
   });
 
   if (google) {
-    const { auth, tasks, people, OPS } = google;
+    const { auth, tasks, people, drive, OPS, DRIVE_OPS } = google;
     handle('google:status', () => auth.status());
     handle('google:setClient', (_e, id, secret) => auth.setClient(id, secret));
     handle('google:connect', () => auth.connect());
     handle('google:disconnect', () => auth.disconnect());
     handle('google:contacts', (_e, q) => (typeof q === 'string' ? people.search(q) : []));
+    handle('google:drive', (_e, op, args) => {
+      if (!DRIVE_OPS.includes(op)) throw new Error('Opération inconnue');
+      return drive[op](...(Array.isArray(args) ? args.slice(0, 3) : []));
+    });
     handle('google:call', (_e, op, args) => {
       if (!OPS.includes(op)) throw new Error('Opération inconnue');
       return tasks[op](...(Array.isArray(args) ? args.slice(0, 3) : []));

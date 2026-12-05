@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   hide: () => ipcRenderer.send('win:hide'),
   quit: () => ipcRenderer.send('app:quit'),
   flushed: () => ipcRenderer.send('app:flushed'),
+  notify: (title, body) => ipcRenderer.send('notify:show', title, body),
   openExternal: url => ipcRenderer.send('shell:open', url),
   openData: () => ipcRenderer.send('shell:data'),
   openLogs: () => ipcRenderer.send('shell:logs'),
@@ -34,7 +35,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
     connect: () => ipcRenderer.invoke('google:connect'),
     disconnect: () => ipcRenderer.invoke('google:disconnect'),
     call: (op, ...args) => ipcRenderer.invoke('google:call', op, args),
-    contacts: q => ipcRenderer.invoke('google:contacts', q)
+    contacts: q => ipcRenderer.invoke('google:contacts', q),
+    drive: (op, ...args) => ipcRenderer.invoke('google:drive', op, args)
   }),
   onSettings: cb => sub('settings:patch', cb),
   onQuick: cb => sub('quick', cb),

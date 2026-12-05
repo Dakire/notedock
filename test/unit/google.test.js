@@ -46,7 +46,7 @@ test('oauth : flux complet PKCE, jetons chiffrés au repos, reconnexion au redé
       fetch(`${q.get('redirect_uri')}?code=CODE1&state=${q.get('state')}`).catch(() => {});
     }); }
   });
-  assert.deepEqual(auth.status(), { configured: false, connected: false, contacts: false, persistent: true, email: '' });
+  assert.deepEqual(auth.status(), { configured: false, connected: false, contacts: false, drive: false, persistent: true, email: '' });
   assert.throws(() => auth.setClient('x', 'y'), /invalide/);
   auth.setClient(CID, SECRET);
   const st = await auth.connect();
@@ -209,5 +209,58 @@ test('people-api : résultats normalisés, échauffement unique, requête vide i
   assert.equal(calls.length, 2); assert.equal(calls[0].query, ''); // échauffement
   await api.search('bob');
   assert.equal(calls.length, 3);
+  stop(server);
+});
+
+test('drive-api + moteur : dossier NoteDock créé une fois, fichiers .md multipart, relecture, corbeille (faux serveur HTTP)', async () => {
+  const { runDriveSync } = await import('../../src/renderer/js/core/dsync.js');
+  const { createDriveApi } = require('../../src/main/google/drive-api');
+  const files = new Map(); let n = 0, folderCreated = 0; const log = [];
+  const md5 = c => crypto.createHash('md5').update(c).digest('hex');
+  const meta = f => ({ id: f.id, name: f.name, modifiedTime: f.mt, md5Checksum: md5(f.content), appProperties: f.appProperties, mimeType: f.mimeType, trashed: !!f.trashed });
+  const server = await listen(async (req, res) => {
+    const u = new URL(req.url, 'http://x'); const body = await readBody(req); let m;
+    log.push(`${req.method} ${u.pathname}`);
+    if (u.pathname === '/drive/files' && req.method === 'GET') {
+      const q = u.searchParams.get('q');
+      if (q.includes("mimeType = 'application/vnd.google-apps.folder'")) return json(res, 200, { files: files.has('FOLD') ? [{ id: 'FOLD' }] : [] });
+      return json(res, 200, { files: [...files.values()].filter(f => f.parent === 'FOLD' && !f.trashed).map(meta) });
+    }
+    if (u.pathname === '/drive/files' && req.method === 'POST') { folderCreated++; files.set('FOLD', { id: 'FOLD', name: 'NoteDock', content: '' }); return json(res, 200, { id: 'FOLD' }); }
+    if (u.pathname === '/upload/files' || (m = u.pathname.match(/^\/upload\/files\/([\w-]+)$/))) {
+      assert.match(req.headers['content-type'], /^multipart\/related; boundary=/);
+      const parts = body.split(/--nd[0-9a-f]+(?:--)?\r\n?/).filter(p => p.trim());
+      const [mj, text] = parts.map(p => p.split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, ''));
+      const md = JSON.parse(mj);
+      if (m) { const f = files.get(m[1]); Object.assign(f, { name: md.name, content: text, mt: new Date(Date.now() + ++n * 1000).toISOString() }); return json(res, 200, meta(f)); }
+      const f = { id: `F${++n}`, name: md.name, content: text, parent: md.parents[0], appProperties: md.appProperties || {}, mimeType: md.mimeType, mt: new Date(Date.now() + n * 1000).toISOString() };
+      files.set(f.id, f); return json(res, 200, meta(f));
+    }
+    if ((m = u.pathname.match(/^\/drive\/files\/([\w-]+)$/))) {
+      const f = files.get(m[1]);
+      if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/markdown' }); return res.end(f.content); }
+      if (req.method === 'PATCH') { Object.assign(f, JSON.parse(body)); return json(res, 200, { id: f.id }); }
+    }
+    res.writeHead(404).end();
+  });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const api = createDriveApi({ base: `${origin}/drive`, upload: `${origin}/upload`, getToken: async () => 'T', wait: async () => {} });
+  const mk = o => ({ id: `n${++n}`, title: 'x', body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: 0, created: 1, updated: 1, contact: null, fid: null, fname: null, fmd5: null, fhash: null, ...o });
+  const state = { notes: [mk({ title: 'Réseau & VLAN', body: 'ligne é\n- [ ] x', tags: ['infra'] }), mk({ title: 'Deux', body: 'b' })], gknown: [], tasks: [], projects: [], settings: {} };
+  const store = { get: () => state, mutate: fn => fn(state) };
+  const ops = Object.fromEntries(['folder', 'list', 'get', 'create', 'update', 'trash'].map(k => [k, api[k]]));
+  let s = await runDriveSync(store, ops, { now: 5 });
+  assert.deepEqual(s.errors, []); assert.equal(folderCreated, 1); assert.equal([...files.values()].filter(f => f.parent === 'FOLD').length, 2);
+  const f1 = [...files.values()].find(f => f.name === 'Réseau & VLAN.md');
+  assert.ok(f1.content.includes('ligne é') && f1.content.startsWith('---\n'));
+  s = await runDriveSync(store, ops, { now: 6 });
+  assert.equal(folderCreated, 1); assert.deepEqual([s.pushed, s.pulled, s.created, s.errors.length], [0, 0, 0, 0]);
+  f1.content = f1.content.replace('ligne é', 'modifié sur Drive'); f1.mt = new Date(Date.now() + 99999).toISOString();
+  await runDriveSync(store, ops, { now: 7 });
+  assert.match(state.notes[0].body, /modifié sur Drive/);
+  state.notes = state.notes.filter(x => x.title !== 'Deux'); await runDriveSync(store, ops, { now: 8 });
+  assert.ok([...files.values()].find(f => f.name === 'Deux.md').trashed);
+  await assert.rejects(api.get('../x'), /invalide/);
+  await assert.rejects(api.create('FOLD', { name: '  ', content: 'x' }), /invalide/);
   stop(server);
 });

@@ -145,3 +145,19 @@ test('capture universelle : préfixes t: n: l: et défaut', () => {
   assert.deepEqual([l2.kind, l2.title, l2.items], ['list', 'juste un titre', []]);
   assert.equal(parseCapture('thé: vert', 'note', D2).kind, 'note'); // "thé:" n'est pas un préfixe
 });
+
+import { dueSummary, shouldRemind, reminderText } from '../../src/renderer/js/core/reminders.js';
+test('rappels : tâches du jour / en retard, un seul rappel par jour dès 9 h', () => {
+  const d = new Date(2026, 5, 10, 10, 0);
+  const t = (title, due, status = 'todo') => ({ title, due, status });
+  const s = dueSummary([t('A', '2026-06-10'), t('B', '2026-06-01'), t('C', '2026-06-11'), t('D', '2026-06-10', 'done'), t('E', null), t('', '2026-06-09')], d);
+  assert.deepEqual([s.today, s.late], [1, 2]);
+  assert.equal(s.titles[0], 'B');
+  assert.equal(shouldRemind({ reminders: true, remindedDay: '' }, s, d), true);
+  assert.equal(shouldRemind({ reminders: true, remindedDay: '2026-06-10' }, s, d), false);
+  assert.equal(shouldRemind({ reminders: false, remindedDay: '' }, s, d), false);
+  assert.equal(shouldRemind({ reminders: true, remindedDay: '' }, s, new Date(2026, 5, 10, 8, 30)), false);
+  assert.equal(shouldRemind({ reminders: true, remindedDay: '' }, { titles: [] }, d), false);
+  const r = reminderText({ today: 1, late: 4, titles: ['a', 'b', 'c', 'd', 'e'] });
+  assert.match(r.title, /5 tâches/); assert.match(r.body, /1 pour aujourd’hui · 4 en retard/); assert.match(r.body, /2 autres/);
+});

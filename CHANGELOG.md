@@ -2,6 +2,11 @@
 
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.0 tant que le produit n'est pas en production.
 
+## 0.0.9
+- **Notes ↔ Google Drive** : dossier `NoteDock` à la racine de Mon Drive, un fichier Markdown par note (en-tête minimal : couleur, épinglage, archivage, tags, contact). Synchro bidirectionnelle (le plus récent gagne), renommage, import des fichiers distants, corbeille Drive pour les suppressions. Garde-fous : dossier supprimé, liste vide ou suppression de masse ⇒ rien n'est supprimé localement, les notes sont renvoyées. Droit `drive.file` uniquement (jamais le reste du Drive).
+- **Rappel quotidien des échéances** : une notification de bureau à partir de 9 h (tâches du jour et en retard), une seule fois par jour ; réglable.
+- Réglages : message unique « Autorisations manquantes » pour reconnecter Google quand de nouveaux droits sont nécessaires.
+
 ## 0.0.8
 - **Notes longues** : bouton « ▾ Tout afficher / ▴ Réduire » directement sur la carte (affiché seulement si le texte est réellement coupé), sans ouvrir la note. Badge de progression des cases (3/5) sur les notes.
 - **Contacts Google** : lier un client (nom, société, e-mail, téléphone) à une note ou une tâche depuis sa fiche, recherche dans vos contacts Google ou saisie libre ; badge sur les cartes, recherche et export Markdown tiennent compte du contact. Lecture seule (`contacts.readonly`).

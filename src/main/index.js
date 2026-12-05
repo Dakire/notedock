@@ -1,6 +1,6 @@
 'use strict';
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session, safeStorage } = require('electron');
 const { createLogger } = require('./logger');
 const { createStorage } = require('./storage');
 const { createWindowManager } = require('./window');
@@ -10,6 +10,7 @@ const { loadNative } = require('./appbar-win32');
 const { createGoogleAuth } = require('./google/oauth');
 const { createTasksApi, OPS: GOOGLE_OPS } = require('./google/tasks-api');
 const { createPeopleApi } = require('./google/people-api');
+const { createDriveApi, DRIVE_OPS } = require('./google/drive-api');
 const { createUpdater } = require('./updater');
 const { registerIpc } = require('./ipc');
 const { hardenApp } = require('./security');
@@ -79,9 +80,10 @@ function boot() {
   });
 
   const gAuth = createGoogleAuth({ dir: userData, safeStorage, openExternal, logger });
-  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS };
+  const google = { auth: gAuth, tasks: createTasksApi({ getToken: () => gAuth.getAccessToken() }), people: createPeopleApi({ getToken: () => gAuth.getAccessToken() }), drive: createDriveApi({ getToken: () => gAuth.getAccessToken() }), OPS: GOOGLE_OPS, DRIVE_OPS };
 
   registerIpc({
+    Notification,
     ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,
     onFlushed: () => { if (flushing) finishFlush(); },
     requestQuit, installUpdate, getWindow: () => wm.win, google

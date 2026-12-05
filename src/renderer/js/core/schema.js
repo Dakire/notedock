@@ -22,7 +22,7 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
-  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0
+  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: ''
 });
 
 const byDefaultView = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updated || 0) - (a.updated || 0);
@@ -74,7 +74,11 @@ export function sanitizeSettings(raw) {
     autoUpdate: bool(s.autoUpdate, d.autoUpdate),
     taskSort: oneOf(s.taskSort, TASK_SORTS, d.taskSort),
     googleTasks: bool(s.googleTasks, d.googleTasks),
-    googleLast: ts(s.googleLast, 0)
+    googleLast: ts(s.googleLast, 0),
+    googleDrive: bool(s.googleDrive, d.googleDrive),
+    driveLast: ts(s.driveLast, 0),
+    reminders: bool(s.reminders, d.reminders),
+    remindedDay: isYmd(s.remindedDay) ? s.remindedDay : ''
   };
 }
 
@@ -105,7 +109,9 @@ export function sanitize(raw) {
     id: takeId(n.id), title: str(n.title, LIMITS.title), body: str(n.body, LIMITS.text),
     color: oneOf(n.color, COLORS, 'yellow'), pinned: bool(n.pinned, false), archived: bool(n.archived, false),
     tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0),
-    contact: cont(n.contact)
+    contact: cont(n.contact),
+    fid: gid(n.fid), fname: typeof n.fname === 'string' ? n.fname.slice(0, 200) : null,
+    fmd5: typeof n.fmd5 === 'string' ? n.fmd5.slice(0, 64) : null, fhash: typeof n.fhash === 'string' ? n.fhash.slice(0, 64) : null
   }));
 
   const tasks = list(raw.tasks).map((t, i) => {
@@ -123,7 +129,7 @@ export function sanitize(raw) {
   });
 
   // Éléments connus de Google au dernier passage : permet de distinguer « supprimé ici » de « jamais synchronisé ».
-  const gknown = (Array.isArray(raw.gknown) ? raw.gknown : []).filter(x => isObj(x) && (x.kind === 'task' || x.kind === 'project') && gid(x.gid))
+  const gknown = (Array.isArray(raw.gknown) ? raw.gknown : []).filter(x => isObj(x) && (x.kind === 'task' || x.kind === 'project' || x.kind === 'note') && gid(x.gid))
     .map(x => ({ kind: x.kind, gid: x.gid })).slice(-5000);
 
   return { state: { v: SCHEMA_VERSION, settings: sanitizeSettings(raw.settings), notes, projects, tasks, gknown }, fixes };
@@ -156,7 +162,7 @@ export function createSeed(today = new Date()) {
   return {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t, contact: null,
+      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],

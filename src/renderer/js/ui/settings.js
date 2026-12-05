@@ -47,8 +47,9 @@ function googleHtml(s) {
     <div class="row wrap"><button class="btn primary" data-sa2="g-connect" ${busy ? 'disabled' : ''}>Se connecter à Google</button><button class="btn" data-sa2="g-edit">Modifier les identifiants</button></div>`;
   }
   return `<p class="note-line">Connecté${g.email ? ` : ${esc(g.email)}` : ''}${g.persistent ? '' : ' · session uniquement (trousseau indisponible)'}</p>
-    ${g.contacts ? '<p class="note-line">Contacts : accès autorisé ✓ (lier un client à une note ou une tâche depuis sa fiche)</p>' : '<div class="row wrap"><span class="note-line">Contacts non autorisés.</span><button class="btn" data-sa2="g-connect">Autoriser l’accès aux contacts</button></div>'}
+    ${g.contacts && g.drive ? '' : `<div class="row wrap"><span class="note-line">Autorisations manquantes : ${[g.contacts ? '' : 'contacts', g.drive ? '' : 'Drive'].filter(Boolean).join(', ')}.</span><button class="btn" data-sa2="g-connect">Autoriser</button></div>`}
     ${sw('googleTasks', s.googleTasks, 'Synchroniser les tâches avec Google Tasks', 'Projets ↔ listes ; titre, description, échéance, terminée. Toutes les 5 min et à l’ouverture.')}
+    ${g.drive ? sw('googleDrive', s.googleDrive, 'Synchroniser les notes avec Google Drive', 'Un fichier .md par note dans Mon Drive › NoteDock (lisible et sauvegardé partout).') : ''}
     <p class="note-line" id="gLine" role="status">${googleLine(s.googleLast)}</p>
     <div class="row wrap"><button class="btn" data-sa2="g-sync" ${busy ? 'disabled' : ''}>${ico('refresh')} Synchroniser maintenant</button><button class="btn danger" data-sa2="g-disconnect">Se déconnecter</button></div>`;
 }
@@ -76,6 +77,7 @@ export function settingsHtml(st) {
     ${sw('alwaysOnTop', s.alwaysOnTop, 'Toujours au premier plan')}
     ${sw('autoHide', s.autoHide, 'Masquage automatique', 'Le panneau se replie sur le bord et se rouvre au survol')}
     ${i.platform === 'win32' ? sw('reserveSpace', s.reserveSpace, 'Réserver l’espace à l’écran', s.autoHide ? 'Sans effet tant que le masquage automatique est actif' : 'Les autres fenêtres se redimensionnent au lieu de passer dessous (comme Sticky Notes)') : ''}
+    ${sw('reminders', s.reminders, 'Rappel quotidien des échéances', 'Une notification à partir de 9 h : tâches du jour et en retard')}
     ${sw('openAtLogin', s.openAtLogin, 'Lancer au démarrage de l’ordinateur', i.packaged ? '' : 'Effectif uniquement dans la version installée')}
   </section>
 

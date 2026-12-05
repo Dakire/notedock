@@ -3,10 +3,10 @@
 NoteDock utilise **vos propres identifiants OAuth** : vos données passent directement entre votre PC et Google, sans serveur intermédiaire. Compter 5 minutes, une seule fois.
 
 1. Ouvrez la [console Google Cloud](https://console.cloud.google.com/) et créez un projet (ex. « NoteDock »).
-2. **API et services → Bibliothèque** : activez **Google Tasks API** et **People API** (contacts).
+2. **API et services → Bibliothèque** : activez **Google Tasks API**, **People API** (contacts) et **Google Drive API** (notes).
 3. **API et services → Écran de consentement OAuth** :
    - Type d'utilisateur : **Externe**, renseignez le nom de l'application et votre e-mail.
-   - Ajoutez les champs d'application `…/auth/tasks` (Google Tasks), `…/auth/contacts.readonly` (contacts, lecture seule), `openid` et `email`.
+   - Ajoutez les champs d'application `…/auth/tasks` (Google Tasks), `…/auth/contacts.readonly` (contacts, lecture seule), `…/auth/drive.file` (Drive : uniquement les fichiers créés par NoteDock), `openid` et `email`.
    - Ajoutez votre adresse Gmail comme **utilisateur de test**.
    - **Important** : passez ensuite l'état de publication sur **« En production »** (bouton *Publier l'application*). Tant qu'elle est en mode « Test », Google révoque l'accès **tous les 7 jours**. Une application non validée affichera « Google n'a pas validé cette application » : c'est normal pour un usage personnel (*Paramètres avancés → Accéder à NoteDock*).
 4. **API et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application de bureau**.
@@ -24,3 +24,11 @@ Le secret et le jeton d'accès sont chiffrés avec le trousseau du système (DPA
 
 ## Contacts
 Dans la fiche d'une note ou d'une tâche, « Lier un contact » cherche dans vos contacts Google (lecture seule) ; sans compte, une saisie libre reste possible. Une copie du nom, de la société, de l'e-mail et du téléphone est enregistrée avec l'élément : elle fonctionne hors ligne et n'est pas envoyée à Google Tasks.
+
+## Notes ↔ Google Drive
+Activez « Synchroniser les notes avec Google Drive » : NoteDock crée le dossier **NoteDock** à la racine de Mon Drive et y range **un fichier Markdown par note** (`Titre.md`). Un court en-tête (`---`) conserve la couleur, l'épinglage, l'archivage, les tags et le contact ; le reste du fichier est le texte de la note.
+
+- Modifier un fichier depuis Drive (ou un autre appareil) met la note à jour ; en cas de modification des deux côtés, la plus récente l'emporte.
+- Supprimer une note la met à la **corbeille** de Drive (récupérable 30 jours) ; mettre le fichier à la corbeille supprime la note ici.
+- Garde-fous : si le dossier est supprimé ou si une grande partie des fichiers disparaît d'un coup, NoteDock **ne supprime rien localement** et renvoie vos notes vers Drive.
+- Le droit `drive.file` ne donne accès qu'aux fichiers **créés par NoteDock** : un fichier que vous déposez vous-même dans le dossier n'est pas vu. NoteDock n'a jamais accès au reste de votre Drive.

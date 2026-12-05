@@ -14,6 +14,8 @@ import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch } from './ui/sheet.js';
 import { setContext, updateLine, googleLine } from './ui/settings.js';
 import { runSync } from './core/gsync.js';
+import { runDriveSync } from './core/dsync.js';
+import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
 
 /* ---------- API : Electron, ou repli localStorage pour développer dans un navigateur ---------- */
@@ -21,7 +23,7 @@ const fallback = {
   load: async () => ({ text: localStorage.getItem('notedock'), source: 'main', recovered: false }),
   save: async d => { localStorage.setItem('notedock', d); return { ok: true }; },
   info: async () => ({ version: 'dev', electron: '-', platform: 'web', packaged: false }),
-  applyWindow() {}, setZoom() {}, syncSettings() {}, setLogin() {}, dockChanged() {}, hide() {}, quit() {}, flushed() {},
+  notify() {}, applyWindow() {}, setZoom() {}, syncSettings() {}, setLogin() {}, dockChanged() {}, hide() {}, quit() {}, flushed() {},
   openData() {}, openLogs() {},
   openExternal: u => window.open(u, '_blank', 'noopener'),
   exportFile: async (name, content) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content])); a.download = name; a.click(); return true; },
@@ -56,7 +58,7 @@ function setSetting(key, value) {
   if (key === 'dock') api.dockChanged();
   if (key === 'openAtLogin') api.setLogin(value);
   if (key === 'autoUpdate') api.syncSettings({ autoUpdate: value });
-  if (key === 'googleTasks' && value) syncNow();
+  if ((key === 'googleTasks' || key === 'googleDrive') && value) syncNow();
 }
 /** Rerend les paramètres en conservant défilement et focus. */
 function refreshSettings(focusSel) {
@@ -71,7 +73,20 @@ function refreshSettings(focusSel) {
 const cleanErr = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const gapi = Object.fromEntries(['lists', 'defaultList', 'tasks', 'insert', 'patch', 'remove', 'insertList', 'patchList'].map(op => [op, (...a) => api.google.call(op, ...a)]));
 setContactSearch(q => (hasGoogle ? api.google.contacts(q) : Promise.reject(new Error('Connectez Google dans les paramètres pour chercher dans vos contacts'))));
+const dapi = Object.fromEntries(['folder', 'list', 'get', 'create', 'update', 'trash'].map(op => [op, (...a) => api.google.drive(op, ...a)]));
 const gstate = { state: 'idle', message: '' };
+
+/* ---------- Rappel quotidien des échéances ---------- */
+function checkReminders() {
+  const st = store.get();
+  if (!st || store.isReadOnly() || !api.notify) return;
+  const summary = dueSummary(st.tasks);
+  if (!shouldRemind(st.settings, summary)) return;
+  const { title, body } = reminderText(summary);
+  api.notify(title, body);
+  store.mutate(s => { s.settings.remindedDay = ymd(new Date()); });
+}
+setInterval(checkReminders, 10 * 60 * 1000);
 let gStatus = { configured: false, connected: false, persistent: true, email: '', editing: false };
 function pushGoogleCtx() { setContext({ google: gStatus, gsync: { ...gstate } }); }
 async function refreshGoogle() {
@@ -87,13 +102,16 @@ function paintGoogleLine() {
 let syncing = false;
 async function syncNow() {
   const s = store.get().settings;
-  if (!hasGoogle || syncing || !s.googleTasks || !gStatus.connected || store.isReadOnly()) return;
+  const doTasks = s.googleTasks, doDrive = s.googleDrive && gStatus.drive;
+  if (!hasGoogle || syncing || !(doTasks || doDrive) || !gStatus.connected || store.isReadOnly()) return;
   syncing = true; gstate.state = 'syncing'; gstate.message = ''; paintGoogleLine();
   try {
-    const r = await runSync(store, gapi);
+    const errors = [];
+    if (doTasks) errors.push(...(await runSync(store, gapi)).errors);
+    if (doDrive) errors.push(...(await runDriveSync(store, dapi)).errors);
     store.mutate(st => { st.settings.googleLast = Date.now(); });
-    gstate.state = 'ok'; gstate.message = r.errors.length ? `${r.errors.length} élément(s) en échec, nouvel essai au prochain passage` : '';
-    if (r.errors.length) console.error('Synchro Google :', r.errors.join(' | '));
+    gstate.state = 'ok'; gstate.message = errors.length ? `${errors.length} élément(s) en échec, nouvel essai au prochain passage` : '';
+    if (errors.length) console.error('Synchro Google :', errors.join(' | '));
   } catch (e) {
     gstate.state = 'error'; gstate.message = cleanErr(e);
     await refreshGoogle(); // jeton révoqué -> l'interface propose de se reconnecter
@@ -156,8 +174,9 @@ const GOOGLE_ACTIONS = {
     if (!window.confirm('Se déconnecter de Google ? Vos tâches restent ici et dans Google, mais ne seront plus synchronisées.')) return;
     try { gStatus = { ...(await api.google.disconnect()), editing: false }; } catch (e) { return toast.show(cleanErr(e)); }
     store.mutate(st => { // liens propres à ce compte : un autre compte repartirait de zéro
-      st.settings.googleTasks = false; st.gknown = [];
+      st.settings.googleTasks = false; st.settings.googleDrive = false; st.gknown = [];
       for (const o of [...st.tasks, ...st.projects]) { o.gid = null; o.glist = null; o.gupdated = null; o.ghash = null; }
+      for (const n of st.notes) { n.fid = null; n.fname = null; n.fmd5 = null; n.fhash = null; }
     });
     gstate.state = 'idle'; pushGoogleCtx(); refreshSettings();
   },
@@ -333,5 +352,6 @@ async function boot() {
   api.updateStatus().then(onUpdate).catch(() => {});
   document.documentElement.dataset.ready = '1';
   setTimeout(syncNow, 4000);
+  setTimeout(checkReminders, 8000);
 }
 boot();

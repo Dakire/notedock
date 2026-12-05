@@ -195,7 +195,7 @@ export function applyMerge(live, before, work) {
     for (const k of LINK) l[k] = w[k];
     if (l.name === beforeP.get(w.id)?.name) l.name = w.name;
   }
-  live.gknown = work.gknown;
+  live.gknown = [...(live.gknown || []).filter(k => k.kind === 'note'), ...work.gknown]; // les entrées « note » appartiennent à la synchro Drive
 }
 
 /** Une passe complète. `store` : { get, mutate }. Renvoie les statistiques. */
