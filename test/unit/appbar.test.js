@@ -66,7 +66,7 @@ test('appbar: échec Win32 -> null (repli recouvrement) et aucune réservation l
 });
 
 /* ---- gestionnaire de fenêtre avec AppBar simulé ---- */
-function harness(initial, native) {
+function harness(initial, native, { platform = 'win32', now = Date.now } = {}) {
   const bounds = [];
   let visible = true;
   const handlers = {};
@@ -80,9 +80,13 @@ function harness(initial, native) {
     getNativeWindowHandle() { return Buffer.from([7, 0, 0, 0, 0, 0, 0, 0]); }
   }
   const appBar = createAppBar({ native, screen, logger });
-  const wm = createWindowManager({ BrowserWindow: FakeBW, screen, logger, paths: {}, initial, onPatch() {}, appBar });
+  const patches = [];
+  const wm = createWindowManager({ BrowserWindow: FakeBW, screen, logger, paths: {}, initial, onPatch: p => patches.push(p), appBar, platform, now });
   wm.create();
-  return { wm, bounds, native, hide: () => handlers.hide(), show: () => { visible = true; handlers.show(); } };
+  // `external(b)` : Windows déplace la fenêtre lui-même (Win+flèches, réarrangement après changement de zone de travail).
+  const external = b => { bounds.push(b); handlers.move(); };
+  const manual = b => { handlers['will-move'](); bounds.push(b); handlers.move(); };
+  return { wm, bounds, native, patches, external, manual, hide: () => handlers.hide(), show: () => { visible = true; handlers.show(); } };
 }
 
 test('fenêtre: réservation activée -> bornes issues de l\'AppBar ; désactivée -> recouvrement et retrait', () => {
@@ -105,5 +109,70 @@ test('fenêtre: masquée, flottante ou en masquage auto -> aucun espace réserv�
   h.wm.apply({ dock: 'float' }); assert.equal(removed(), 2);
   h.wm.apply({ dock: 'right' }); assert.equal(native.calls.at(-1)[0], 'set');
   h.wm.apply({ autoHide: true }); assert.equal(removed(), 3);
+  h.wm.dispose();
+});
+
+test('appbar: position inchangée -> pas de nouveau ABM_SETPOS (sinon Windows réarrange en boucle)', () => {
+  const native = fakeNative();
+  const bar = createAppBar({ native, screen, logger });
+  const a = bar.reserve(fakeWin(), { dock: 'right', width: 400 });
+  const b = bar.reserve(fakeWin(), { dock: 'right', width: 400 });
+  assert.deepEqual(a, b);
+  assert.equal(native.calls.filter(c => c[0] === 'set').length, 1);
+  bar.reserve(fakeWin(), { dock: 'right', width: 500 });
+  assert.equal(native.calls.filter(c => c[0] === 'set').length, 2);
+  bar.release();
+  bar.reserve(fakeWin(), { dock: 'right', width: 500 }); // après retrait : nouvelle réservation complète
+  assert.equal(native.calls.filter(c => c[0] === 'set').length, 3);
+});
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+test('fenêtre: Win+flèche (déplacement non manuel) ne reprend pas la largeur demi-écran, seulement le bord', async () => {
+  const h = harness({ dock: 'right', width: 400, reserveSpace: true }, fakeNative());
+  h.wm.layout();
+  await wait(350); // fin de la fenêtre « programmatic »
+  h.external({ x: 0, y: 0, width: 440, height: 690 }); // Win+Gauche : moitié gauche de la zone de travail
+  await wait(300);
+  assert.equal(h.wm.settings.dock, 'left');
+  assert.equal(h.wm.settings.width, 400);
+  assert.deepEqual(h.patches.at(-1), { dock: 'left', width: 400 });
+  assert.equal(h.native.calls.at(-1)[1], 0); // ABE_LEFT
+  h.wm.dispose();
+});
+
+test('fenêtre: redimensionnement à la souris (will-move) -> la largeur est reprise', async () => {
+  const h = harness({ dock: 'left', width: 400 }, fakeNative());
+  h.wm.layout();
+  await wait(350);
+  h.manual({ x: 0, y: 0, width: 520, height: 690 });
+  await wait(300);
+  assert.equal(h.wm.settings.width, 520);
+  h.wm.dispose();
+});
+
+test('fenêtre: Linux (pas de will-move) -> comportement inchangé, tout déplacement est manuel', async () => {
+  const h = harness({ dock: 'left', width: 400 }, fakeNative(), { platform: 'linux' });
+  h.wm.layout();
+  await wait(350);
+  h.external({ x: 0, y: 0, width: 520, height: 690 });
+  await wait(300);
+  assert.equal(h.wm.settings.width, 520);
+  h.wm.dispose();
+});
+
+test('fenêtre: boucle de repositionnement avec Windows -> réservation coupée, repli sur recouvrement', () => {
+  let t = 0;
+  const native = fakeNative();
+  const h = harness({ dock: 'left', width: 400, reserveSpace: true }, native, { now: () => t });
+  for (let i = 0; i < 30 && h.wm.settings.reserveSpace; i++) {
+    t += 50;
+    h.bounds.push({ x: 0, y: 0, width: 640, height: 690 }); // Windows remet la fenêtre ailleurs…
+    h.wm.layout(); // …et on la repositionne
+  }
+  assert.equal(h.wm.settings.reserveSpace, false);
+  assert.deepEqual(h.patches.at(-1), { reserveSpace: false });
+  assert.equal(native.calls.at(-1)[0], 'remove');
+  assert.deepEqual(h.bounds.at(-1), { x: 0, y: 0, width: 400, height: 690 });
   h.wm.dispose();
 });

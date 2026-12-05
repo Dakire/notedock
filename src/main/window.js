@@ -4,26 +4,49 @@ const dockGeo = require('./dock');
 const { CALLBACK_MSG: appBarMsg } = require('./appbar');
 
 const DOCKS = ['left', 'right', 'float'];
+const MANUAL_MS = 600;   // un déplacement/redimensionnement est « manuel » s'il suit un will-move/will-resize récent
+const LOOP_MAX = 10;     // repositionnements réels tolérés pendant LOOP_MS avec espace réservé…
+const LOOP_MS = 3000;    // …au-delà : boucle avec Windows, on coupe la réservation
+
+const sameBounds = (a, b) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 /**
  * Gère la fenêtre unique : docking gauche/droite, flottant, masquage auto, récupération après crash.
  * `settings` est l'état fenêtre courant ; `onPatch(p)` prévient le renderer d'un changement venu du main
  * (déplacement à la souris, menu de la zone de notification).
  */
-function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null }) {
+function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null, platform = process.platform, now = Date.now }) {
   const st = { dock: 'left', width: 400, alwaysOnTop: true, autoHide: false, reserveSpace: false, ...initial };
   let win = null;
   let quitting = false, collapsed = false, programmatic = false;
   let floatBounds = null, geomTimer = null, progTimer = null, hideTimer = null, barTimer = null;
-  const crashes = [];
+  let lastManual = -Infinity;
+  const crashes = [], barMoves = [];
+  // Windows / macOS signalent les déplacements faits à la souris (will-move / will-resize) ; pas Linux.
+  const tracksManual = platform === 'win32' || platform === 'darwin';
+  const isManual = () => !tracksManual || now() - lastManual < MANUAL_MS;
 
   const area = b => screen.getDisplayMatching(b || win.getBounds()).workArea;
 
+  /** Applique des bornes ; renvoie false (et ne fait rien) si elles sont déjà en place. */
   function setBounds(b) {
+    if (sameBounds(win.getBounds(), b)) return false;
     programmatic = true;
     win.setBounds(b);
     clearTimeout(progTimer);
     progTimer = setTimeout(() => { programmatic = false; }, 300);
+    return true;
+  }
+
+  /** Trop de repositionnements avec espace réservé = boucle avec Windows : on se replie sur le recouvrement. */
+  function loopDetected() {
+    const t = now();
+    barMoves.push(t);
+    while (barMoves.length && t - barMoves[0] > LOOP_MS) barMoves.shift();
+    if (barMoves.length <= LOOP_MAX) return false;
+    barMoves.length = 0;
+    logger.warn('appbar : boucle de repositionnement détectée, réservation d’espace désactivée');
+    return true;
   }
 
   const wantsReserve = () => !!(appBar && appBar.supported && st.reserveSpace && !st.autoHide && st.dock !== 'float' && win.isVisible());
@@ -44,7 +67,14 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     win.setMinimumSize(strip ? 1 : dockGeo.MIN_WIDTH, dockGeo.MIN_HEIGHT);
     // Réservation d'espace (Windows) : les autres fenêtres se redimensionnent. Sinon / en cas d'échec : recouvrement.
     const reserved = wantsReserve() ? appBar.reserve(win, { dock: st.dock, width: dockGeo.clampWidth(st.width, wa) }) : (releaseBar(), null);
-    setBounds(reserved || dockGeo.dockBounds({ dock: st.dock, width: st.width, area: wa, collapsed: strip }));
+    const overlay = () => dockGeo.dockBounds({ dock: st.dock, width: st.width, area: area(), collapsed: strip });
+    if (!reserved) { setBounds(overlay()); return; }
+    if (setBounds(reserved) && loopDetected()) {
+      st.reserveSpace = false;
+      releaseBar();
+      setBounds(overlay());
+      onPatch({ reserveSpace: false });
+    }
   }
 
   function syncAutoHide() {
@@ -69,7 +99,10 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
       if (programmatic || collapsed || !win || win.isDestroyed()) return;
       const b = win.getBounds();
       if (st.dock === 'float') { floatBounds = b; return; }
-      const next = { dock: dockGeo.sideFor(b, area(b)), width: dockGeo.clampWidth(b.width, area(b)) };
+      // Déplacement non manuel (Win+flèches, Windows qui réarrange après un changement de zone de travail…) :
+      // on peut changer de bord, mais on ne reprend jamais la largeur imposée (demi-écran, etc.).
+      const width = isManual() ? dockGeo.clampWidth(b.width, area(b)) : st.width;
+      const next = { dock: dockGeo.sideFor(b, area(b)), width };
       const changed = next.dock !== st.dock || next.width !== st.width;
       Object.assign(st, next);
       layout();
@@ -105,7 +138,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   function create() {
     win = new BrowserWindow({
       width: 400, height: 700, minWidth: dockGeo.MIN_WIDTH, minHeight: dockGeo.MIN_HEIGHT,
-      frame: false, show: false, backgroundColor: '#16181d', title: 'NoteDock', icon: paths.icon,
+      frame: false, show: false, maximizable: false, fullscreenable: false, backgroundColor: '#16181d', title: 'NoteDock', icon: paths.icon,
       webPreferences: {
         preload: paths.preload, contextIsolation: true, nodeIntegration: false, sandbox: true,
         webSecurity: true, allowRunningInsecureContent: false, spellcheck: true, devTools: !!process.env.NOTEDOCK_DEVTOOLS
@@ -114,8 +147,13 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     win.setMenuBarVisibility(false);
     win.loadFile(paths.html);
     win.once('ready-to-show', () => { syncAutoHide(); layout(); win.show(); });
+    const markManual = () => { lastManual = now(); };
+    win.on('will-move', markManual);
+    win.on('will-resize', markManual);
     win.on('resize', onGeometry);
     win.on('move', onGeometry);
+    // Ancré, la fenêtre n'est jamais agrandie (Win+Haut, double-clic sur une zone de glisser…).
+    win.on('maximize', () => { if (st.dock !== 'float') { win.unmaximize(); layout(); } });
     // Une fenêtre masquée ne doit pas garder d'espace réservé ; réaffichée, elle le reprend.
     win.on('hide', releaseBar);
     win.on('show', () => layout());

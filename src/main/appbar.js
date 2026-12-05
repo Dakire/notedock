@@ -30,11 +30,15 @@ function fitWidth(dock, rc, widthPx) {
 const toRect = r => ({ left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height });
 const fromRect = r => ({ x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top });
 
+const sameRect = (a, b) => !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
+
 function createAppBar({ native, screen, logger }) {
   let hwnd = null;
+  let last = null; // dernière position appliquée { edge, rect } (pixels physiques)
   const supported = !!native;
 
   function release() {
+    last = null;
     if (hwnd === null) return;
     try { native.unregister(hwnd); } catch (e) { logger.warn('appbar : retrait', e); }
     hwnd = null;
@@ -58,8 +62,13 @@ function createAppBar({ native, screen, logger }) {
       const edge = ABE[dock];
       const queried = native.queryPos(hwnd, edge, edgeRect(dock, displayPx, widthPx));
       if (!queried) throw new Error('ABM_QUERYPOS a échoué');
-      const set = native.setPos(hwnd, edge, fitWidth(dock, queried, widthPx));
+      const wanted = fitWidth(dock, queried, widthPx);
+      // Position inchangée : pas de nouveau SETPOS. Chaque SETPOS recalcule la zone de travail et fait
+      // réarranger les fenêtres par Windows (dont la nôtre) : le répéter à l'identique entretient une boucle.
+      if (last && last.edge === edge && sameRect(last.wanted, wanted)) return screen.screenToDipRect(win, fromRect(last.rect));
+      const set = native.setPos(hwnd, edge, wanted);
       if (!set) throw new Error('ABM_SETPOS a échoué');
+      last = { edge, wanted, rect: { ...set } };
       return screen.screenToDipRect(win, fromRect(set));
     } catch (e) {
       logger.warn('appbar : réservation impossible, repli sur recouvrement', e);
