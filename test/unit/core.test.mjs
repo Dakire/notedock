@@ -161,3 +161,10 @@ test('rappels : tâches du jour / en retard, un seul rappel par jour dès 9 h', 
   const r = reminderText({ today: 1, late: 4, titles: ['a', 'b', 'c', 'd', 'e'] });
   assert.match(r.title, /5 tâches/); assert.match(r.body, /1 pour aujourd’hui · 4 en retard/); assert.match(r.body, /2 autres/);
 });
+
+test('util : errMsg retire le préfixe IPC d\'Electron', async () => {
+  const { errMsg } = await import('../../src/renderer/js/core/util.js');
+  assert.equal(errMsg(new Error("Error invoking remote method 'attach:add': Error: Fichier vide")), 'Fichier vide');
+  assert.equal(errMsg(new Error('simple')), 'simple');
+  assert.equal(errMsg('texte'), 'texte');
+});

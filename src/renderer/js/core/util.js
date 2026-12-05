@@ -16,3 +16,6 @@ export function uid() {
 }
 
 export const now = () => Date.now();
+
+/** Message lisible d'une erreur, sans le préfixe technique ajouté par Electron aux erreurs IPC. */
+export const errMsg = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

@@ -1,4 +1,4 @@
-import { now, uid } from './core/util.js';
+import { now, uid, errMsg as cleanErr } from './core/util.js';
 import { ymd } from './core/dates.js';
 import { parseCapture } from './core/quick.js';
 import { topOrder } from './core/order.js';
@@ -94,7 +94,6 @@ function refreshSettings(focusSel) {
 }
 
 /* ---------- Google Tasks ---------- */
-const cleanErr = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const gapi = Object.fromEntries(['lists', 'defaultList', 'tasks', 'insert', 'patch', 'remove', 'insertList', 'patchList'].map(op => [op, (...a) => api.google.call(op, ...a)]));
 setContactSearch(q => (hasGoogle ? api.google.contacts(q) : Promise.reject(new Error('Connectez Google dans les paramètres pour chercher dans vos contacts'))));
 const dapi = Object.fromEntries(['folder', 'list', 'get', 'create', 'update', 'trash'].map(op => [op, (...a) => api.google.drive(op, ...a)]));

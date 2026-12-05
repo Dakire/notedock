@@ -1,4 +1,4 @@
-import { esc } from '../core/util.js';
+import { esc, errMsg } from '../core/util.js';
 import { ico } from './icons.js';
 import { $$ } from './dom.js';
 
@@ -40,7 +40,7 @@ export const referencedIds = st => [...new Set([...st.notes, ...st.tasks, ...st.
 
 export function wireAttach(box, find, edit, repaint) {
   const err = m => { const e = box.querySelector('#aErr'); if (e) e.textContent = m; };
-  const clean = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  const clean = errMsg;
   const addRefs = refs => { edit(o => { o.files = o.files || []; for (const r of refs) if (o.files.length < 20 && !o.files.some(x => x.id === r.id)) o.files.push(r); }); repaint(); };
   async function addFiles(list) {
     const errors = [], refs = [];

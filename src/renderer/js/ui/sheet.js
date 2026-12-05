@@ -1,4 +1,4 @@
-import { esc, now, uid } from '../core/util.js';
+import { esc, now, uid, errMsg as cleanErr } from '../core/util.js';
 import { ymd, addDays } from '../core/dates.js';
 import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
@@ -118,7 +118,6 @@ export function persistVault(s) {
   });
 }
 const vaultErr = m => { const e = $('#vErr'); if (e) e.textContent = m; };
-const cleanErr = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 function vaultForm(n, s) {
   const top = `<div class="s-top">${dots(n.color)}<span class="grow"></span><button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>`;
@@ -334,7 +333,7 @@ function wireContact(box, find, edit) {
     list(q, [], 'Recherche…');
     timer = setTimeout(async () => {
       try { const r = await contactSearch(q); if (my === seq) { results = r; list(q, r, r.length ? '' : 'Aucun contact trouvé'); } }
-      catch (err) { if (my === seq) { results = []; list(q, [], String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); } }
+      catch (err) { if (my === seq) { results = []; list(q, [], cleanErr(err)); } }
     }, 250);
   });
 }
