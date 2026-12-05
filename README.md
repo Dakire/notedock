@@ -67,3 +67,6 @@ Le dépôt est public : le client lit les Releases sans jeton.
 ## Publier une version
 1. `package.json` → `version`, mettre à jour `CHANGELOG.md`, commit sur `main` (la CI doit être verte).
 2. `git tag v1.2.3 && git push origin v1.2.3` : la CI vérifie que le tag = version, construit Windows/Linux/macOS, calcule `SHA256SUMS.txt` et publie la Release.
+
+## Licence
+[MIT](LICENSE)
