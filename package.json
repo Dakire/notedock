@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.3.9",
-    "koffi": "^3.4.0"
+    "koffi": "^3.4.1"
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
