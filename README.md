@@ -2,7 +2,7 @@
 
 Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (gauche/droite) ou flottant. Local, rapide, sans compte obligatoire.
 
-**Fonctions** : page unifiée (tâches + notes), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON/Markdown · réservation d'espace écran sous Windows (option) · mises à jour automatiques · thèmes clair/sombre/système.
+**Fonctions** : page unifiée (tâches + notes), **post-it** (glisser une note hors du panneau), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON/Markdown · réservation d'espace écran sous Windows (option) · mises à jour automatiques · thèmes clair/sombre/système.
 
 ## Utilisation
 | | |
@@ -12,6 +12,7 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
+| glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
 | `Échap` · `Ctrl+Entrée` | fermer l'éditeur |
 
 Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).
@@ -23,6 +24,7 @@ Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` `
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
 - **Historique** d'une note : 20 versions conservées, restauration réversible.
 - **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
+- **Post-it** : une note glissée hors du panneau (ou bouton « Détacher en post-it » de la fiche) s'ouvre dans sa propre petite fenêtre, modifiable, colorée, au premier plan (réglable) ; positions mémorisées et post-it rouverts au démarrage. Indisponible pour une note verrouillée.
 - **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON).
 
 ## Synchronisation Google
@@ -66,7 +68,7 @@ Choix : logique métier pure et testée à part ; `main.js` ne fait que de la d�
 Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support/NoteDock/` · Linux `~/.config/NoteDock/` (`data.json`, `backups/`, `attachments/`). Les pièces jointes ne sont pas dans les sauvegardes `data.json` : copiez aussi `attachments/`.
 
 ## Sécurité
-`contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), notes verrouillées chiffrées en AES-256-GCM (chiffrement dans le processus principal, mot de passe jamais stocké), pièces jointes limitées à des types sûrs (jamais d'exécutable) et vérifiées par leurs octets, navigation / fenêtres / webviews bloqués, IPC limité à notre page, URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
+`contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), notes verrouillées chiffrées en AES-256-GCM (chiffrement dans le processus principal, mot de passe jamais stocké), pièces jointes limitées à des types sûrs (jamais d'exécutable) et vérifiées par leurs octets, navigation / fenêtres / webviews bloqués, IPC limité à notre page et, pour la page principale, à sa fenêtre (les post-it ont un préchargement minimal et ne visent que leur propre note), URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
 
 ## Mises à jour automatiques
 `electron-updater` lit les **Releases GitHub** (vérification au démarrage puis toutes les 6 h, téléchargement en arrière-plan, installation à la fermeture ou via « Redémarrer et installer »). Actif uniquement pour la version **installée** (pas portable, pas en dev).

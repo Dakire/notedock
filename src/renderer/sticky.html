@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark" data-accent="yellow" data-fs="md">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Post-it — NoteDock</title>
+<link rel="stylesheet" href="sticky.css">
+</head>
+<body>
+<div id="sticky" class="c-yellow">
+  <header id="bar">
+    <button class="ib" id="bPin" title="Toujours au premier plan" aria-pressed="true"></button>
+    <button class="ib" id="bColor" title="Changer de couleur"><span class="dot"></span></button>
+    <span class="grow"></span>
+    <button class="ib" id="bOpen" title="Ouvrir dans NoteDock"></button>
+    <button class="ib" id="bClose" title="Fermer le post-it (la note est conservée)"></button>
+  </header>
+  <input id="title" placeholder="Titre" maxlength="300" autocomplete="off" aria-label="Titre">
+  <textarea id="body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher )"></textarea>
+  <p id="gone" hidden>Cette note n’est plus disponible.</p>
+</div>
+<script src="sticky.js"></script>
+</body>
+</html>

@@ -437,3 +437,99 @@ test('pièces jointes : dépôt d’une image, vignette, type interdit refusé, 
     await waitFor(async () => { try { return readData(dir).notes.find(x => x.title === 'Schéma réseau').files.length === 0; } catch { return false; } });
   } finally { await closeApp(app); }
 });
+
+/* ---------- Post-it ---------- */
+const stickyPages = app => app.windows().filter(w => w.url().endsWith('sticky.html'));
+const waitSticky = async (app, n = 1) => {
+  await waitFor(() => stickyPages(app).length === n);
+  const p = stickyPages(app)[n - 1];
+  await p.waitForLoadState('domcontentloaded');
+  return p;
+};
+
+test('post-it : carte glissée hors du panneau -> post-it ; édition dans les deux sens ; rouvert au redémarrage', async () => {
+  const dir = tmpDir();
+  let r = await launch(dir);
+  try {
+    await r.page.fill('#quick', 'n: Courses du samedi'); await r.page.press('#quick', 'Enter');
+    await expectCount(r.page, '.note', 1, 'Courses du samedi');
+    // Le curseur est simulé hors du panneau, puis la carte est lâchée sans cible.
+    const out = await r.app.evaluate(({ BrowserWindow, screen }) => {
+      const b = BrowserWindow.getAllWindows()[0].getBounds(), wa = screen.getDisplayMatching(b).workArea;
+      const p = { x: b.x + b.width + 120 <= wa.x + wa.width ? b.x + b.width + 120 : b.x - 200, y: b.y + 200 };
+      screen.getCursorScreenPoint = () => p;
+      return p;
+    });
+    await r.page.evaluate(() => {
+      const dt = new DataTransfer(); dt.dropEffect = 'none';
+      const card = [...document.querySelectorAll('.note')].find(c => c.textContent.includes('Courses du samedi'));
+      card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      card.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    });
+    const sp = await waitSticky(r.app);
+    await waitFor(async () => (await sp.inputValue('#title')) === 'Courses du samedi');
+    const sb = await r.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('sticky.html')).getBounds());
+    assert.ok(Math.abs(sb.x - (out.x - 40)) <= 3, JSON.stringify({ sb, out }));
+    // Le post-it n'a ni Node ni l'API de la page principale.
+    assert.deepEqual(await sp.evaluate(() => [typeof require, typeof window.api, typeof window.sticky]), ['undefined', 'undefined', 'object']);
+
+    // post-it -> page principale -> disque
+    await sp.fill('#body', '- [ ] lait\n- [ ] pain');
+    await waitFor(() => { try { return readData(dir).notes.some(n => n.title === 'Courses du samedi' && n.body === '- [ ] lait\n- [ ] pain'); } catch { return false; } });
+    await r.page.locator('.note', { hasText: 'lait' }).waitFor();
+    // page principale -> post-it (case cochée sur la carte)
+    await sp.evaluate(() => document.activeElement.blur());
+    await r.page.locator('.note', { hasText: 'Courses du samedi' }).locator('.ck').first().click();
+    await waitFor(async () => (await sp.inputValue('#body')).startsWith('- [x] lait'));
+    // couleur
+    await sp.click('#bColor');
+    await waitFor(() => { try { return readData(dir).notes.find(n => n.title === 'Courses du samedi').color !== 'yellow' && readData(dir).settings.stickies.length === 1; } catch { return false; } });
+  } finally { await closeApp(r.app); }
+
+  // Fermer l'application ne « ferme » pas le post-it : il revient au démarrage suivant.
+  assert.equal(readData(dir).settings.stickies.length, 1);
+  r = await launch(dir);
+  try {
+    const sp = await waitSticky(r.app);
+    await waitFor(async () => (await sp.inputValue('#title')) === 'Courses du samedi');
+    // Fermé par l'utilisateur : retiré de la liste, la note est conservée.
+    await sp.click('#bClose');
+    await waitFor(() => stickyPages(r.app).length === 0);
+    await waitFor(() => { try { const d = readData(dir); return d.settings.stickies.length === 0 && d.notes.some(n => n.title === 'Courses du samedi'); } catch { return false; } });
+  } finally { await closeApp(r.app); }
+});
+
+test('post-it : bouton de la fiche ; carte lâchée DANS le panneau = rien ; note mise à la corbeille -> post-it fermé', async () => {
+  const dir = tmpDir(); const { app, page } = await launch(dir);
+  try {
+    await page.fill('#quick', 'n: Mémo bureau'); await page.press('#quick', 'Enter');
+    await expectCount(page, '.note', 1, 'Mémo bureau');
+    // Lâchée dans le panneau (curseur au centre de la fenêtre) : aucun post-it.
+    await app.evaluate(({ BrowserWindow, screen }) => { const b = BrowserWindow.getAllWindows()[0].getBounds(); screen.getCursorScreenPoint = () => ({ x: b.x + 50, y: b.y + 50 }); });
+    await page.evaluate(() => {
+      const dt = new DataTransfer(); dt.dropEffect = 'none';
+      const card = document.querySelector('.note');
+      card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      card.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    });
+    await new Promise(res => setTimeout(res, 600));
+    assert.equal(stickyPages(app).length, 0);
+
+    await page.locator('.note', { hasText: 'Mémo bureau' }).click();
+    await page.click('.sheet [data-sa=sticky]');
+    const sp = await waitSticky(app);
+    await waitFor(async () => (await sp.inputValue('#title')) === 'Mémo bureau');
+    assert.equal(await page.locator('#sheet').isHidden(), true);
+    // Une seconde demande ne crée pas de seconde fenêtre.
+    await page.locator('.note', { hasText: 'Mémo bureau' }).click();
+    await page.click('.sheet [data-sa=sticky]');
+    await new Promise(res => setTimeout(res, 400));
+    assert.equal(stickyPages(app).length, 1);
+
+    // Note mise à la corbeille : son post-it se ferme.
+    await page.locator('.note', { hasText: 'Mémo bureau' }).click();
+    await page.click('.sheet [data-sa=del]');
+    await waitFor(() => stickyPages(app).length === 0);
+    await waitFor(() => { try { return readData(dir).settings.stickies.length === 0; } catch { return false; } });
+  } finally { await closeApp(app); }
+});

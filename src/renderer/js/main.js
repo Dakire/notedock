@@ -24,6 +24,7 @@ import { referencedIds } from './ui/attach.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
+import { initStickies, syncStickies } from './ui/stickies.js';
 
 /* ---------- API : Electron, ou repli localStorage pour développer dans un navigateur ---------- */
 const fallback = {
@@ -52,6 +53,7 @@ function applyAppearance() {
   root.dataset.density = s.density;
   root.dataset.fs = s.fontSize;
   api.setZoom({ sm: 0.92, md: 1, lg: 1.12 }[s.fontSize] || 1);
+  syncStickies(); // les post-it suivent le thème
 }
 mq.addEventListener('change', () => { if (store.get() && store.get().settings.theme === 'system') applyAppearance(); });
 const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock: s.dock, width: s.width, alwaysOnTop: s.alwaysOnTop, autoHide: s.autoHide, reserveSpace: s.reserveSpace }); };
@@ -416,6 +418,18 @@ async function boot() {
   api.syncSettings({ autoUpdate: store.get().settings.autoUpdate });
   store.onRender(render);
   render(store.get());
+  initStickies(api, {
+    // « Ouvrir dans NoteDock » depuis un post-it
+    onFocus: id => { if (ui.sheet) closeSheet(); openSheet({ type: 'note', id }); },
+    // Note modifiée dans son post-it pendant que sa fiche est ouverte : on met à jour les champs non actifs.
+    onEdit: (id, n) => {
+      const s = ui.sheet;
+      if (!s || s.type !== 'note' || s.id !== id || n.locked) return;
+      const t = $('#sheet .s-title'), b = $('#sheet .s-body');
+      if (t && document.activeElement !== t && t.value !== n.title) t.value = n.title;
+      if (b && document.activeElement !== b && b.value !== n.body) b.value = n.body;
+    }
+  });
   labelize(document);
   api.onUpdate(onUpdate);
   api.updateStatus().then(onUpdate).catch(() => {});

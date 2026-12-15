@@ -29,6 +29,7 @@ Dernière mise à jour : 0.1.7. Les cases cochées sont faites ; le reste attend
   - [ ] 0.1.7 : panneau ancré + « Réserver l'espace » : Win+← / Win+→ depuis chaque bord, Win+↑ ; redimensionner et changer de bord à la souris ; vérifier que le panneau ne bouge plus seul.
   - [ ] 0.1.7 : vidéo YouTube en plein écran (F11) et un jeu : le panneau passe derrière, puis revient au-dessus.
   - [x] 0.1.7 : build installé démarre avec le fuse d'intégrité asar (vérifié ; un asar modifié est refusé).
+- [ ] **Post-it (0.2.0)**, à la souris sur Windows réel (les tests simulent la fin du glisser) : glisser une carte hors du panneau ouvre le post-it au point de dépôt ; lâcher sur une autre application (Bloc-notes, navigateur) ou relâcher Échap ; panneau ancré à droite / flottant ; deux écrans ; mise à l'échelle 125 / 175 % ; vidéo plein écran (le post-it passe derrière) ; redémarrage (post-it rouverts au même endroit).
 - [ ] **macOS arm64** (0.1.7) : vérifier que l'app démarre après le nouveau `resetAdHocDarwinSignature` des fuses.
 - [ ] **macOS réel** : lancement, dock, mise à jour.
 - [ ] **Linux** : AppImage / deb selon les environnements de bureau.

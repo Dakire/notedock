@@ -21,7 +21,7 @@ const sameBounds = (a, b) => near(a.x, b.x) && near(a.y, b.y) && near(a.width, b
  * `settings` est l'état fenêtre courant ; `onPatch(p)` prévient le renderer d'un changement venu du main
  * (déplacement à la souris, menu de la zone de notification).
  */
-function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null, platform = process.platform, now = Date.now, devTools = false }) {
+function createWindowManager({ BrowserWindow, screen, logger, paths, initial, onPatch, appBar = null, platform = process.platform, now = Date.now, devTools = false, onFullscreenApp = () => {}, watchFullscreen = () => false }) {
   const st = { dock: 'left', width: 400, alwaysOnTop: true, autoHide: false, reserveSpace: false, ...initial };
   let win = null;
   let quitting = false, collapsed = false, programmatic = false;
@@ -64,10 +64,12 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     if (on === fullscreenApp) return;
     fullscreenApp = on;
     if (win && !win.isDestroyed()) applyTopmost();
+    try { onFullscreenApp(on); } catch (e) { logger.warn('plein écran : rappel', e); }
   }
-  /** Interrogation (Windows) : seulement quand c'est utile, c.-à-d. panneau visible et toujours au-dessus. */
+  /** Interrogation (Windows) : seulement quand c'est utile : panneau visible et toujours au-dessus, ou post-it ouverts. */
   function checkFullscreen() {
-    if (!win || win.isDestroyed() || !win.isVisible() || !st.alwaysOnTop) return;
+    if (!win || win.isDestroyed()) return;
+    if (!(win.isVisible() && st.alwaysOnTop) && !watchFullscreen()) return;
     setFullscreenApp(appBar.fullscreenBusy());
   }
 

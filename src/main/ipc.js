@@ -4,12 +4,27 @@ const path = require('path');
 const { isTrustedSender } = require('./security');
 const { readZip } = require('./zip');
 const vault = require('./vault');
+const dockGeo = require('./dock');
 
 const KEEP_ZIP_MAX = 1024 * 1024 * 1024; // archive Takeout lue en mémoire : au-delà, importer les .json extraits
+const NOTE_COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
+const TITLE_MAX = 300, BODY_MAX = 100000;
 
-/** Enregistre tous les canaux IPC. Chaque message est refusé s'il ne vient pas de NOTRE page. */
-function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google, onSettingsSync = () => {}, onDockChanged = () => {} }) {
-  const trusted = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
+/** Exécute les tâches lourdes une à une (scrypt réserve jusqu'à 128 Mo : jamais plusieurs en parallèle). */
+function serial() {
+  let q = Promise.resolve();
+  return fn => { const run = q.then(fn); q = run.catch(() => {}); return run; };
+}
+
+/**
+ * Enregistre tous les canaux IPC. Les canaux de la page principale sont refusés s'ils ne viennent pas de NOTRE page
+ * ET de la fenêtre principale (un post-it, même chargé depuis notre dossier, n'y a pas accès).
+ */
+function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google, stickies = null, screen = null, onSettingsSync = () => {}, onDockChanged = () => {} }) {
+  const ourPage = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
+  const mainWindow = ev => { const w = getWindow && getWindow(); return !!(w && !w.isDestroyed() && ev.sender === w.webContents); };
+  const trusted = ev => ourPage(ev) && mainWindow(ev);
+  const heavy = serial();
   const handle = (ch, fn) => ipcMain.handle(ch, (ev, ...a) => {
     if (!trusted(ev)) { logger.warn('IPC refusé', ch); throw new Error('Expéditeur non autorisé'); }
     return fn(ev, ...a);
@@ -58,8 +73,8 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     const added = [], errors = [];
     for (const f of r.filePaths.slice(0, 20)) {
       try {
-        if (fs.statSync(f).size > attachments.MAX_FILE) throw new Error('Fichier trop volumineux (10 Mo maximum)');
-        added.push(attachments.add(path.basename(f), fs.readFileSync(f)));
+        if ((await fs.promises.stat(f)).size > attachments.MAX_FILE) throw new Error('Fichier trop volumineux (10 Mo maximum)');
+        added.push(attachments.add(path.basename(f), await fs.promises.readFile(f)));
       } catch (e) { errors.push(`${path.basename(f)} : ${e.message}`); }
     }
     return { added, errors };
@@ -69,8 +84,8 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('attach:open', (_e, id) => attachments.open(id));
   handle('attach:reveal', (_e, id) => attachments.reveal(id));
   handle('attach:gc', (_e, ids) => attachments.gc(ids));
-  handle('vault:encrypt', (_e, pw, text) => vault.encrypt(pw, text));
-  handle('vault:decrypt', (_e, pw, blob) => vault.decrypt(pw, blob));
+  handle('vault:encrypt', (_e, pw, text) => heavy(() => vault.encrypt(pw, text)));
+  handle('vault:decrypt', (_e, pw, blob) => heavy(() => vault.decrypt(pw, blob)));
 
   if (google) {
     const { auth, tasks, people, drive, calendar, OPS, DRIVE_OPS, CAL_OPS } = google;
@@ -97,7 +112,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     if (typeof content !== 'string' || content.length > storage.MAX_BYTES) throw new Error('Contenu invalide');
     const r = await dialog.showSaveDialog(getWindow(), { defaultPath: safeName(name, 'notedock.txt') });
     if (r.canceled || !r.filePath) return false;
-    fs.writeFileSync(r.filePath, content);
+    await fs.promises.writeFile(r.filePath, content);
     return true;
   });
   // Import Google Keep (Takeout) : .zip ou .json (un ou plusieurs). Renvoie les textes JSON ; l'analyse se fait côté renderer.
@@ -123,14 +138,69 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('file:import', async () => {
     const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
-    if (fs.statSync(r.filePaths[0]).size > storage.MAX_BYTES) throw new Error('Fichier trop volumineux');
-    return fs.readFileSync(r.filePaths[0], 'utf8');
+    if ((await fs.promises.stat(r.filePaths[0])).size > storage.MAX_BYTES) throw new Error('Fichier trop volumineux');
+    return fs.promises.readFile(r.filePaths[0], 'utf8');
   });
 
   handle('update:status', () => updater.getStatus());
   handle('update:check', () => updater.check(true));
   handle('update:install', () => installUpdate());
   on('update:reschedule', () => updater.reschedule());
+
+  if (stickies) registerStickyIpc({ ipcMain, on, ourPage, stickies, screen, wm, logger, getWindow });
 }
 
-module.exports = { registerIpc };
+/** Valide le contenu poussé par la page principale vers un post-it (copie champ par champ, rien d'autre ne passe). */
+function cleanStickyNote(p) {
+  if (!p || typeof p !== 'object') return null;
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  return {
+    title: str(p.title, TITLE_MAX), body: str(p.body, BODY_MAX),
+    color: NOTE_COLORS.includes(p.color) ? p.color : 'yellow',
+    theme: p.theme === 'light' ? 'light' : 'dark',
+    accent: NOTE_COLORS.includes(p.accent) ? p.accent : 'yellow',
+    fontSize: ['sm', 'md', 'lg'].includes(p.fontSize) ? p.fontSize : 'md'
+  };
+}
+
+/**
+ * Post-it. Page principale -> main : stickies:open / drop / push / close (expéditeur = fenêtre principale).
+ * Post-it -> main : sticky:* ; la note visée est celle de la fenêtre émettrice, jamais un identifiant du message.
+ */
+function registerStickyIpc({ ipcMain, on, ourPage, stickies, screen, wm, logger, getWindow }) {
+  on('stickies:open', (_e, id, opts) => {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const w = getWindow();
+    const at = o.beside && w && !w.isDestroyed() && w.isVisible() ? stickies.besidePanel(w.getBounds()) : null;
+    stickies.show(id, { bounds: o.bounds || null, top: o.top !== false, focus: o.focus !== false, at });
+  });
+  // Fin d'un glisser-déposer d'une carte note sans cible : on ouvre le post-it seulement si le curseur est HORS du panneau.
+  on('stickies:drop', (_e, id) => {
+    const w = getWindow();
+    if (!screen || !w || w.isDestroyed()) return;
+    const p = screen.getCursorScreenPoint();
+    if (w.isVisible() && dockGeo.pointInside(p, w.getBounds())) return;
+    stickies.show(id, { at: p });
+  });
+  on('stickies:push', (_e, id, payload) => { const n = cleanStickyNote(payload); if (n) stickies.send(id, 'sticky:note', n); });
+  on('stickies:close', (_e, id) => stickies.close(id));
+
+  const fromSticky = (ch, fn) => ipcMain.on(ch, (ev, ...a) => {
+    const id = ourPage(ev) ? stickies.idOf(ev.sender) : null;
+    if (id === null) { logger.warn('IPC refusé', ch); return; }
+    fn(id, ...a);
+  });
+  const emit = ev => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send('stickies:event', ev); };
+  fromSticky('sticky:ready', id => { stickies.send(id, 'sticky:top', stickies.topOf(id)); emit({ type: 'need', id }); });
+  fromSticky('sticky:edit', (id, p) => {
+    if (!p || typeof p.title !== 'string' || typeof p.body !== 'string' || p.title.length > TITLE_MAX || p.body.length > BODY_MAX) return;
+    emit({ type: 'edit', id, title: p.title, body: p.body });
+  });
+  fromSticky('sticky:done', id => emit({ type: 'done', id }));
+  fromSticky('sticky:color', (id, c) => { if (NOTE_COLORS.includes(c)) emit({ type: 'color', id, color: c }); });
+  fromSticky('sticky:top', (id, top) => stickies.setTop(id, !!top));
+  fromSticky('sticky:close', id => stickies.close(id));
+  fromSticky('sticky:open-main', id => { wm.show(); emit({ type: 'focus', id }); });
+}
+
+module.exports = { registerIpc, cleanStickyNote, serial };

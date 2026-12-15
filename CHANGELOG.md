@@ -1,9 +1,16 @@
 # Changelog
 
-Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.1.x (pas de 0.2 sans feu vert).
+Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.2.x (pas de 0.3 sans feu vert).
 
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
+
+## 0.2.0
+- **Post-it** : glisser une carte note **hors du panneau** l'ouvre dans une petite fenêtre « post-it » à l'endroit du dépôt (aussi : bouton « Détacher en post-it » dans la fiche). Titre et texte modifiables directement (listes `- [ ]` prolongées par Entrée), couleur, « toujours au premier plan » réglable par post-it (passe derrière les applications plein écran), « Ouvrir dans NoteDock », fermeture (Ctrl+W) sans perdre la note. Les post-it ouverts et leur position sont mémorisés et rouverts au démarrage. Une note verrouillée ne se détache pas ; une note mise à la corbeille ou verrouillée ferme son post-it. 20 post-it au plus.
+- Fiabilité : la page principale reste le seul écrivain de `data.json` (un post-it ne fait que relayer ses modifications) ; chaque séance d'édition dans un post-it rejoint l'historique de la note ; modifications écrites aussitôt à la mise en veille, au verrouillage de session, à l'extinction et à la fermeture de session (Windows).
+- Sécurité : les canaux IPC de la page principale n'acceptent plus que la fenêtre principale (pas seulement « une page de notre dossier ») ; les post-it ont un préchargement dédié et minimal (ni fichiers, ni Google, ni chiffrement), la note visée est déduite de la fenêtre émettrice et le contenu est revalidé champ par champ ; le glisser-déposer des cartes utilise un type propre à NoteDock (plus d'identifiant collé par erreur dans une autre application) ; déchiffrements/chiffrements (scrypt, 128 Mo) exécutés un à la fois.
+- Stabilité : lectures/écritures de fichiers de l'IPC (pièces jointes, import, export) asynchrones : le processus principal n'est plus bloqué.
+- Tests : 128 unitaires, 25 e2e.
 
 ## 0.1.7
 - **Correction : la fenêtre bougeait seule et bloquait le PC** après Win+← / Win+→, panneau ancré avec « Réserver l'espace » : le snap de Windows était pris pour un redimensionnement, d'où une boucle sans fin réservation → réarrangement par Windows → nouvelle réservation. Seuls les gestes à la souris changent désormais la largeur (Win+flèche change seulement de bord), une position inchangée n'est jamais renvoyée à Windows, la fenêtre n'est plus agrandissable, et un coupe-circuit désactive la réservation au-delà de 10 repositionnements en 3 s.

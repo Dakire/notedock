@@ -25,6 +25,13 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
     thumb: id => ipcRenderer.invoke('attach:thumb', id), image: id => ipcRenderer.invoke('attach:image', id),
     open: id => ipcRenderer.invoke('attach:open', id), reveal: id => ipcRenderer.invoke('attach:reveal', id), gc: ids => ipcRenderer.invoke('attach:gc', ids)
   }),
+  sticky: Object.freeze({
+    open: (id, opts) => ipcRenderer.send('stickies:open', id, opts),
+    drop: id => ipcRenderer.send('stickies:drop', id),
+    push: (id, note) => ipcRenderer.send('stickies:push', id, note),
+    close: id => ipcRenderer.send('stickies:close', id),
+    onEvent: cb => sub('stickies:event', cb)
+  }),
   vault: Object.freeze({ encrypt: (pw, text) => ipcRenderer.invoke('vault:encrypt', pw, text), decrypt: (pw, blob) => ipcRenderer.invoke('vault:decrypt', pw, blob) }),
   notify: (title, body) => ipcRenderer.send('notify:show', title, body),
   openExternal: url => ipcRenderer.send('shell:open', url),

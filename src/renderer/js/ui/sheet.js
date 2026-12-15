@@ -14,6 +14,8 @@ import { $, $$, labelize, focusables, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { settingsHtml } from './settings.js';
 import { toast } from './toast.js';
+import { listKeys } from './textedit.js';
+import { detach } from './stickies.js';
 import { render } from './views.js';
 
 let draftColor = 'blue';
@@ -164,7 +166,7 @@ function noteSheet(n, s = {}) {
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
     <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
     ${vaulted ? `<button class="ib on" data-sa="relock" title="Verrouiller maintenant">${ico('lock')}</button><button class="ib" data-sa="unlock-perm" title="Retirer le verrouillage">🔓</button>`
-    : `<button class="ib" data-sa="lock" title="Verrouiller (chiffrer) la note">${ico('lock')}</button><button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
+    : `<button class="ib" data-sa="sticky" title="Détacher en post-it (ou glisser la carte hors du panneau)">${ico('sticky')}</button><button class="ib" data-sa="lock" title="Verrouiller (chiffrer) la note">${ico('lock')}</button><button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
     <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>`}
     <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
     <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
@@ -338,27 +340,6 @@ function wireContact(box, find, edit) {
   });
 }
 
-/** Entrée prolonge les listes/cases ; Tab indente. */
-function listKeys(e, ta) {
-  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && ta.selectionStart === ta.selectionEnd) {
-    const pos = ta.selectionStart, start = ta.value.lastIndexOf('\n', pos - 1) + 1, line = ta.value.slice(start, pos);
-    const m = line.match(/^(\s*)(- \[[ xX]\] |- |\* |\d+\. )(.*)$/);
-    if (m) {
-      e.preventDefault();
-      if (!m[3].trim()) ta.setRangeText('', start, pos, 'end'); // ligne vide : on sort de la liste
-      else {
-        const mark = m[2].startsWith('- [') ? '- [ ] ' : /^\d+\./.test(m[2]) ? `${parseInt(m[2], 10) + 1}. ` : m[2];
-        ta.setRangeText('\n' + m[1] + mark, pos, pos, 'end');
-      }
-      ta.dispatchEvent(new Event('input'));
-    }
-  } else if (e.key === 'Tab' && !e.shiftKey) {
-    e.preventDefault();
-    ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
-    ta.dispatchEvent(new Event('input'));
-  }
-}
-
 function insertTool(kind) {
   const ta = $('#sheet .s-body'); if (!ta) return;
   const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
@@ -485,6 +466,10 @@ function handleAction(act) {
       s.base = { title: n.title, body: n.body }; renderSheet(); store.emit(); toast.show('Verrouillage retiré');
     }
     if (act === 'tpl' && !n.locked) saveTemplate(fromNote(n));
+    if (act === 'sticky' && !n.locked) {
+      if (!n.title.trim() && !n.body.trim()) { toast.show('Écris quelque chose avant de détacher la note'); return; }
+      if (detach(n.id)) closeSheet();
+    }
     if (act === 'hist') { commitHistory(s); ui.sheet = { type: 'history', id: s.id }; renderSheet(); }
     if (act === 'del') { store.snapshot(); store.mutate(st => { toTrash(st, 'note', n); }); finish('Note mise à la corbeille'); }
   } else if (s.type === 'task' && act === 'tpl') {

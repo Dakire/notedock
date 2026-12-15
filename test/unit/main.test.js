@@ -168,13 +168,19 @@ test('ipc: settings:sync, dock:changed et app:flushed refusent un expéditeur é
   registerIpc({
     ipcMain, rendererDir, logger: { warn: (...a) => warned.push(a[1]), error() {}, info() {} },
     onSettingsSync: s => got.sync.push(s), onDockChanged: () => { got.dock++; }, onFlushed: () => { got.flushed++; },
-    wm: {}, storage: {}, attachments: {}, updater: {}, app: {}, shell: {}, dialog: {}, Notification: {}
+    wm: {}, storage: {}, attachments: {}, updater: {}, app: {}, shell: {}, dialog: {}, Notification: {},
+    getWindow: () => mainWin
   });
-  const good = { senderFrame: { url: pathToFileURL(path.join(rendererDir, 'index.html')).href } };
-  const evil = { senderFrame: { url: 'https://evil.example/' } };
+  const mainWin = { webContents: { id: 1 }, isDestroyed: () => false };
+  const pageUrl = pathToFileURL(path.join(rendererDir, 'index.html')).href;
+  const good = { sender: mainWin.webContents, senderFrame: { url: pageUrl } };
+  const evil = { sender: mainWin.webContents, senderFrame: { url: 'https://evil.example/' } };
+  // Notre propre page, mais dans une AUTRE fenêtre (un post-it) : refusée aussi.
+  const otherWindow = { sender: { id: 2 }, senderFrame: { url: pathToFileURL(path.join(rendererDir, 'sticky.html')).href } };
   on['settings:sync'](evil, { autoUpdate: false }); on['dock:changed'](evil); on['app:flushed'](evil);
+  on['settings:sync'](otherWindow, { autoUpdate: false });
   assert.deepEqual(got, { sync: [], dock: 0, flushed: 0 });
-  assert.deepEqual(warned, ['settings:sync', 'dock:changed', 'app:flushed']);
+  assert.deepEqual(warned, ['settings:sync', 'dock:changed', 'app:flushed', 'settings:sync']);
   on['settings:sync'](good, { autoUpdate: false }); on['settings:sync'](good, 'pas un objet'); on['dock:changed'](good); on['app:flushed'](good);
   assert.deepEqual(got, { sync: [{ autoUpdate: false }], dock: 1, flushed: 1 });
 });

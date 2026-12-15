@@ -5,6 +5,9 @@ import { compareNotes, compareTasks } from '../core/filters.js';
 import { moveInSequence, assignOrder, neighbor } from '../core/order.js';
 import { now } from '../core/util.js';
 import { toast } from './toast.js';
+import { detach } from './stickies.js';
+
+export const DRAG_TYPE = 'application/x-notedock-card';
 
 let drag = null; // { kind: 'note' | 'task', id }
 
@@ -60,7 +63,9 @@ export function initReorder() {
     drag = { kind: card.dataset.kind, id: card.dataset.id };
     card.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', drag.id);
+    // Type propre à NoteDock : une autre application (éditeur, navigateur) n'accepte pas ce dépôt, si bien qu'une
+    // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
+    e.dataTransfer.setData(DRAG_TYPE, drag.id);
   });
   document.addEventListener('dragover', e => {
     if (!drag) return;
@@ -83,5 +88,10 @@ export function initReorder() {
     reorder(drag.kind, drag.id, onCard ? card.dataset.id : null, onCard ? isAfter(e, card) : false, { status: col ? col.dataset.col : null });
     drag = null;
   });
-  document.addEventListener('dragend', () => { drag = null; clearMarks(); $$('.dragging').forEach(el => el.classList.remove('dragging')); });
+  document.addEventListener('dragend', e => {
+    const d = drag;
+    drag = null; clearMarks(); $$('.dragging').forEach(el => el.classList.remove('dragging'));
+    // Carte note lâchée sans cible : le main n'ouvre le post-it que si le curseur est hors du panneau.
+    if (d && d.kind === 'note' && e.dataTransfer && e.dataTransfer.dropEffect === 'none') detach(d.id, 'drop');
+  });
 }

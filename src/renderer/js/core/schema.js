@@ -25,8 +25,10 @@ export const WIDTH = { min: 300, max: 900, def: 400 };
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
-  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false
+  autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false,
+  stickies: Object.freeze([]) // post-it ouverts (propres à cette machine) : [{ id, x, y, w, h, top }]
 });
+export const MAX_STICKIES = 20;
 
 const byDefaultView = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.updated || 0) - (a.updated || 0);
 const MIGRATIONS = {
@@ -64,6 +66,11 @@ const cont = c => {
   const name = cstr(c.name, 200) || cstr(c.email, 200);
   return name ? { id: cstr(c.id, 100), name, email: cstr(c.email, 200), phone: cstr(c.phone, 50), org: cstr(c.org, 200) } : null;
 };
+/** Post-it ouverts : identifiant de note + bornes de fenêtre. Liste bornée, sans doublon ; tout le reste est écarté. */
+const stickies = v => (Array.isArray(v) ? v : [])
+  .filter(r => isObj(r) && typeof r.id === 'string' && r.id.length > 0 && r.id.length <= 64 && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(r[k])))
+  .map(r => ({ id: r.id, x: Math.round(clamp(r.x, -100000, 100000)), y: Math.round(clamp(r.y, -100000, 100000)), w: Math.round(clamp(r.w, 150, 1200)), h: Math.round(clamp(r.h, 120, 1200)), top: bool(r.top, true) }))
+  .filter((r, i, a) => a.findIndex(x => x.id === r.id) === i).slice(0, MAX_STICKIES);
 const gid = v => (typeof v === 'string' && /^[\w-]{1,200}$/.test(v) ? v : null);
 /** Pièces jointes : références {id = SHA-256, name, size, ext} (les fichiers vivent dans le dossier de données). */
 export const FILE_EXTS = ['png', 'jpg', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'json', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'];
@@ -101,7 +108,8 @@ export function sanitizeSettings(raw) {
     reminders: bool(s.reminders, d.reminders),
     remindedDay: isYmd(s.remindedDay) ? s.remindedDay : '',
     googleCalendar: bool(s.googleCalendar, d.googleCalendar),
-    trashDays: s.trashDays === 0 || [7, 30, 90].includes(s.trashDays) ? s.trashDays : d.trashDays
+    trashDays: s.trashDays === 0 || [7, 30, 90].includes(s.trashDays) ? s.trashDays : d.trashDays,
+    stickies: stickies(s.stickies)
   };
 }
 
@@ -210,7 +218,7 @@ export function loadState(text) {
 export function createSeed(today = new Date()) {
   const t = Date.now(), pid = uid();
   return {
-    v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS },
+    v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS, stickies: [] },
     notes: [{
       id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'

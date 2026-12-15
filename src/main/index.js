@@ -1,9 +1,10 @@
 'use strict';
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, Notification, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, nativeImage, globalShortcut, screen, ipcMain, dialog, shell, session, safeStorage, powerMonitor } = require('electron');
 const { createLogger } = require('./logger');
 const { createStorage } = require('./storage');
 const { createWindowManager } = require('./window');
+const { createStickies } = require('./stickies');
 const { createTray } = require('./tray');
 const { createAppBar } = require('./appbar');
 const { loadNative } = require('./appbar-win32');
@@ -50,12 +51,20 @@ function boot() {
   const takeInitialLoad = () => { const r = initialLoad; initialLoad = null; return r; };
 
   const send = (ch, payload) => { const w = wm.win; if (w && !w.isDestroyed()) w.webContents.send(ch, payload); };
+  const devTools = !app.isPackaged && !!process.env.NOTEDOCK_DEVTOOLS;
+  const stickies = createStickies({
+    BrowserWindow, screen, logger, devTools,
+    paths: { html: path.join(rendererDir, 'sticky.html'), preload: path.join(__dirname, '..', 'preload', 'sticky.js'), icon: iconPath },
+    onEvent: ev => send('stickies:event', ev)
+  });
   const wm = createWindowManager({
     BrowserWindow, screen, logger,
     paths: { html: path.join(rendererDir, 'index.html'), preload: path.join(__dirname, '..', 'preload', 'index.js'), icon: iconPath },
     initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide, reserveSpace: saved.reserveSpace === true },
     appBar: createAppBar({ native: loadNative(logger), screen, logger }),
-    devTools: !app.isPackaged && !!process.env.NOTEDOCK_DEVTOOLS,
+    devTools,
+    onFullscreenApp: on => stickies.setSuspended(on),
+    watchFullscreen: () => stickies.count > 0,
     onPatch: p => { send('settings:patch', p); if (trayCtl) trayCtl.refresh(); }
   });
   let trayCtl = null;
@@ -67,6 +76,7 @@ function boot() {
   const finishFlush = () => { clearTimeout(flushTimer); flushed = true; app.quit(); };
   app.on('before-quit', e => {
     wm.setQuitting();
+    stickies.setQuitting(); // les post-it fermés par la sortie seront rouverts au prochain démarrage
     if (flushed || flushing || !wm.win || wm.win.isDestroyed()) return;
     e.preventDefault();
     flushing = true;
@@ -76,6 +86,7 @@ function boot() {
   const requestQuit = () => app.quit();
   const installUpdate = () => new Promise(resolve => {
     wm.setQuitting();
+    stickies.setQuitting();
     if (flushed || !wm.win || wm.win.isDestroyed()) { updater.install(); return resolve(); }
     send('app:flush');
     const t = setTimeout(done, 2500);
@@ -94,16 +105,21 @@ function boot() {
     onFlushed: () => { if (flushWaiter) flushWaiter(); else if (flushing) finishFlush(); },
     onSettingsSync: s => { if (typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } },
     onDockChanged: () => { if (trayCtl) trayCtl.refresh(); },
-    requestQuit, installUpdate, getWindow: () => wm.win, google
+    requestQuit, installUpdate, getWindow: () => wm.win, google, stickies, screen
   });
 
   app.on('second-instance', () => wm.show());
   app.on('window-all-closed', () => { /* l'app reste dans la zone de notification */ });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); wm.dispose(); updater.stop(); });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); stickies.dispose(); wm.dispose(); updater.stop(); });
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
-    wm.create();
+    const win = wm.create();
+    // Mise en veille, extinction, fermeture de session : on écrit les dernières modifications sans attendre
+    // (le système peut couper l'application sans passer par before-quit).
+    const flushNow = why => { logger.info('écriture demandée :', why); send('app:flush'); };
+    for (const ev of ['query-session-end', 'session-end']) win.on(ev, () => flushNow(ev));
+    for (const ev of ['suspend', 'lock-screen', 'shutdown']) { try { powerMonitor.on(ev, () => flushNow(ev)); } catch { /* événement absent sur cette plateforme */ } }
     try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit }); } catch (e) { logger.warn('zone de notification indisponible', e); }
     const reg = (accel, fn) => { try { if (!globalShortcut.register(accel, fn)) logger.warn('raccourci déjà utilisé', accel); } catch (e) { logger.warn('raccourci', accel, e); } };
     reg('CommandOrControl+Alt+N', () => wm.toggle());
