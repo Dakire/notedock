@@ -29,9 +29,16 @@ const openedUrls = app => app.evaluate(() => globalThis.__opened);
 const bounds = app => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
 const workArea = app => app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
 const readData = dir => JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
+/** Réessaie jusqu'à ce que `fn` rende une valeur vraie. Une exception (ex. data.json pas encore écrit) = « pas encore » ;
+ *  la dernière est renvoyée si le délai expire. */
 const waitFor = async (fn, ms = 8000) => {
   const end = Date.now() + ms;
-  for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('timeout waitFor'); await new Promise(r => setTimeout(r, 50)); }
+  let last = null;
+  for (;;) {
+    try { const v = await fn(); if (v) return v; last = null; } catch (e) { last = e; }
+    if (Date.now() > end) throw last || new Error('timeout waitFor');
+    await new Promise(r => setTimeout(r, 50));
+  }
 };
 
 const count = (page, sel, text) => (text ? page.locator(sel, { hasText: text }) : page.locator(sel)).count();
