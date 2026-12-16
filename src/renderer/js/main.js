@@ -13,7 +13,7 @@ import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault } from './ui/sheet.js';
 import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel } from './ui/settings.js';
-import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel } from './core/keys.js';
+import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel, comboFromEvent, shortcutConflict, shortcutById, setKeymap } from './core/keys.js';
 import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
@@ -206,13 +206,34 @@ function hotkeyKey(e) {
   if (!ui.hkRec) return false;
   e.preventDefault(); e.stopPropagation();
   if (e.key === 'Escape' || e.key === 'Tab') { stopHotkey(); return true; }
+  const key = ui.hkRec;
+  if (key.startsWith('kb:')) return appShortcutKey(e, key.slice(3));
   const r = hotkeyFromEvent(e);
   if (!r) return true;
-  const key = ui.hkRec;
   const msg = r.error || hotkeyConflict(r.hotkey, key, store.get().settings);
   if (msg) { ui.hkMsg = `${msg} · Échap : annuler`; refreshSettings(`[data-hk="${key}"]`); return true; }
   setHotkey(key, r.hotkey);
   return true;
+}
+
+/* ---------- Raccourcis du panneau (réglage `keymap`) : même saisie que les globaux, bouton data-hk="kb:<id>" ---------- */
+function appShortcutKey(e, id) {
+  const s = shortcutById(id);
+  const r = comboFromEvent(e, s?.where);
+  if (!r || !s) return true;
+  const msg = r.error || shortcutConflict(id, r.combo, store.get().settings);
+  if (msg) { ui.hkMsg = `${msg} · Échap : annuler`; refreshSettings(`[data-hk="kb:${id}"]`); return true; }
+  setAppShortcut(id, r.combo, `Raccourci enregistré : ${r.combo} (${s.label})`);
+  return true;
+}
+/** combo : nouvelle combinaison, '' (désactivé) ou null (retour à l'origine). */
+function setAppShortcut(id, combo, msg) {
+  const rec = ui.hkRec;
+  ui.hkRec = null; ui.hkMsg = '';
+  if (rec) applyHotkeys(); // saisie terminée : les raccourcis globaux reprennent
+  setSetting('keymap', setKeymap(store.get().settings.keymap, id, combo));
+  toast.show(msg);
+  refreshSettings(`[data-hk="kb:${id}"]`);
 }
 
 /* ---------- Google Tasks ---------- */
@@ -477,6 +498,14 @@ document.addEventListener('click', async e => {
   if (ui.hkRec && !e.target.closest(`[data-hk="${ui.hkRec}"]`)) stopHotkey(); // clic ailleurs : saisie abandonnée
   const hk = e.target.closest('[data-hk]');
   if (hk) { if (ui.hkRec === hk.dataset.hk) stopHotkey(); else startHotkey(hk.dataset.hk); return; }
+  const kbo = e.target.closest('[data-kboff], [data-kbreset]');
+  if (kbo) {
+    const id = kbo.dataset.kboff || kbo.dataset.kbreset, s = shortcutById(id);
+    if (!s) return;
+    if (kbo.dataset.kboff) setAppShortcut(id, '', `Raccourci désactivé : ${s.label}`);
+    else setAppShortcut(id, null, `Raccourci d’origine rétabli : ${s.keys.join(' ou ')}`);
+    return;
+  }
   const hko = e.target.closest('[data-hkoff]');
   if (hko) { setSetting(hko.dataset.hkoff, ''); refreshSettings(`[data-hk="${hko.dataset.hkoff}"]`); return; }
   const rs = e.target.closest('[data-restore]');
@@ -591,12 +620,13 @@ function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; stor
 document.addEventListener('keydown', e => {
   if (hotkeyKey(e)) return;
   if (paletteKey(e)) return;
-  if (paletteOpen()) { if (shortcutFor(e) === 'palette') { e.preventDefault(); closePalette(); } return; } // seule la saisie passe
+  const keymap = store.get()?.settings.keymap; // raccourcis personnalisés
+  if (paletteOpen()) { if (shortcutFor(e, keymap) === 'palette') { e.preventDefault(); closePalette(); } return; } // seule la saisie passe
   if (bulkTagKey(e)) return;
   trapTab(e);
-  if (moveByKeyboard(e)) return;
+  const id = shortcutFor(e, keymap);
+  if ((id === 'move-up' || id === 'move-down') && moveByKeyboard(e, id === 'move-up' ? -1 : 1)) return;
   if (settingsNavKey(e)) return;
-  const id = shortcutFor(e);
   if (!id || !KEY_ACTIONS[id]) return;
   if (KEY_ACTIONS[id](e) !== false) e.preventDefault();
 });

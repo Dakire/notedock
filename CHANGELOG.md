@@ -5,6 +5,17 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.14
+Raccourcis clavier modifiables.
+- *Paramètres → Raccourcis* : **chaque raccourci du panneau, des cartes et des fiches se modifie** comme les raccourcis globaux : cliquer sur le raccourci, taper la combinaison (`Échap` : annuler). Chacun peut aussi être **désactivé** ou **rétabli** ; « Rétablir les valeurs par défaut » de la catégorie remet tout à l'origine.
+- Restent fixes : `Entrée` / `Espace` (ouvrir une carte) et `Échap` (fermer), pour l'accessibilité.
+- Règles : dans le panneau et les fiches, `Ctrl` ou `Alt` est obligatoire (sinon la frappe dans un champ le déclencherait), sauf F1 à F12 ; sur une carte, une touche seule suffit (pas `Entrée` ni une flèche seule). Touches possibles : lettres, chiffres, F1-F12, flèches, `Entrée`, `,` `;` `.` `-` `=`. Claviers AZERTY et `AltGr` pris en charge.
+- Refus expliqués : combinaison réservée (`Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Ctrl+W`, `Alt+F4`), raccourci global de NoteDock, ou autre raccourci actif au même endroit (le panneau recouvre cartes et fiches ; un raccourci désactivé libère sa combinaison). Les raccourcis globaux vérifient aussi les raccourcis personnalisés.
+- La palette (`Ctrl+K`) affiche les raccourcis en vigueur.
+- Correction au passage : une combinaison `Ctrl+Alt+lettre` (`AltGr` sous Windows) n'était pas reconnue dans le panneau quand le clavier donnait un autre caractère (`€` pour E).
+- **Format de données v12** : réglage `keymap` (`{ raccourci: combinaison | '' }`), migration automatique depuis la v11, valeurs invalides écartées. Une version précédente ouvrira un fichier v12 en lecture seule.
+- Tests : 194 unitaires, 59 e2e.
+
 ## 0.2.13
 Liens entre notes.
 - Écrire **`[[Titre]]`** dans une note crée un lien vers la note de ce titre (sans accents ni casse ; une note active passe avant une archivée). Sur la carte, le lien est cliquable (souris, ou `Tab` puis `Entrée`) ; un lien vers une note absente est en pointillés et **crée la note** au clic (« Annuler » dans le toast, ou `Ctrl+Z`).

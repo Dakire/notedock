@@ -48,13 +48,105 @@ export function comboMatches(e, combo) {
   if (/^\d$/.test(c.key)) return e.code === `Digit${c.key}` || e.code === `Numpad${c.key}` || key === c.key;
   // La virgule ne dépend pas de Maj sur tous les claviers : Maj ne compte que pour les lettres et les touches nommées.
   if (/^[a-z]$|^(enter|escape|arrow| )/.test(c.key) && !!e.shiftKey !== c.shift) return false;
+  // Lettre : celle du clavier ; touche physique seulement si le clavier ne donne pas de lettre (Ctrl+Alt = AltGr : « € »).
+  if (/^[a-z]$/.test(c.key) && !/^[a-z]$/.test(key)) return e.code === `Key${c.key.toUpperCase()}`;
   return key === c.key;
 }
 
+/* ---------- Raccourcis du panneau personnalisables (réglage `keymap` : { id: combinaison | '' }) ---------- */
+// Entrée / Espace (ouvrir) et Échap (fermer) restent fixes ; les globaux ont leurs propres réglages (plus bas).
+const FIXED = new Set(['open', 'close']);
+export const editableShortcut = id => SHORTCUTS.some(s => s.id === id && s.where !== 'global' && !FIXED.has(id));
+export const shortcutById = id => SHORTCUTS.find(s => s.id === id) || null;
+
+/** Combinaisons en vigueur : celles du réglage si le raccourci est personnalisé ('' = désactivé), sinon celles d'origine. */
+export function keysFor(s, keymap) {
+  if (!s) return [];
+  if (keymap && editableShortcut(s.id) && Object.prototype.hasOwnProperty.call(keymap, s.id)) return keymap[s.id] ? [keymap[s.id]] : [];
+  return s.keys;
+}
+
 /** Identifiant du raccourci (hors raccourcis globaux) correspondant à l'événement, ou null. */
-export function shortcutFor(e) {
-  for (const s of SHORTCUTS) if (s.where !== 'global' && s.keys.some(k => comboMatches(e, k))) return s.id;
+export function shortcutFor(e, keymap = null) {
+  for (const s of SHORTCUTS) if (s.where !== 'global' && keysFor(s, keymap).some(k => comboMatches(e, k))) return s.id;
   return null;
+}
+
+// Format : « Ctrl+Alt+Maj+K » (dans cet ordre). Touches : lettre, chiffre, F1-F12, flèches, Entrée, , ; . - =
+const APP_RE = /^(Ctrl\+)?(Alt\+)?(Maj\+)?([A-Z0-9]|F[1-9]|F1[0-2]|↑|↓|←|→|Entrée|[,;.=-])$/;
+/** Combinaisons réservées au système ou à l'édition de texte. */
+export const RESERVED = ['Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Alt+F4', 'Ctrl+W'];
+
+/**
+ * Combinaison acceptable pour ce raccourci ? Dans le panneau et les fiches, Ctrl ou Alt est obligatoire (sauf F1-F12),
+ * sinon la frappe dans un champ le déclencherait. Sur une carte, une touche seule suffit, mais pas Entrée ni une
+ * flèche seule (ouverture, navigation).
+ */
+export function validAppCombo(c, where) {
+  if (typeof c !== 'string' || c.length > 24) return false;
+  const m = APP_RE.exec(c);
+  if (!m) return false;
+  const mod = !!(m[1] || m[2]), key = m[4];
+  if (where === 'card') return mod || !/^(Entrée|↑|↓|←|→)$/.test(key);
+  return mod || /^F\d/.test(key);
+}
+
+const ARROWS = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+/**
+ * Combinaison tapée -> { combo } ou { error } ; null tant que seul un modificateur est enfoncé.
+ * Lettres et chiffres : mêmes règles que les raccourcis globaux (AltGr, AZERTY).
+ */
+export function comboFromEvent(e, where) {
+  if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return null;
+  const code = String(e.code || '');
+  let key = null;
+  if (/^[a-z]$/i.test(e.key || '')) key = e.key.toUpperCase();
+  else if (/^Key[A-Z]$/.test(code)) key = code.slice(3);
+  else if (/^(Digit|Numpad)\d$/.test(code)) key = code.slice(-1);
+  else if (/^F([1-9]|1[0-2])$/.test(e.key || '')) key = e.key;
+  else if (ARROWS[e.key]) key = ARROWS[e.key];
+  else if (e.key === 'Enter') key = 'Entrée';
+  else if (/^[,;.=-]$/.test(e.key || '')) key = e.key;
+  if (!key) return { error: 'Touche non prise en charge : lettre, chiffre, F1 à F12, flèche, Entrée ou , ; . - =' };
+  const combo = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Maj' : '', key].filter(Boolean).join('+');
+  if (!validAppCombo(combo, where)) {
+    return { error: where === 'card' ? 'Entrée et les flèches seules sont réservées : ajoutez Ctrl, Alt ou Maj' : 'Ajoutez Ctrl ou Alt (sinon la frappe dans un champ le déclencherait)' };
+  }
+  return { combo };
+}
+
+const overlaps = (a, b) => a === b || a === 'app' || b === 'app';
+/**
+ * Conflit d'une combinaison pour le raccourci `id` : réservée, raccourci global, ou autre raccourci actif au même endroit
+ * (le panneau recouvre cartes et fiches). Renvoie un message, ou '' sans conflit.
+ */
+export function shortcutConflict(id, combo, settings = {}) {
+  if (!combo) return '';
+  if (RESERVED.includes(combo)) return `${combo} est réservé (copier, coller, fermer…)`;
+  for (const g of Object.keys(HOTKEY_DEFAULTS)) if (settings[g] && hotkeyLabel(settings[g]) === combo) return `Déjà utilisé par le raccourci global « ${HOTKEY_LABELS[g]} »`;
+  const me = shortcutById(id);
+  const other = SHORTCUTS.find(s => s.id !== id && s.where !== 'global' && overlaps(s.where, me?.where) && keysFor(s, settings.keymap).includes(combo));
+  return other ? `Déjà utilisé par « ${other.label} »` : '';
+}
+
+/** Réglage `keymap` nettoyé : identifiants modifiables seulement, combinaisons valides ou '' (désactivé). */
+export function cleanKeymap(v) {
+  const out = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [id, c] of Object.entries(v)) {
+    if (!editableShortcut(id)) continue;
+    if (c === '' || validAppCombo(c, shortcutById(id).where)) out[id] = c;
+  }
+  return out;
+}
+
+/** Nouveau `keymap` après un changement : revenir à l'origine efface la personnalisation. */
+export function setKeymap(keymap, id, combo) {
+  const out = { ...(keymap || {}) };
+  const s = shortcutById(id);
+  if (combo === null || (s && s.keys.length === 1 && s.keys[0] === combo)) delete out[id];
+  else out[id] = combo;
+  return out;
 }
 
 /* ---------- Raccourcis globaux personnalisables ---------- */
@@ -103,6 +195,6 @@ export const hotkeyLabel = h => (h ? h.replace('Shift', 'Maj').replace('Space', 
 export function hotkeyConflict(h, key, settings) {
   if (!h) return '';
   for (const other of Object.keys(HOTKEY_DEFAULTS)) if (other !== key && settings[other] === h) return `Déjà utilisé par « ${HOTKEY_LABELS[other]} »`;
-  const same = SHORTCUTS.find(s => s.where !== 'global' && s.keys.some(k => k === hotkeyLabel(h)));
+  const same = SHORTCUTS.find(s => s.where !== 'global' && keysFor(s, settings.keymap).some(k => k === hotkeyLabel(h)));
   return same ? `Déjà utilisé dans NoteDock : « ${same.label} »` : '';
 }

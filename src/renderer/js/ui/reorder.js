@@ -117,14 +117,14 @@ export function reorder(kind, id, targetId, after, { status = null } = {}) {
   if (switched) toast.show('Tri manuel activé (réglable dans les paramètres)');
 }
 
-/** Alt+↑ / Alt+↓ sur une carte focalisée : équivalent clavier du glisser-déposer. */
-export function moveByKeyboard(e) {
-  if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false;
+/** Raccourcis « monter / descendre la carte » (Alt+↑ / Alt+↓ par défaut) : équivalent clavier du glisser-déposer. */
+export function moveByKeyboard(e, dir) {
+  if (dir !== -1 && dir !== 1) return false;
   const card = e.target.closest?.('.note, .task');
   if (!card) return false;
   const kind = card.dataset.kind;
   const ids = $$(`.${kind}`).map(c => c.dataset.id);
-  const nb = neighbor(ids, card.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
+  const nb = neighbor(ids, card.dataset.id, dir);
   e.preventDefault();
   if (nb) reorder(kind, card.dataset.id, nb.targetId, nb.after);
   return true;

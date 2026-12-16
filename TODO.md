@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.13. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.14. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -40,6 +40,7 @@ Dernière mise à jour : 0.2.13. Les cases cochées sont faites ; le reste atten
   - [ ] 0.2.11 : rappel d'une note → vraie notification Windows (mode Ne pas déranger, centre de notifications), report depuis le toast ; données v11 relues par la 0.2.10 (lecture seule attendue).
   - [ ] 0.2.12 : changer le mot de passe d'une vraie note verrouillée synchronisée sur Drive, puis la rouvrir sur un autre PC avec le nouveau.
   - [ ] 0.2.13 : liens `[[Titre]]` avec un lecteur d'écran (bouton annoncé dans la carte) ; lisibilité du soulignement sur chaque couleur de note, en clair et en sombre.
+  - [ ] 0.2.14 : modifier des raccourcis sur un clavier AZERTY réel (chiffres, `AltGr`, `Ctrl+Maj+lettre`) ; une combinaison prise par un autre logiciel (ex. lecteur d'écran) n'est pas détectable par NoteDock.
   - [ ] Paramètres à 300 px et à 175 % : rien ne déborde, bande d'onglets défilable à la molette et au clavier.
   - [ ] Raccourcis globaux : en changer un, vérifier qu'il marche application masquée ; clavier AZERTY (lettres A, Q, Z, W, M avec Ctrl+Alt = AltGr) ; prendre une combinaison déjà tenue par un autre logiciel (ex. un raccourci de Teams) : message et ancien raccourci conservé.
   - [ ] Restaurer une vraie sauvegarde quotidienne, quitter, relancer : données restaurées, copie « avant restauration » présente.

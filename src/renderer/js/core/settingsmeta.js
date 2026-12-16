@@ -18,7 +18,7 @@ export const CAT_KEYS = {
   items: ['taskSort'],
   reminders: ['reminders'],
   data: ['trashDays'],
-  shortcuts: ['hotkeyShow', 'hotkeyQuick']
+  shortcuts: ['hotkeyShow', 'hotkeyQuick', 'keymap']
 };
 
 /** Libellés des valeurs (pour « Par défaut : … » et les contrôles segmentés). */
@@ -39,6 +39,7 @@ export function defaultLabel(key) {
   if (key === 'accent') return accentLabel(d);
   if (key === 'width') return `${d} px`;
   if (key.startsWith('hotkey')) return hotkeyLabel(d);
+  if (key === 'keymap') return 'raccourcis d’origine';
   if (CHOICES[key]) return (CHOICES[key].find(([v]) => v === d) || [d, String(d)])[1];
   if (typeof d === 'boolean') return d ? 'activé' : 'désactivé';
   return String(d);
@@ -47,7 +48,10 @@ export function defaultLabel(key) {
 /** Réglages de la catégorie qui diffèrent de leur valeur par défaut : { clé: défaut }. */
 export function resetPatch(settings, cat) {
   const out = {};
-  for (const k of CAT_KEYS[cat] || []) if (settings[k] !== DEFAULT_SETTINGS[k]) out[k] = DEFAULT_SETTINGS[k];
+  for (const k of CAT_KEYS[cat] || []) {
+    if (k === 'keymap') { if (Object.keys(settings.keymap || {}).length) out.keymap = {}; continue; } // objet : comparé par contenu
+    if (settings[k] !== DEFAULT_SETTINGS[k]) out[k] = DEFAULT_SETTINGS[k];
+  }
   return out;
 }
 

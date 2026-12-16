@@ -2,7 +2,7 @@ import { clamp, str, uid } from './util.js';
 import { isYmd, ymd } from './dates.js';
 import { cleanRepeat } from './repeat.js';
 import { cleanTemplate } from './templates.js';
-import { HOTKEY_DEFAULTS, validHotkey } from './keys.js';
+import { HOTKEY_DEFAULTS, validHotkey, cleanKeymap } from './keys.js';
 
 /**
  * Format de données NoteDock.
@@ -11,7 +11,7 @@ import { HOTKEY_DEFAULTS, validHotkey } from './keys.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
   autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false,
   ...HOTKEY_DEFAULTS, // raccourcis globaux : « Ctrl+Alt+N », '' = désactivé
+  keymap: Object.freeze({}), // raccourcis du panneau personnalisés : { id: « Ctrl+Maj+K » | '' (désactivé) }
   stickies: Object.freeze([]) // post-it ouverts (propres à cette machine) : [{ id, x, y, w, h, top }]
 });
 export const MAX_STICKIES = 20;
@@ -57,7 +58,9 @@ const MIGRATIONS = {
   // v9 -> v10 : raccourcis globaux personnalisables (`hotkeyShow`, `hotkeyQuick`) : ajoutés par `sanitize`.
   9: data => ({ ...data, v: 10 }),
   // v10 -> v11 : rappels à heure précise sur les notes (`remindAt`, `remindFired`) : ajoutés par `sanitize`.
-  10: data => ({ ...data, v: 11 })
+  10: data => ({ ...data, v: 11 }),
+  // v11 -> v12 : raccourcis du panneau personnalisables (réglage `keymap`) : ajouté par `sanitize`.
+  11: data => ({ ...data, v: 12 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -117,6 +120,7 @@ export function sanitizeSettings(raw) {
     trashDays: s.trashDays === 0 || [7, 30, 90].includes(s.trashDays) ? s.trashDays : d.trashDays,
     hotkeyShow: validHotkey(s.hotkeyShow) ? s.hotkeyShow : d.hotkeyShow,
     hotkeyQuick: validHotkey(s.hotkeyQuick) ? s.hotkeyQuick : d.hotkeyQuick,
+    keymap: cleanKeymap(s.keymap),
     stickies: stickies(s.stickies)
   };
 }

@@ -18,7 +18,7 @@ test('note : rappel « +1 h » dans la fiche, badge sur la carte, ✕ le retire'
     const t0 = Date.now();
     await page.click('#sheet [data-rem="1h"]');
     await waitFor(() => { const n = readData(dir).notes[0]; return n.remindAt && Math.abs(n.remindAt - t0 - 3600000) < 120000; });
-    assert.equal(readData(dir).v, 11);
+    assert.ok(readData(dir).v >= 11); // migrée (v11 ou plus récente)
     assert.notEqual(await page.locator('#sRemind').inputValue(), '');
     await page.keyboard.press('Escape');
     await page.locator('#list .note[data-id="n1"] .badge', { hasText: '⏰' }).waitFor();

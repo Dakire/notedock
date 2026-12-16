@@ -202,6 +202,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .keys{display:grid;grid-template-columns:minmax(min-content,11em) 1fr;gap:6px 12px;font-size:12.5px;align-items:center}
 .keys dt{white-space:nowrap}
 .keys dd{color:var(--muted)}
+.keys dd .shelp{display:block}
+/* Raccourcis modifiables : bouton compact ; deux combinaisons passent l'une sous l'autre plutôt que d'élargir la colonne */
+.keys:has(.kbbtn){grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+.keys:has(.kbbtn) dt{white-space:normal;max-width:9.5em}
+.kbbtn{min-width:0;max-width:100%;padding:3px 7px;min-height:0;font-size:12px;white-space:normal;flex-wrap:wrap;justify-content:flex-start;gap:3px 6px}
+.kc{white-space:nowrap}
+.kbbtn kbd{font-size:11.5px}
+.lnk{padding:0 2px;border:0;background:none;color:var(--text);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer;border-radius:4px}
+.lnk:hover{color:var(--accent)}
 kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16);border:1px solid var(--border);border-bottom-width:2px;padding:0 6px;border-radius:5px;white-space:nowrap}
 
 /* paramètres : recherche, catégories (onglets verticaux), panneau */

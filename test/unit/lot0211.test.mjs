@@ -5,7 +5,7 @@ import { loadState, SCHEMA_VERSION } from '../../src/renderer/js/core/schema.js'
 import { dueAllReminders, reminderName, setReminder } from '../../src/renderer/js/core/remindat.js';
 
 test('schéma v11 : migration depuis la v10, rappels des notes ajoutés et nettoyés, rien d’autre ne change', () => {
-  assert.equal(SCHEMA_VERSION, 11);
+  assert.ok(SCHEMA_VERSION >= 11);
   const v10 = { v: 10, settings: { theme: 'dark', hotkeyShow: 'Ctrl+Alt+M' }, tasks: [], projects: [], notes: [
     { id: 'a', title: 'Sans rappel', body: 'x', tags: ['t'] },
     { id: 'b', title: 'Avec', body: '', remindAt: 1765900000000, remindFired: true },
@@ -13,7 +13,7 @@ test('schéma v11 : migration depuis la v10, rappels des notes ajoutés et netto
     { id: 'd', title: 'Négatif', body: '', remindAt: -5 }
   ] };
   const r = loadState(JSON.stringify(v10));
-  assert.equal(r.state.v, 11);
+  assert.equal(r.state.v, SCHEMA_VERSION);
   const by = Object.fromEntries(r.state.notes.map(n => [n.id, n]));
   assert.deepEqual([by.a.remindAt, by.a.remindFired], [null, false]);
   assert.deepEqual([by.b.remindAt, by.b.remindFired], [1765900000000, true]);
@@ -24,7 +24,7 @@ test('schéma v11 : migration depuis la v10, rappels des notes ajoutés et netto
   // une donnée v11 relue telle quelle reste stable
   const again = loadState(JSON.stringify(r.state));
   assert.deepEqual(again.state.notes, r.state.notes);
-  assert.equal(loadState(JSON.stringify({ v: 12 })).newer, true); // version future : lecture seule
+  assert.equal(loadState(JSON.stringify({ v: SCHEMA_VERSION + 1 })).newer, true); // version future : lecture seule
 });
 
 test('rappels échus : notes et tâches ensemble, triés ; note archivée muette ; périmés (> 24 h) à part', () => {

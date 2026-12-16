@@ -1,7 +1,7 @@
 import { esc } from '../core/util.js';
 import { COLORS, WIDTH } from '../core/schema.js';
 import { CATS, CAT_KEYS, CHOICES, catLabel, defaultLabel, accentLabel, matchSetting, validCat } from '../core/settingsmeta.js';
-import { SHORTCUTS, WHERE_LABELS, HOTKEY_DEFAULTS, HOTKEY_LABELS, hotkeyLabel } from '../core/keys.js';
+import { SHORTCUTS, WHERE_LABELS, HOTKEY_DEFAULTS, HOTKEY_LABELS, hotkeyLabel, keysFor, editableShortcut } from '../core/keys.js';
 import { ico } from './icons.js';
 import { ui } from './ui.js';
 
@@ -126,10 +126,23 @@ function hotkeyRow(s, key) {
 }
 
 const keyCap = k => `<kbd>${esc(k)}</kbd>`;
-function shortcutsHtml() {
+const caps = keys => (keys.length ? keys.map(k => `<span class="kc">${k.split(/\+(?=.)/).map(keyCap).join('+')}</span>`).join(' ') : '<span class="shelp">Désactivé</span>');
+/**
+ * Raccourcis du panneau : un bouton par raccourci modifiable (clic puis combinaison, comme les globaux), « Désactiver »,
+ * « Rétablir » s'il est personnalisé. Entrée / Espace / Échap restent fixes.
+ */
+function shortcutLine(s, keymap) {
+  const keys = keysFor(s, keymap);
+  if (!editableShortcut(s.id)) return `<dt>${caps(keys)}</dt><dd>${esc(s.label)} <small class="shelp">(fixe)</small></dd>`;
+  const key = `kb:${s.id}`, rec = ui.hkRec === key, custom = Object.prototype.hasOwnProperty.call(keymap || {}, s.id);
+  const help = rec ? (ui.hkMsg || 'Appuyez sur la combinaison voulue · Échap : annuler') : custom ? `Par défaut : ${s.keys.join(' ou ')}` : '';
+  return `<dt><button class="btn hkbtn kbbtn${rec ? ' rec' : ''}" data-hk="${key}" aria-pressed="${rec}" aria-label="Modifier le raccourci : ${esc(s.label)} (actuel : ${esc(keys.join(' ou ') || 'désactivé')})">${rec ? 'Appuyez…' : caps(keys)}</button></dt>
+    <dd>${esc(s.label)}${rec ? '' : `${keys.length ? ` <button class="lnk" data-kboff="${s.id}">Désactiver</button>` : ''}${custom ? ` <button class="lnk" data-kbreset="${s.id}">Rétablir</button>` : ''}`}${help ? `<small class="shelp" role="status">${esc(help)}</small>` : ''}</dd>`;
+}
+function shortcutsHtml(keymap) {
   return Object.entries(WHERE_LABELS).map(([w, title]) => {
     const list = w === 'global' ? [] : SHORTCUTS.filter(s => s.where === w); // globaux : lignes modifiables au-dessus
-    return list.length ? `<div class="lbl">${title}</div><dl class="keys">${list.map(s => `<dt>${s.keys.map(keyCap).join(' ')}</dt><dd>${esc(s.label)}</dd>`).join('')}</dl>` : '';
+    return list.length ? `<div class="lbl">${title}</div><dl class="keys">${list.map(s => shortcutLine(s, keymap)).join('')}</dl>` : '';
   }).join('');
 }
 
@@ -188,7 +201,7 @@ function sections(st) {
     shortcuts: [
       row('raccourcis globaux partout système', `<div class="lbl">${WHERE_LABELS.global}</div><p class="note-line">Actifs même quand NoteDock est masqué. Cliquez sur un raccourci puis tapez la nouvelle combinaison.</p>`),
       hotkeyRow(s, 'hotkeyShow'), hotkeyRow(s, 'hotkeyQuick'),
-      row(`raccourcis clavier ${SHORTCUTS.filter(x => x.where !== 'global').map(x => `${x.label} ${x.keys.join(' ')}`).join(' ')}`, `<div class="srow">${shortcutsHtml()}</div>`)
+      row(`raccourcis clavier modifier personnaliser ${SHORTCUTS.filter(x => x.where !== 'global').map(x => `${x.label} ${keysFor(x, s.keymap).join(' ')}`).join(' ')}`, `<div class="srow"><p class="note-line">Cliquez sur un raccourci puis tapez la nouvelle combinaison (dans le panneau : avec Ctrl ou Alt).</p>${shortcutsHtml(s.keymap)}</div>`)
     ],
     about: [row('à propos version journal technique quitter licence', `<div class="srow"><p class="note-line">NoteDock ${esc(i.version)} · Electron ${esc(i.electron)} · ${esc(i.platform)} · licence MIT</p>
       <div class="row wrap"><button class="btn" data-sa2="open-logs">Journal technique</button><button class="btn danger" data-sa2="quit">Quitter NoteDock</button></div></div>`)]

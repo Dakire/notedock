@@ -1,6 +1,7 @@
 import * as store from '../store.js';
 import { esc } from '../core/util.js';
 import { rankCommands, findItems } from '../core/commands.js';
+import { keysFor, shortcutById } from '../core/keys.js';
 import { $ } from './dom.js';
 
 /*
@@ -76,7 +77,9 @@ function paint() {
     const head = group !== lastGroup ? `<li class="pal-grp" role="presentation">${group}</li>` : '';
     lastGroup = group;
     const label = r.type === 'cmd' ? esc(r.label) : `${KIND[r.kind]} · ${esc(r.title)}${r.archived ? ' <small>(archivée)</small>' : r.done ? ' <small>(terminée)</small>' : ''}`;
-    const keys = r.type === 'cmd' && r.keys ? `<kbd>${esc(r.keys)}</kbd>` : '';
+    // raccourci en vigueur (personnalisé dans les paramètres) ; l'identifiant de commande est celui du raccourci
+    const k = r.type === 'cmd' && r.keys ? keysFor(shortcutById(r.id), store.get().settings.keymap)[0] : '';
+    const keys = k ? `<kbd>${esc(k)}</kbd>` : '';
     return `${head}<li id="pal-${i}" role="option" data-i="${i}" aria-selected="${i === active}" class="${i === active ? 'on' : ''}"><span>${label}</span>${keys}</li>`;
   }).join('');
   $('#palQ').setAttribute('aria-activedescendant', `pal-${active}`);

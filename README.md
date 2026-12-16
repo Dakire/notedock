@@ -10,6 +10,9 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | `Ctrl+Alt+N` | afficher / masquer (global, modifiable dans *Paramètres → Raccourcis*) |
 | `Ctrl+Alt+Q` | capture rapide (global, modifiable) ; aussi *Nouvelle note* / *Nouvelle tâche* dans le menu de l'icône de notification |
 | `Ctrl+K` | palette de commandes : actions, paramètres, ouvrir une note ou une tâche par son titre |
+
+Tous les raccourcis ci-dessous, sauf `Entrée` / `Espace` / `Échap`, se modifient ou se désactivent dans *Paramètres → Raccourcis*.
+
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche (dans les paramètres : un réglage) / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches (aussi en AZERTY et au pavé numérique) |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
@@ -28,6 +31,7 @@ Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` `
 - **Paramètres** par catégories (Général, Apparence, Fenêtre & dock, Notes & tâches, Rappels, Google, Données & sauvegardes, Raccourcis, À propos), au clavier (flèches, Début, Fin) ; recherche d'un réglage (`Ctrl+F`) ; aide et valeur par défaut sous chaque réglage ; « Rétablir les valeurs par défaut » par catégorie ; aperçu en direct du thème et de la couleur d'accent. La dernière catégorie ouverte est retenue ; sous 560 px de large, les catégories passent en onglets.
 - **Déposer des fichiers sur le panneau** (ou *Paramètres → Données → Importer des fichiers…*) : `.md` / `.txt` → une note par fichier (titre : premier `# Titre`, sinon le nom du fichier) ; `.json` ou `.zip` Google Keep → import Keep ; `.json` ou `.zip` de sauvegarde NoteDock → import avec confirmation et résumé. Un seul « Annuler ».
 - **Sélection multiple** : `Ctrl+clic`, `Maj+clic` (plage), la case qui apparaît au survol d'une carte, ou `X` au clavier. Barre d'actions : archiver / désarchiver, tags (`urgent -vieux` : ajoute et retire), couleur (notes), supprimer, tout sélectionner. Chaque action groupée s'annule en une fois. Glisser une carte sélectionnée déplace tout le groupe (ordre relatif conservé), aussi vers les puces « Archive » / « Archivées ».
+- **Raccourcis du panneau modifiables** (*Paramètres → Raccourcis*) : cliquer, taper la combinaison ; `Ctrl` ou `Alt` obligatoire dans le panneau, touche seule possible sur une carte ; refus des combinaisons réservées ou déjà prises au même endroit ; désactiver ou rétablir chacun.
 - **Raccourcis globaux personnalisables** : cliquer sur le raccourci, taper la combinaison (au moins deux touches parmi Ctrl, Alt, Maj, ou Ctrl / Alt + F1 à F12) ; refus d'une combinaison déjà utilisée par NoteDock ; si une autre application la tient déjà, l'ancien raccourci est gardé. Chacun peut être désactivé.
 - **Sauvegardes** (*Paramètres → Données & sauvegardes*) : emplacement, taille et date du dernier enregistrement ; liste des sauvegardes automatiques avec **Restaurer** (confirmation, copie « avant restauration » de l'état actuel, annulable avec `Ctrl+Z`). **Export complet en `.zip`** (option « Inclure les pièces jointes ») : `data.json` + `attachments/`, réimportable tel quel.
 - **Google** : assistant en trois étapes (identifiants, connexion, services) avec l'état de chaque service (Tasks, Agenda, Drive, Contacts).
