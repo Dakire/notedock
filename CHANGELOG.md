@@ -5,6 +5,13 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.10
+Ajout rapide depuis la zone de notification.
+- Le menu de l'icône NoteDock (clic droit) propose **Nouvelle note**, **Nouvelle tâche** et **Capture rapide** : le panneau s'affiche et la fiche du nouvel élément s'ouvre, curseur dans le titre (capture rapide : curseur dans le champ d'ajout, comme `Ctrl+Alt+Q`). Une fiche ou la palette ouverte est d'abord fermée (et enregistrée). Un élément laissé vide est supprimé à la fermeture, comme d'habitude.
+- Les **raccourcis globaux réellement actifs** sont affichés à droite de « Afficher / masquer » et « Capture rapide » ; ils suivent les changements faits dans *Paramètres → Raccourcis* (un raccourci désactivé ou refusé par le système n'est plus affiché).
+- Sécurité : aucun nouveau canal ; l'événement `quick` (main → page) porte `{ kind }`, validé des deux côtés (toute autre valeur = champ d'ajout).
+- Tests : 181 unitaires, 52 e2e.
+
 ## 0.2.9
 Recherche avancée.
 - La recherche **ignore les accents** (`ete` trouve « Été ») et accepte des opérateurs, combinables :

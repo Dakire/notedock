@@ -632,7 +632,16 @@ window.addEventListener('error', e => { console.error('Erreur renderer:', e.mess
 window.addEventListener('unhandledrejection', e => { console.error('Promesse rejetée:', e.reason && (e.reason.stack || e.reason.message || e.reason)); });
 window.addEventListener('pagehide', () => { store.flush(); });
 api.onFlush(async () => { if (ui.sheet && ui.sheet.pw) persistVault(ui.sheet); await flushVault(); await store.flush(); api.flushed(); });
-api.onQuick(() => { ui.sheet && closeSheet(); $('#quick').focus(); });
+// Ajout rapide venu du main : { kind: 'note' | 'task' } ouvre un nouvel élément (menu de la zone de notification) ;
+// sinon (raccourci global, valeur inattendue) : focus sur le champ d'ajout.
+api.onQuick(p => {
+  const kind = p && typeof p === 'object' && (p.kind === 'note' || p.kind === 'task') ? p.kind : null;
+  if (paletteOpen()) closePalette({ restore: false });
+  if (ui.sheet) closeSheet();
+  if (kind === 'note') newNote(true);
+  else if (kind === 'task') newTask();
+  else $('#quick').focus();
+});
 api.onSettings(p => { store.mutate(st => { Object.assign(st.settings, p); }); applyAppearance(); });
 
 store.onStatus(s => {

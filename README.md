@@ -8,7 +8,7 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | | |
 |---|---|
 | `Ctrl+Alt+N` | afficher / masquer (global, modifiable dans *Paramètres → Raccourcis*) |
-| `Ctrl+Alt+Q` | capture rapide (global, modifiable) |
+| `Ctrl+Alt+Q` | capture rapide (global, modifiable) ; aussi *Nouvelle note* / *Nouvelle tâche* dans le menu de l'icône de notification |
 | `Ctrl+K` | palette de commandes : actions, paramètres, ouvrir une note ou une tâche par son titre |
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche (dans les paramètres : un réglage) / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches (aussi en AZERTY et au pavé numérique) |

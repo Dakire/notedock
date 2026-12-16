@@ -26,7 +26,7 @@ const toAccelerator = h => h.replace(/^Ctrl\+/, 'CommandOrControl+');
  * système : déjà pris par une autre application) | 'same' (identique à l'autre raccourci de NoteDock).
  * Les anciens raccourcis sont toujours libérés d'abord.
  */
-function createHotkeys({ globalShortcut, logger, actions }) {
+function createHotkeys({ globalShortcut, logger, actions, onChange = () => {} }) {
   let current = {};
   function apply(next) {
     for (const accel of Object.values(current)) { try { globalShortcut.unregister(accel); } catch { /* déjà libéré */ } }
@@ -42,14 +42,17 @@ function createHotkeys({ globalShortcut, logger, actions }) {
       if (ok) current[id] = accel; else logger.warn('raccourci déjà utilisé', accel);
       out[id] = ok ? 'ok' : 'taken';
     }
+    try { onChange(); } catch (e) { logger.warn('raccourcis : mise à jour du menu', e); }
     return out;
   }
+  /** Raccourcis réellement enregistrés { show?, quick? } (accélérateurs Electron), pour l'affichage. */
+  const active = () => ({ ...current });
   /** Valeurs lues dans les réglages (absentes ou invalides -> défaut). */
   const fromSettings = s => Object.fromEntries(IDS.map(id => {
     const v = s && s[id === 'show' ? 'hotkeyShow' : 'hotkeyQuick'];
     return [id, validHotkey(v) ? v : DEFAULTS[id]];
   }));
-  return { apply, fromSettings };
+  return { apply, fromSettings, active };
 }
 
 module.exports = { createHotkeys, validHotkey, toAccelerator, HOTKEY_DEFAULTS: DEFAULTS, HOTKEY_IDS: IDS };

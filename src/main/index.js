@@ -99,7 +99,9 @@ function boot() {
   const getToken = opts => gAuth.getAccessToken(opts);
   const google = { auth: gAuth, tasks: createTasksApi({ getToken }), people: createPeopleApi({ getToken }), drive: createDriveApi({ getToken }), calendar: createCalendarApi({ getToken }), OPS: GOOGLE_OPS, DRIVE_OPS, CAL_OPS };
 
-  const hotkeys = createHotkeys({ globalShortcut, logger, actions: { show: () => wm.toggle(), quick: () => { wm.show(); send('quick'); } } });
+  // Ajout rapide : raccourci global (champ d'ajout) ou menu de la zone de notification (nouvelle note / tâche)
+  const quick = (kind = null) => { wm.show(); send('quick', { kind: kind === 'note' || kind === 'task' ? kind : null }); };
+  const hotkeys = createHotkeys({ globalShortcut, logger, actions: { show: () => wm.toggle(), quick: () => quick() }, onChange: () => { if (trayCtl) trayCtl.refresh(); } });
 
   registerIpc({
     attachments: createAttachments({ dir: userData, nativeImage, shell, logger }),
@@ -123,7 +125,7 @@ function boot() {
     const flushNow = why => { logger.info('écriture demandée :', why); send('app:flush'); };
     for (const ev of ['query-session-end', 'session-end']) win.on(ev, () => flushNow(ev));
     for (const ev of ['suspend', 'lock-screen', 'shutdown']) { try { powerMonitor.on(ev, () => flushNow(ev)); } catch { /* événement absent sur cette plateforme */ } }
-    try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit }); } catch (e) { logger.warn('zone de notification indisponible', e); }
+    try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit, onQuick: quick, getHotkeys: () => hotkeys.active() }); } catch (e) { logger.warn('zone de notification indisponible', e); }
     hotkeys.apply(hotkeys.fromSettings(saved)); // réglages lus au démarrage ; la page les change par 'shortcuts:set'
     logger.info(`NoteDock ${app.getVersion()} démarré (electron ${process.versions.electron}, ${process.platform})`);
   });
