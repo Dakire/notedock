@@ -12,6 +12,8 @@ const NOTE_COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 const TITLE_MAX = 300, BODY_MAX = 100000;
 const EXPORT_IDS_MAX = 50000;
 const ATTACH_ENTRY = /^attachments\/[0-9a-f]{64}\.[a-z0-9]{2,4}$/;
+const KEEP_ENTRY = n => n !== 'data.json' && (/(^|\/)Keep\/[^/]+\.json$/i.test(n) || /^[^/]+\.json$/i.test(n));
+const DROP_ZIP_MAX = 200 * 1024 * 1024; // archive déposée sur le panneau : lue en mémoire (au-delà : Paramètres → Importer)
 
 /** Exécute les tâches lourdes une à une (scrypt réserve jusqu'à 128 Mo : jamais plusieurs en parallèle). */
 function serial() {
@@ -162,19 +164,31 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
       return { text: await fs.promises.readFile(f, 'utf8'), files: 0, failed: 0 };
     }
     if (size > KEEP_ZIP_MAX) throw new Error('Archive trop volumineuse');
-    const entries = readZip(await fs.promises.readFile(f), {
-      filter: n => n === 'data.json' || ATTACH_ENTRY.test(n),
+    const z = unpackZip(await fs.promises.readFile(f));
+    if (z.data === null) throw new Error('Archive sans data.json : ce n’est pas une sauvegarde NoteDock');
+    return { text: z.data, files: z.files, failed: z.failed };
+  });
+  // Archive DÉPOSÉE sur le panneau : la page envoie les octets (jamais un chemin). Sauvegarde NoteDock (data.json +
+  // pièces jointes) ou export Google Keep ; la page décide ensuite, avec confirmation pour une sauvegarde.
+  handle('file:drop-zip', (_e, bytes) => {
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > DROP_ZIP_MAX) throw new Error('Archive trop volumineuse (200 Mo maximum) : utilisez Paramètres → Importer');
+    return unpackZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length));
+  });
+  /** -> { data: texte de data.json | null, keep: [textes Keep], files, failed } ; pièces jointes ajoutées (contrôles habituels). */
+  function unpackZip(buf) {
+    const entries = readZip(buf, {
+      filter: n => n === 'data.json' || ATTACH_ENTRY.test(n) || KEEP_ENTRY(n),
       limits: { entries: EXPORT_IDS_MAX + 1, perEntry: Math.max(storage.MAX_BYTES, attachments.MAX_FILE), total: 1200 * 1024 * 1024 }
     });
     const data = entries.find(e => e.name === 'data.json');
-    if (!data) throw new Error('Archive sans data.json : ce n’est pas une sauvegarde NoteDock');
+    if (!data) return { data: null, keep: entries.filter(e => KEEP_ENTRY(e.name)).map(e => e.data.toString('utf8')), files: 0, failed: 0 };
     let files = 0, failed = 0;
     for (const e of entries) {
-      if (e === data) continue;
+      if (!ATTACH_ENTRY.test(e.name)) continue;
       try { attachments.add(path.basename(e.name), e.data); files++; } catch { failed++; }
     }
-    return { text: data.data.toString('utf8'), files, failed };
-  });
+    return { data: data.data.toString('utf8'), keep: [], files, failed };
+  }
   // Sauvegardes : liste (noms, dates, tailles) et lecture pour restauration, par NOM validé dans storage.
   handle('backup:list', () => storage.info());
   handle('backup:restore', (_e, name) => storage.readBackup(name));

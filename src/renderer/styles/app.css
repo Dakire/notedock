@@ -304,6 +304,12 @@ kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16)
 #selbar .ib{width:26px;height:26px}
 #selbar #selTag{flex-basis:100%}
 @media (prefers-reduced-motion:reduce){.selbox{transition:none}}
+/* calque de dépôt de fichiers (plein panneau) ; transparent aux événements : le document reçoit le dépôt */
+#filedrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45);pointer-events:none}
+#filedrop[hidden]{display:none}
+.fd-box{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:22px 18px;border:2px dashed var(--accent);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);font-size:12.5px}
+.fd-box b{font-size:15px}
+.fd-box span{color:var(--muted)}
 .chip.drop-on{background:var(--accent);color:var(--accent-text);box-shadow:0 0 0 2px var(--accent)}
 .drop-before{box-shadow:0 -3px 0 0 var(--accent)}
 .drop-after{box-shadow:0 3px 0 0 var(--accent)}

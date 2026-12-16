@@ -5,6 +5,19 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.7
+Déposer des fichiers sur le panneau.
+- **Glisser des fichiers depuis l'Explorateur** sur le panneau (calque plein panneau pendant le survol) :
+  - `.md`, `.markdown`, `.txt` : une note par fichier (titre : premier `# Titre` du fichier, sinon le nom du fichier ; BOM et fins de ligne Windows nettoyés ; texte trop long tronqué et signalé) ;
+  - `.json` Google Keep ou archive Takeout `.zip` : import Keep (doublons évités) ;
+  - `.json` ou `.zip` de sauvegarde NoteDock : confirmation avec résumé (notes, tâches, projets, pièces jointes), remplace le contenu (réglages gardés), annulable.
+  Résumé dans un toast (« 2 notes créées · 1 note Keep importée · 1 fichier ignoré ») et **un seul « Annuler »**. 50 fichiers au plus à la fois ; tailles bornées (texte 5 Mo, JSON 64 Mo, archive 200 Mo).
+- Sécurité : la page lit les fichiers déposés elle-même (aucun chemin n'est transmis) ; une archive `.zip` est ouverte par le processus principal **à partir de ses octets** (nouveau canal `file:drop-zip`, taille bornée, mêmes garde-fous que l'import : lecture ZIP bornée, pièces jointes contrôlées).
+- Pas de calque quand une fiche est ouverte (la fiche d'une note garde le dépôt de pièces jointes).
+- Équivalent clavier : *Paramètres → Données → Importer des fichiers…* (sélecteur du système, mêmes règles).
+- L'import d'une sauvegarde `.zip` et le dépôt d'une archive partagent le même code côté main.
+- Tests : 171 unitaires, 46 e2e.
+
 ## 0.2.6
 Sélection multiple.
 - **Sélectionner plusieurs cartes** : `Ctrl+clic`, `Maj+clic` (plage depuis la dernière carte choisie, dans l'ordre affiché), case ronde au survol d'une carte, ou `X` au clavier sur la carte sélectionnée. Tant qu'une sélection existe, un clic simple ajoute ou retire une carte au lieu de l'ouvrir ; `Échap` vide la sélection. Une sélection ne mélange pas notes et tâches ; elle est vidée en changeant d'onglet ou de filtre.

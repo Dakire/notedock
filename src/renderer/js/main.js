@@ -26,6 +26,7 @@ import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
 import { referencedIds } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
+import { initFileDrop, pickFiles } from './ui/filedrop.js';
 import { selectClick, toggleCard, clearSelection, hasSelection, selected, bulkClick, bulkTagKey, runBulk } from './ui/selection.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
@@ -366,6 +367,7 @@ const SETTINGS_ACTIONS = {
   'open-trash': () => openSheet({ type: 'trash' }),
   'open-templates': () => openSheet({ type: 'templates' }),
   'open-logs': () => api.openLogs(),
+  'import-files': () => { closeSheet(); pickFiles(api); },
   quit: () => api.quit(),
   async 'export-json'() {
     await store.flush();
@@ -516,8 +518,9 @@ document.addEventListener('change', e => {
 // Maj+clic sur une carte : pas de sélection de texte (la plage de cartes est gérée au clic).
 document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest?.('#list .note, #list .task')) e.preventDefault(); });
 
-/* ---------- Glisser-déposer (notes, tâches, Kanban) ---------- */
+/* ---------- Glisser-déposer (notes, tâches, Kanban ; fichiers déposés sur le panneau) ---------- */
 initReorder();
+initFileDrop(api);
 
 /* ---------- Clavier (table unique : core/keys.js, aussi affichée dans les paramètres) ---------- */
 const editable = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));

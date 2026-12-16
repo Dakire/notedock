@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   exportFile: (name, content) => ipcRenderer.invoke('file:export', name, content),
   exportZip: (name, json, ids) => ipcRenderer.invoke('file:export-zip', name, json, ids),
   importFile: () => ipcRenderer.invoke('file:import'),
+  dropZip: bytes => ipcRenderer.invoke('file:drop-zip', bytes),
   backups: Object.freeze({ list: () => ipcRenderer.invoke('backup:list'), restore: name => ipcRenderer.invoke('backup:restore', name) }),
   setShortcuts: h => ipcRenderer.invoke('shortcuts:set', h),
   importKeep: () => ipcRenderer.invoke('file:import-keep'),
