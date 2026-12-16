@@ -5,6 +5,14 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.3
+Paramètres refaits.
+- **Catégories** : Général, Apparence, Fenêtre & dock, Notes & tâches, Rappels, Google, Données & sauvegardes, Raccourcis, À propos. Colonne à gauche, ou onglets défilants sous 560 px de large (largeur minimale 300 px vérifiée : rien ne déborde). Navigation au clavier (flèches, Début, Fin ; rôles `tablist` / `tab` / `tabpanel`). La dernière catégorie ouverte est retenue.
+- **Recherche** d'un réglage (`Ctrl+F` dans les Paramètres, `Échap` efface d'abord la recherche) : résultats groupés par catégorie, message si rien ne correspond.
+- Sous chaque réglage : une aide courte et la **valeur par défaut** ; bouton **« Rétablir les valeurs par défaut »** par catégorie (avec confirmation).
+- **Aperçu en direct** (carte de note, carte de tâche, boutons) dans Apparence.
+- **Raccourcis** : une seule table (`core/keys.js`) sert au clavier ET à la liste affichée, qui ne peut donc plus mentir. Correction : `Ctrl+1/2/3` ne marchaient pas en AZERTY (la touche donne `&`, `é`, `"`) ni au pavé numérique.
+- Tests : 148 unitaires, 32 e2e.
 ## 0.2.2
 - **Annuler / rétablir à plusieurs niveaux** : `Ctrl+Z` / `Ctrl+Maj+Z` (ou `Ctrl+Y`), 50 actions, pour les actions de liste : mise à la corbeille, restauration, suppression définitive, corbeille vidée, archivage, déplacement (glisser, `Alt+↑/↓`), statut et priorité, case cochée sur une carte, épingle, couleur, suppression de projet ou de modèle, imports (Keep et sauvegarde). Dans un champ de texte, `Ctrl+Z` reste l'annulation du texte.
 - L'annulation ne remet plus tout l'état d'un coup : chaque action ne retient que les champs qu'elle a changés. Une synchronisation Google faite entre-temps, ou une modification d'un autre élément, n'est plus défaite (avant : liens Google revenus en arrière, risque de doublons). Un élément ressuscité repart sans lien Google et sera recréé chez Google au lieu d'être supprimé à nouveau.

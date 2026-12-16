@@ -6,13 +6,15 @@ import { COLORS, loadState } from './core/schema.js';
 import { toMarkdown } from './core/export.js';
 import { toggleLine } from './core/markdown.js';
 import * as store from './store.js';
-import { $, labelize } from './ui/dom.js';
+import { $, $$, labelize } from './ui/dom.js';
 import { ico } from './ui/icons.js';
 import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault } from './ui/sheet.js';
-import { setContext, updateLine, googleLine } from './ui/settings.js';
+import { setContext, updateLine, googleLine, settingsPanelHtml } from './ui/settings.js';
+import { shortcutFor } from './core/keys.js';
+import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
 import { runCalendarSync } from './core/csync.js';
@@ -91,10 +93,48 @@ function setSetting(key, value) {
 /** Rerend les paramètres en conservant défilement et focus. */
 function refreshSettings(focusSel) {
   if (!ui.sheet || ui.sheet.type !== 'settings') return;
-  const top = $('#sheet .sheet')?.scrollTop || 0;
+  const top = $('#setPanel')?.scrollTop || 0;
   renderSheet();
-  const sheet = $('#sheet .sheet'); if (sheet) sheet.scrollTop = top;
+  const panel = $('#setPanel'); if (panel) panel.scrollTop = top;
   if (focusSel) $(focusSel)?.focus();
+}
+/** Catégorie des paramètres (mémorisée sur cette machine, hors données). */
+const CAT_STORE = 'notedock.settingsCat';
+function setCat(cat, focus = true) {
+  if (!ui.sheet || ui.sheet.type !== 'settings') return;
+  ui.settingsCat = validCat(cat); ui.settingsQ = '';
+  try { localStorage.setItem(CAT_STORE, ui.settingsCat); } catch { /* stockage indisponible : sans mémorisation */ }
+  refreshSettings(focus ? `[data-scat="${ui.settingsCat}"]` : null);
+  const p = $('#setPanel'); if (p) p.scrollTop = 0;
+}
+/** Recherche en direct : seul le panneau est redessiné (le champ garde le focus et le curseur). */
+function setSearch(q) {
+  ui.settingsQ = q;
+  const input = $('#setQ'); if (input && input.value !== q) input.value = q;
+  const panel = $('#setPanel'); if (!panel) return;
+  panel.innerHTML = settingsPanelHtml(store.get());
+  labelize(panel);
+  for (const b of $$('[data-scat]')) { const on = !q.trim() && b.dataset.scat === ui.settingsCat; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+}
+/** Flèches / Début / Fin dans la liste des catégories (onglets verticaux, ou horizontaux en panneau étroit). */
+function settingsNavKey(e) {
+  const b = e.target.closest?.('[data-scat]');
+  if (!b || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return false;
+  e.preventDefault();
+  const i = CAT_IDS.indexOf(b.dataset.scat), n = CAT_IDS.length;
+  const fwd = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (fwd ? 1 : -1) + n) % n;
+  setCat(CAT_IDS[next]);
+  return true;
+}
+function resetCategory(cat) {
+  const patch = resetPatch(store.get().settings, cat);
+  const keys = Object.keys(patch);
+  if (!keys.length) return toast.show('Déjà aux valeurs par défaut');
+  if (!window.confirm(`Rétablir les valeurs par défaut de « ${catLabel(cat)} » ? (${keys.length} réglage${keys.length > 1 ? 's' : ''})`)) return;
+  for (const k of keys) setSetting(k, patch[k]);
+  refreshSettings(`[data-sreset="${cat}"]`);
+  toast.show(`« ${catLabel(cat)} » : valeurs par défaut rétablies`);
 }
 
 /* ---------- Google Tasks ---------- */
@@ -249,6 +289,7 @@ const SETTINGS_ACTIONS = {
   'update-install': () => { api.updateInstall(); },
   'open-data': () => api.openData(),
   'open-trash': () => openSheet({ type: 'trash' }),
+  'open-templates': () => openSheet({ type: 'templates' }),
   'open-logs': () => api.openLogs(),
   quit: () => api.quit(),
   async 'export-json'() { await store.flush(); if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(store.get(), null, 2))) toast.show('Export enregistré'); },
@@ -324,6 +365,10 @@ document.addEventListener('click', async e => {
   if (ur) { e.stopPropagation(); if (ur.dataset.sa === 'undo') undoAction(ur.dataset.undo ? Number(ur.dataset.undo) : null); else redoAction(); return; }
   const tb = e.target.closest('[data-toast]');
   if (tb && tb.dataset.toast.startsWith('snooze:')) { snoozeReminders(tb.dataset.toast.slice(7)); return; }
+  const sc = e.target.closest('[data-scat]');
+  if (sc) { setCat(sc.dataset.scat); return; }
+  const sr = e.target.closest('[data-sreset]');
+  if (sr) { resetCategory(sr.dataset.sreset); return; }
   const set = e.target.closest('[data-setting]');
   if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' || k === 'trashDays' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
   const tg = e.target.closest('[data-toggle]');
@@ -365,40 +410,55 @@ document.addEventListener('click', async e => {
 });
 
 /* Réglages : curseur de largeur */
-document.addEventListener('input', e => { if (e.target.id === 'wRange') $('#wv').textContent = e.target.value; });
-document.addEventListener('change', e => { if (e.target.id === 'wRange') setSetting('width', Number(e.target.value)); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'wRange') $('#wv').textContent = e.target.value;
+  else if (e.target.id === 'setQ') setSearch(e.target.value);
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'wRange') setSetting('width', Number(e.target.value));
+});
 
 /* ---------- Glisser-déposer (notes, tâches, Kanban) ---------- */
 initReorder();
 
-/* ---------- Clavier ---------- */
+/* ---------- Clavier (table unique : core/keys.js, aussi affichée dans les paramètres) ---------- */
 const editable = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+const inSettings = () => !!ui.sheet && ui.sheet.type === 'settings';
+const KEY_ACTIONS = {
+  undo: e => (editable(e.target) ? false : undoAction()),
+  redo: e => (editable(e.target) ? false : redoAction()),
+  close: () => {
+    if (inSettings() && document.activeElement?.id === 'setQ' && ui.settingsQ) return setSearch(''); // Échap vide d'abord la recherche
+    if (ui.sheet) closeSheet();
+    else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
+    else return false;
+  },
+  'close-save': () => (ui.sheet ? closeSheet() : false),
+  search: () => {
+    if (inSettings()) { $('#setQ')?.focus(); $('#setQ')?.select(); return; }
+    if (ui.sheet) return false;
+    $('#search').focus(); $('#search').select();
+  },
+  new: () => (ui.sheet ? false : $('#btnAdd').click()),
+  settings: () => $('#btnSettings').click(),
+  'tab-all': () => setTab('all'), 'tab-notes': () => setTab('notes'), 'tab-tasks': () => setTab('tasks'),
+  open: e => (e.target.matches?.('.note, .task') ? e.target.click() : false)
+};
+function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
   trapTab(e);
   if (moveByKeyboard(e)) return;
-  // Annuler / rétablir les actions de liste ; dans un champ de texte, on laisse l'annulation native du texte.
-  const k = e.key.toLowerCase();
-  if (e.ctrlKey && !e.altKey && (k === 'z' || k === 'y') && !editable(e.target)) {
-    e.preventDefault();
-    if (k === 'y' || e.shiftKey) redoAction(); else undoAction();
-    return;
-  }
-  if (e.key === 'Escape') {
-    if (ui.sheet) closeSheet();
-    else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
-  } else if (e.ctrlKey && e.key === 'Enter' && ui.sheet) closeSheet();
-  else if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); }
-  else if (e.ctrlKey && e.key.toLowerCase() === 'n' && !ui.sheet) { e.preventDefault(); $('#btnAdd').click(); }
-  else if (e.ctrlKey && e.key === ',') { e.preventDefault(); $('#btnSettings').click(); }
-  else if (e.ctrlKey && ['1', '2', '3'].includes(e.key) && !ui.sheet) { ui.tab = ['all', 'notes', 'tasks'][Number(e.key) - 1]; ui.tag = null; store.emit(); }
-  else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.note, .task')) { e.preventDefault(); e.target.click(); }
+  if (settingsNavKey(e)) return;
+  const id = shortcutFor(e);
+  if (!id || !KEY_ACTIONS[id]) return;
+  if (KEY_ACTIONS[id](e) !== false) e.preventDefault();
 });
 
 /* ---------- Contrôles statiques ---------- */
 $('#btnPin').onclick = () => setSetting('alwaysOnTop', !store.get().settings.alwaysOnTop);
 $('#btnTpl').innerHTML = ico('tpl');
 $('#btnTpl').onclick = () => openSheet({ type: 'templates' });
-$('#btnSettings').onclick = () => openSheet({ type: 'settings' });
+$('#btnSettings').onclick = () => { ui.settingsQ = ''; openSheet({ type: 'settings' }); };
 $('#btnHide').onclick = () => api.hide();
 $('#btnAdd').onclick = () => {
   if ($('#quick').value.trim()) return quickAdd(true);
@@ -444,6 +504,7 @@ async function boot() {
   $('#btnAdd').innerHTML = ico('plus');
   $('.sicon').innerHTML = ico('search');
 
+  try { ui.settingsCat = validCat(localStorage.getItem(CAT_STORE)); } catch { /* première catégorie */ }
   const [info, appInfo] = await Promise.all([store.load(), api.info().catch(() => null)]);
   await refreshGoogle();
   if (appInfo) setContext({ info: appInfo });

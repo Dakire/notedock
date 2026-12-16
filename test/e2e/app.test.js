@@ -33,7 +33,7 @@ test('docking : collé à gauche, pleine hauteur, puis à droite, puis flottant'
 test('paramètres : largeur appliquée à la fenêtre et mémorisée', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings');
+    await page.click('#btnSettings'); await page.click('[data-scat=window]');
     await page.locator('#wRange').evaluate(el => { el.value = '560'; el.dispatchEvent(new Event('change', { bubbles: true })); });
     await waitFor(async () => near((await bounds(app)).width, 560));
     await waitFor(() => { try { return readData(dir).settings.width === 560; } catch { return false; } });
@@ -43,7 +43,7 @@ test('paramètres : largeur appliquée à la fenêtre et mémorisée', async () 
 test('thème / accent / densité : appliqués au DOM et persistés', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings');
+    await page.click('#btnSettings'); await page.click('[data-scat=appearance]');
     await page.click('[data-setting="theme:light"]');
     await page.click('[data-setting="accent:blue"]');
     await page.click('[data-setting="density:compact"]');
@@ -222,7 +222,7 @@ test('glisser-déposer : réordonner des notes, persisté ; Alt+↓ au clavier',
 test('Google : identifiants invalides refusés, valides -> bouton de connexion ; aucun secret en clair sur disque', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings');
+    await page.click('#btnSettings'); await page.click('[data-scat=google]');
     await page.fill('#gId', 'trop-court'); await page.fill('#gSecret', 'x');
     await page.click('[data-sa2=g-save]');
     await page.locator('#toast', { hasText: 'invalide' }).waitFor();
@@ -290,7 +290,7 @@ test('import Google Keep : notes, listes, étiquettes, corbeille ignorée, doubl
       write('c.json', { title: 'Corbeille', textContent: 'non', isTrashed: true })
     ];
     await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files); // pas de vraie boîte de dialogue
-    await page.click('#btnSettings');
+    await page.click('#btnSettings'); await page.click('[data-scat=data]');
     await page.click('[data-sa2=import-keep]');
     await page.locator('#toast', { hasText: '2 notes importées' }).waitFor();
     await waitFor(() => { try { const d = readData(dir); return d.notes.some(n => n.title === 'Idée Keep' && n.tags.includes('perso') && n.color === 'blue') && d.notes.some(n => n.body === '- [ ] un\n- [x] deux' && n.pinned) && !d.notes.some(n => n.title === 'Corbeille'); } catch { return false; } });
@@ -321,7 +321,7 @@ test('corbeille, archivage et récurrence des tâches', async () => {
     // supprimer -> corbeille -> restaurer
     await card().click(); await page.click('[data-sa=del]');
     await waitFor(async () => readData(dir).trash.length === 1 && readData(dir).tasks.every(x => x.title !== 'Sauvegarde hebdo'));
-    await page.click('#btnSettings'); await page.click('[data-sa2=open-trash]');
+    await page.click('#btnSettings'); await page.click('[data-scat=data]'); await page.click('[data-sa2=open-trash]');
     await page.locator('.contact', { hasText: 'Sauvegarde hebdo' }).locator('[data-tr=restore]').click();
     await waitFor(async () => readData(dir).trash.length === 0 && readData(dir).tasks.some(x => x.title === 'Sauvegarde hebdo'));
   } finally { await closeApp(app); }

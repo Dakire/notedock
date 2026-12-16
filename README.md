@@ -9,8 +9,8 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 |---|---|
 | `Ctrl+Alt+N` | afficher / masquer (global) |
 | `Ctrl+Alt+Q` | capture rapide (global) |
-| `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche / paramètres |
-| `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches |
+| `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche (dans les paramètres : un réglage) / paramètres |
+| `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches (aussi en AZERTY et au pavé numérique) |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
 | `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
 | glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
@@ -20,6 +20,7 @@ Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` pr
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` ``` ```` code, `##` titres, liens.
 
 ## Fonctions détaillées
+- **Paramètres** par catégories (Général, Apparence, Fenêtre & dock, Notes & tâches, Rappels, Google, Données & sauvegardes, Raccourcis, À propos), au clavier (flèches, Début, Fin) ; recherche d'un réglage (`Ctrl+F`) ; aide et valeur par défaut sous chaque réglage ; « Rétablir les valeurs par défaut » par catégorie ; aperçu en direct du thème et de la couleur d'accent. La dernière catégorie ouverte est retenue ; sous 560 px de large, les catégories passent en onglets.
 - **Corbeille** : suppressions récupérables 7 / 30 (défaut) / 90 jours (ou définitives), purge automatique. **Archivage** des notes et des tâches (filtre « Archivées »).
 - **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche, avec notification et report (10 min, 1 h, demain 9 h).
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
