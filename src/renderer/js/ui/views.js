@@ -11,6 +11,7 @@ import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { paintSelection } from './selection.js';
+import { parseSearch, hitRanges, choosesState } from '../core/search.js';
 
 const chip = (act, val, label, on, extra = '', attrs = '') =>
   `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}"${attrs}>${extra}${label}</button>`;
@@ -53,6 +54,30 @@ function draw(state) {
   watchMore();
   hydrateThumbs();
   paintSelection();
+  paintHits();
+}
+
+/** Surligne les mots cherchés dans les titres et le texte des cartes affichées (nœuds texte : aucun HTML injecté). */
+function paintHits() {
+  const words = parseSearch(ui.q).hl;
+  if (!words.length) return;
+  for (const root of $$('#list .note h3, #list .note:not(.locked) .body, #list .ttitle')) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const ranges = hitRanges(node.data, words);
+      for (let i = ranges.length - 1; i >= 0; i--) { // de la fin vers le début : les indices restent justes
+        const [a, b] = ranges[i];
+        const hit = node.splitText(a);
+        hit.splitText(b - a);
+        const mark = document.createElement('mark');
+        mark.className = 'hit';
+        hit.before(mark);
+        mark.append(hit);
+      }
+    }
+  }
 }
 
 /* ---------- Notes ---------- */
@@ -170,7 +195,7 @@ function renderTasks(state) {
   let budget = ui.limit.tasks; // plafond partagé entre les groupes
   const take = a => { const part = a.slice(0, Math.max(0, budget)); budget -= part.length; return part; };
   let html;
-  if (ui.smart === 'open') {
+  if (ui.smart === 'open' && !choosesState(parseSearch(ui.q))) { // « is:terminée » : liste à plat (pas de groupes par statut)
     html = STATUS_LABELS.slice(0, 2).reverse().map(([k, l]) => {
       const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
       return a.length ? `<div class="grp">${l} <b>${a.length}</b></div>${take(a).map(t => taskCard(state, t)).join('')}` : '';

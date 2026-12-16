@@ -28,6 +28,7 @@ import { referencedIds } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
 import { initFileDrop, pickFiles } from './ui/filedrop.js';
 import { initPalette, openPalette, closePalette, paletteOpen, paletteKey } from './ui/palette.js';
+import { SEARCH_HELP } from './core/search.js';
 import { selectClick, toggleCard, clearSelection, hasSelection, selected, bulkClick, bulkTagKey, runBulk } from './ui/selection.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
@@ -623,7 +624,8 @@ $('#btnAdd').onclick = () => {
 };
 $('#quick').onkeydown = e => { if (e.key === 'Enter') quickAdd(e.shiftKey); };
 let searchT;
-$('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim().toLowerCase(); store.emit(); }, 80); };
+$('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim(); store.emit(); }, 80); };
+$('#search').title = `Recherche : ${SEARCH_HELP}`;
 
 /* ---------- Robustesse ---------- */
 window.addEventListener('error', e => { console.error('Erreur renderer:', e.message, e.filename, e.lineno); toast.show('Erreur inattendue (voir le journal)'); });

@@ -5,6 +5,20 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.9
+Recherche avancée.
+- La recherche **ignore les accents** (`ete` trouve « Été ») et accepte des opérateurs, combinables :
+  - `"mot de passe"` (phrase exacte), `-brouillon` (exclure) ;
+  - `tag:reseau` ou `#reseau`, `-#vieux` ;
+  - `is:archivée`, `is:terminée`, `is:ouverte`, `is:épinglée` (ou `archived`, `done`, `open`, `pinned`) et leur négation `-is:…` ;
+  - `due:<7j` (d'ici 7 jours, retards compris), `due:>3j`, `due:auj`, `due:demain`, `due:retard`, `due:aucune`, `due:2026-12-25`.
+  Un opérateur inconnu reste du texte (une adresse `http://…` se cherche normalement). L'aide est dans l'infobulle du champ.
+- `is:archivée`, `is:terminée`, `is:ouverte` **prennent le pas sur la vue** (puce « Archive », période « Actives »…) : `is:archivée facture` depuis la vue Notes montre les notes archivées. Le projet et le tag choisis restent appliqués.
+- **Mots trouvés surlignés** dans les titres et le texte des cartes (texte inversé, lisible sur toutes les couleurs, en clair et en sombre ; couleurs système en contraste élevé). Le surlignage passe par le DOM, aucun HTML n'est injecté. Rien n'est lu dans une note verrouillée, qui reste cherchée par son titre et ses tags.
+- Correction en cours de route : avec `is:terminée` dans la période « Actives », les tâches trouvées étaient filtrées mais pas affichées (groupes « À faire / En cours ») ; la liste est maintenant à plat.
+- Performances : texte replié mémorisé par élément (recalculé seulement s'il change). Première recherche sur 4 000 éléments : 33 ms (24 ms avant, sans repli des accents) ; frappes suivantes plus rapides ; onglets et mémoire inchangés (`scripts/perf.js`).
+- Tests : 179 unitaires, 51 e2e.
+
 ## 0.2.8
 Palette de commandes.
 - **`Ctrl+K`** ouvre une palette au-dessus du panneau : on tape quelques lettres (sans accents ni majuscules), `↑` `↓` pour choisir, `Entrée` pour lancer, `Échap` (ou `Ctrl+K`, ou un clic à côté) pour fermer ; le focus revient où il était.

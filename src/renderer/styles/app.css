@@ -310,6 +310,9 @@ kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16)
 .fd-box{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:22px 18px;border:2px dashed var(--accent);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);font-size:12.5px}
 .fd-box b{font-size:15px}
 .fd-box span{color:var(--muted)}
+/* Recherche : mots trouvés (texte inversé : lisible sur toutes les couleurs de note, en clair et en sombre) */
+mark.hit{background:var(--text);color:var(--bg);border-radius:3px;padding:0 1px}
+@media (forced-colors:active){mark.hit{background:Mark;color:MarkText}}
 /* Palette de commandes (Ctrl+K) */
 #palette{position:fixed;inset:0;z-index:70;display:flex;justify-content:center;align-items:flex-start;padding:48px 10px 10px;background:rgba(0,0,0,.4)}
 #palette[hidden]{display:none}

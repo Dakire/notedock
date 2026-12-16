@@ -1,14 +1,16 @@
 import { addDays, ymd } from './dates.js';
+import { parseSearch, matchSearch, choosesState } from './search.js';
 
-const textOf = o => [o.title, o.locked ? '' : (o.body ?? o.desc), (o.tags || []).join(' '), o.contact ? `${o.contact.name} ${o.contact.email} ${o.contact.org}` : ''].join('\n').toLowerCase();
-export const matchQuery = (o, q) => !q || textOf(o).includes(q);
+/** Requête de recherche (syntaxe : core/search.js). Une note verrouillée n'est cherchée que par son titre et ses tags. */
+export const matchQuery = (o, q, today) => !q || matchSearch(o, parseSearch(q), today);
 
 /** Ordre d'affichage des notes : épinglées d'abord, puis ordre manuel, puis plus récentes. */
 export const compareNotes = (a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order || b.updated - a.updated;
 
 export function visibleNotes(state, ui) {
+  const p = parseSearch(ui.q), own = choosesState(p); // « is:archivée » : l'archive, quelle que soit la vue
   return state.notes
-    .filter(n => n.archived === ui.archive && matchQuery(n, ui.q) && (!ui.tag || n.tags.includes(ui.tag)))
+    .filter(n => (own || n.archived === ui.archive) && matchSearch(n, p) && (!ui.tag || n.tags.includes(ui.tag)))
     .sort(compareNotes);
 }
 
@@ -24,8 +26,10 @@ export const sortTasks = (arr, mode = 'manual') => arr.sort(compareTasks(mode));
 
 export function taskVisible(t, ui, today = new Date()) {
   const inProject = ui.project === 'all' || (ui.project === 'none' ? !t.project : t.project === ui.project);
-  if (!inProject || !matchQuery(t, ui.q)) return false;
+  const p = parseSearch(ui.q);
+  if (!inProject || !matchSearch(t, p, today)) return false;
   if (ui.tag && !t.tags.includes(ui.tag)) return false;
+  if (choosesState(p)) return true; // la requête choisit l'état (is:archivée, is:terminée, is:ouverte) : filtre de période ignoré
   if (t.archived) return ui.view !== 'board' && ui.smart === 'archived';
   if (ui.view === 'board') return true;
   const day = ymd(today), week = ymd(addDays(today, 7));
