@@ -5,6 +5,15 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.13
+Liens entre notes.
+- Écrire **`[[Titre]]`** dans une note crée un lien vers la note de ce titre (sans accents ni casse ; une note active passe avant une archivée). Sur la carte, le lien est cliquable (souris, ou `Tab` puis `Entrée`) ; un lien vers une note absente est en pointillés et **crée la note** au clic (« Annuler » dans le toast, ou `Ctrl+Z`).
+- Section **Liens** dans la fiche d'une note : « Vers » (ses liens, absents en pointillés) et « Depuis » (**rétroliens** : les notes qui pointent vers elle, plus récentes d'abord).
+- Note verrouillée : elle peut être visée par son titre ; ses propres liens n'apparaissent que lorsqu'elle est déverrouillée (lus en mémoire) ; son contenu chiffré n'est jamais lu pour les rétroliens.
+- Sécurité : le texte est découpé autour des `[[…]]` **avant** la mise en forme ; le titre est échappé seul et aucune autre règle (adresse web, gras) ne s'applique à l'intérieur (testé avec du HTML et une adresse dans le titre).
+- Logique dans `core/links.js` (pur). Aucun changement du format de données.
+- Tests : 189 unitaires, 57 e2e. Performances inchangées (aucun coût sans lien ; index des titres fait une fois par rendu sinon).
+
 ## 0.2.12
 Changer le mot de passe d'une note verrouillée.
 - Bouton 🔑 **Changer le mot de passe** dans la fiche d'une note déverrouillée : mot de passe actuel, nouveau (8 caractères minimum), confirmation. Le mot de passe actuel est vérifié sur le contenu enregistré ; la note est rechiffrée (sel et IV neufs) et reste ouverte. `Entrée` valide, Annuler ne change rien.

@@ -12,6 +12,7 @@ import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { paintSelection } from './selection.js';
 import { parseSearch, hitRanges, choosesState } from '../core/search.js';
+import { titleKey } from '../core/links.js';
 
 const chip = (act, val, label, on, extra = '', attrs = '') =>
   `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}"${attrs}>${extra}${label}</button>`;
@@ -55,6 +56,19 @@ function draw(state) {
   hydrateThumbs();
   paintSelection();
   paintHits();
+  paintLinks(state);
+}
+
+/** Liens [[Titre]] des cartes vers une note absente : style « à créer » (index des titres fait une fois par rendu). */
+function paintLinks(state) {
+  const links = $$('#list .wlink');
+  if (!links.length) return;
+  const titles = new Set(state.notes.map(n => titleKey(n.title)));
+  for (const l of links) {
+    const missing = !titles.has(titleKey(l.dataset.title));
+    l.classList.toggle('missing', missing);
+    l.title = missing ? `Créer la note « ${l.dataset.title} »` : `Ouvrir la note « ${l.dataset.title} »`;
+  }
 }
 
 /** Surligne les mots cherchés dans les titres et le texte des cartes affichées (nœuds texte : aucun HTML injecté). */

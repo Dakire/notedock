@@ -20,6 +20,7 @@ import { detach } from './stickies.js';
 import { render } from './views.js';
 import { sheetGone } from '../core/guards.js';
 import { newPasswordError, passwordChangeError } from '../core/vaultpw.js';
+import { outLinks, backlinks } from '../core/links.js';
 
 let draftColor = 'blue';
 let contactSearch = async () => { throw new Error('Recherche de contacts indisponible'); };
@@ -204,6 +205,21 @@ async function unlockGo() {
 const remindRow = o => `<div class="row wrap s-rem"><input type="datetime-local" class="s-in grow" id="sRemind" value="${toLocalInput(o.remindAt)}" aria-label="Rappel à une heure précise" title="Rappel à une heure précise">
     <div class="segb"><button data-rem="1h" title="Dans 1 heure">+1 h</button><button data-rem="tomorrow" title="Demain 9 h">Dem. 9 h</button><button data-rem="x" title="Retirer le rappel" aria-label="Retirer le rappel">✕</button></div></div>`;
 
+/**
+ * Liens [[Titre]] de la note et rétroliens (notes qui pointent vers elle). Masqué s'il n'y a ni l'un ni l'autre.
+ * Note verrouillée ouverte : ses liens sont lus dans le texte déchiffré (en mémoire seulement).
+ */
+function linksSection(n, text) {
+  const notes = store.get().notes;
+  const out = outLinks(notes, { ...n, locked: false, body: text || '' }), back = backlinks(notes, n);
+  if (!out.length && !back.length) return '';
+  const btn = (id, title, extra = '') => `<button type="button" class="wlink${id ? '' : ' missing'}" data-act="open-link"${id ? ` data-id="${esc(id)}"` : ''} data-title="${esc(title)}"${extra}>${esc(title)}</button>`;
+  const row = (label, items) => (items.length ? `<div class="links"><span class="lk">${label}</span>${items.join('')}</div>` : '');
+  return `<div class="lbl">Liens</div>
+  ${row('Vers', out.map(l => btn(l.id, l.title, l.id ? '' : ' title="Note absente : cliquer pour la créer"')))}
+  ${row('Depuis', back.slice(0, 30).map(b => btn(b.id, b.title || 'Note sans titre')))}${back.length > 30 ? `<span class="lk">… et ${back.length - 30} autres</span>` : ''}`;
+}
+
 function noteSheet(n, s = {}) {
   if (s.mode === 'lock' || s.mode === 'repw' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
   const vaulted = n.locked;
@@ -222,6 +238,7 @@ function noteSheet(n, s = {}) {
   <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
   <div class="lbl">Rappel</div>
   ${remindRow(n)}
+  ${linksSection(n, vaulted ? s.plain : n.body)}
   ${contactSection(n)}
   ${attachSection(n)}</div>`;
 }

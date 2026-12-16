@@ -29,6 +29,7 @@ import { archiveItems } from './ui/archive.js';
 import { initFileDrop, pickFiles } from './ui/filedrop.js';
 import { initPalette, openPalette, closePalette, paletteOpen, paletteKey } from './ui/palette.js';
 import { SEARCH_HELP } from './core/search.js';
+import { findByTitle, linkNoteTitle } from './core/links.js';
 import { selectClick, toggleCard, clearSelection, hasSelection, selected, bulkClick, bulkTagKey, runBulk } from './ui/selection.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
@@ -305,6 +306,23 @@ function newNote(open) {
   if (open) openSheet({ type: 'note', id: n.id });
   return n;
 }
+/** Lien [[Titre]] ou rétrolien : ouvre la note visée ; un titre sans note crée la note (annulable). */
+function openLink(id, title) {
+  const st = store.get();
+  let n = id ? st.notes.find(x => x.id === id) : findByTitle(st.notes, title);
+  if (!n) {
+    const t = linkNoteTitle(title);
+    if (!t) return;
+    const fresh = { id: uid(), title: t, body: '', color: COLORS[st.notes.length % COLORS.length], pinned: false, archived: false, tags: [], order: topOrder(st.notes), created: now(), updated: now() };
+    const e = store.record(`Créer « ${t.slice(0, 40)} »`, s => { s.notes.push(fresh); });
+    if (!e) return; // lecture seule
+    n = fresh;
+    toast.show(`Note « ${t.slice(0, 40)} » créée`, { undo: e });
+  }
+  if (ui.sheet) closeSheet();
+  openSheet({ type: 'note', id: n.id });
+}
+
 function newTask() {
   const st = store.get();
   const t = { id: uid(), title: '', desc: '', project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: 0, due: null, tags: [], order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null };
@@ -483,7 +501,7 @@ document.addEventListener('click', async e => {
   // Sélection multiple : Ctrl/Maj+clic, case de la carte, ou tout clic sur une carte tant qu'une sélection existe.
   if (bulkClick(e)) return;
   const scard = e.target.closest('#list .note, #list .task');
-  if (scard && !e.target.closest('a') && (e.target.closest('.selbox') || e.ctrlKey || e.metaKey || e.shiftKey || hasSelection())) { e.preventDefault(); selectClick(scard, e); return; }
+  if (scard && !e.target.closest('a, .wlink') && (e.target.closest('.selbox') || e.ctrlKey || e.metaKey || e.shiftKey || hasSelection())) { e.preventDefault(); selectClick(scard, e); return; }
 
   const dk = e.target.closest('[data-dock]');
   if (dk) { setSetting('dock', dk.dataset.dock); return; }
@@ -506,6 +524,7 @@ document.addEventListener('click', async e => {
     case 'archive': ui.archive = v === '1'; ui.tag = null; store.emit(); break;
     case 'tag': ui.tag = v || null; store.emit(); break;
     case 'open-note': openSheet({ type: 'note', id }); break;
+    case 'open-link': e.preventDefault(); e.stopPropagation(); openLink(id, a.dataset.title); break;
     case 'open-task': openSheet({ type: 'task', id }); break;
     case 'toggle-task': e.stopPropagation(); store.record('Terminer / rouvrir', st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
     case 'start-task': e.stopPropagation(); store.record('Démarrer', st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;

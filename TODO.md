@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.4. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.13. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -39,6 +39,7 @@ Dernière mise à jour : 0.2.4. Les cases cochées sont faites ; le reste attend
   - [ ] 0.2.10 : clic droit sur l'icône de notification → Nouvelle note / Nouvelle tâche / Capture rapide, panneau masqué puis visible ; raccourcis affichés à droite des entrées (et mis à jour après un changement dans les Paramètres).
   - [ ] 0.2.11 : rappel d'une note → vraie notification Windows (mode Ne pas déranger, centre de notifications), report depuis le toast ; données v11 relues par la 0.2.10 (lecture seule attendue).
   - [ ] 0.2.12 : changer le mot de passe d'une vraie note verrouillée synchronisée sur Drive, puis la rouvrir sur un autre PC avec le nouveau.
+  - [ ] 0.2.13 : liens `[[Titre]]` avec un lecteur d'écran (bouton annoncé dans la carte) ; lisibilité du soulignement sur chaque couleur de note, en clair et en sombre.
   - [ ] Paramètres à 300 px et à 175 % : rien ne déborde, bande d'onglets défilable à la molette et au clavier.
   - [ ] Raccourcis globaux : en changer un, vérifier qu'il marche application masquée ; clavier AZERTY (lettres A, Q, Z, W, M avec Ctrl+Alt = AltGr) ; prendre une combinaison déjà tenue par un autre logiciel (ex. un raccourci de Teams) : message et ancien raccourci conservé.
   - [ ] Restaurer une vraie sauvegarde quotidienne, quitter, relancer : données restaurées, copie « avant restauration » présente.
@@ -50,8 +51,9 @@ Dernière mise à jour : 0.2.4. Les cases cochées sont faites ; le reste attend
 ## Limites connues
 - Pièces jointes locales : non synchronisées (Drive/Tasks), absentes des sauvegardes automatiques `data.json` (export `.zip` depuis 0.2.4, ou copier `attachments/`).
 - Import d'une sauvegarde `.zip` : les pièces jointes sont copiées avant la confirmation ; si l'import est refusé, elles restent orphelines puis sont effacées par le nettoyage habituel (7 jours).
+- Liens `[[Titre]]` : renommer une note ne met pas à jour les liens qui la visent (ils deviennent « à créer ») ; pas d'autocomplétion du titre en tapant `[[`.
 - Raccourci global : une combinaison déjà tenue par une autre application n'est détectée qu'au moment de l'enregistrement (Windows ne dit pas laquelle).
-- Note verrouillée : titre et tags en clair ; impossible avec des pièces jointes ; mot de passe oublié = note perdue ; pas de changement de mot de passe direct (déverrouiller, retirer le verrou, reverrouiller).
+- Note verrouillée : titre et tags en clair ; impossible avec des pièces jointes ; mot de passe oublié = note perdue .
 - Agenda : sens unique ; un événement supprimé dans Agenda n'est recréé que si la tâche est modifiée.
 - Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock.
 - Alertes `npm audit` : aucune en production (`npm audit --omit=dev`).

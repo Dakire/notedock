@@ -5,11 +5,24 @@ import { esc } from './util.js';
 
 export const CHECKBOX = /^(\s*)- \[( |x|X)\] ?(.*)$/;
 
+const fmt = s => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  .replace(/(https?:\/\/[^\s<]+?)([.,;:!?)]*)(?=\s|$)/g, '<a href="$1" data-url="$1">$1</a>$2');
+
+// [[Titre]] : lien vers une note (ouvert par main.js, data-act="open-link"). Le texte brut est découpé AUTOUR des liens
+// avant toute mise en forme : le titre est échappé seul et aucune autre règle ne s'applique à l'intérieur.
+const WIKI = /\[\[([^[\]\n]{1,200})\]\]/g;
+const wlink = t => `<button type="button" class="wlink" data-act="open-link" data-title="${esc(t)}" title="Ouvrir la note « ${esc(t)} »">${esc(t)}</button>`;
 function inline(s) {
-  return esc(s)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/(https?:\/\/[^\s<]+?)([.,;:!?)]*)(?=\s|$)/g, '<a href="$1" data-url="$1">$1</a>$2');
+  if (!s.includes('[[')) return fmt(s);
+  let out = '', last = 0;
+  for (const m of s.matchAll(WIKI)) {
+    const t = m[1].trim();
+    out += fmt(s.slice(last, m.index)) + (t ? wlink(t) : fmt(m[0]));
+    last = m.index + m[0].length;
+  }
+  return out + fmt(s.slice(last));
 }
 
 export function renderBody(text) {

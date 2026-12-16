@@ -310,6 +310,12 @@ kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16)
 .fd-box{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:22px 18px;border:2px dashed var(--accent);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);font-size:12.5px}
 .fd-box b{font-size:15px}
 .fd-box span{color:var(--muted)}
+/* Liens [[Titre]] entre notes : soulignés (lisibles sur toutes les couleurs de note) ; note absente : pointillés */
+.wlink{display:inline;padding:0 1px;border:0;border-radius:3px;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.wlink:hover{background:rgba(127,127,127,.2)}
+.wlink.missing{font-weight:400;text-decoration-style:dashed;opacity:.85}
+.links{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:2px 0 6px;font-size:13px}
+.links .lk{color:var(--muted);font-size:12px;min-width:3.5em}
 /* Recherche : mots trouvés (texte inversé : lisible sur toutes les couleurs de note, en clair et en sombre) */
 mark.hit{background:var(--text);color:var(--bg);border-radius:3px;padding:0 1px}
 @media (forced-colors:active){mark.hit{background:Mark;color:MarkText}}
