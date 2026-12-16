@@ -35,7 +35,7 @@ Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` `
 - **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche ou par note (badge ⏰ sur la carte), avec notification et report (10 min, 1 h, demain 9 h).
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
 - **Historique** d'une note : 20 versions conservées, restauration réversible.
-- **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
+- **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe modifiable (🔑 dans la fiche déverrouillée) ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
 - **Post-it** : une note glissée hors du panneau (ou bouton « Détacher en post-it » de la fiche) s'ouvre dans sa propre petite fenêtre, modifiable, colorée, au premier plan (réglable) ; positions mémorisées et post-it rouverts au démarrage. Indisponible pour une note verrouillée.
 - **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON ; incluses dans l'export `.zip`).
 

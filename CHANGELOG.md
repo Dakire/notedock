@@ -5,6 +5,15 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.12
+Changer le mot de passe d'une note verrouillée.
+- Bouton 🔑 **Changer le mot de passe** dans la fiche d'une note déverrouillée : mot de passe actuel, nouveau (8 caractères minimum), confirmation. Le mot de passe actuel est vérifié sur le contenu enregistré ; la note est rechiffrée (sel et IV neufs) et reste ouverte. `Entrée` valide, Annuler ne change rien.
+- Les modifications en attente sont enregistrées avant le changement ; l'ancien contenu chiffré ne reste pas dans la pile d'annulation (`Ctrl+Z` ne peut pas revenir à l'ancien mot de passe).
+- Refus explicites : mot de passe actuel incorrect, confirmation différente, nouveau identique à l'actuel (même comparaison que la dérivation de clé, NFKC).
+- À savoir : les sauvegardes et exports déjà faits gardent l'ancien chiffrement (dit dans le formulaire).
+- Règles des mots de passe dans `core/vaultpw.js` (pur), partagées avec le verrouillage. Aucun nouveau canal : le chiffrement reste dans le processus principal.
+- Tests : 185 unitaires, 55 e2e.
+
 ## 0.2.11
 Rappels sur les notes.
 - Une **note peut avoir un rappel à heure précise**, comme une tâche : champ « Rappel » dans la fiche (date et heure, `+1 h`, `Dem. 9 h`, `✕` pour le retirer). À l'heure dite : notification Windows et toast avec **Reporter 10 min / 1 h / Demain 9 h / OK**, notes et tâches dans le même toast. Une note archivée ne sonne pas ; un rappel manqué depuis plus de 24 h (application fermée) est abandonné, comme pour les tâches.

@@ -38,6 +38,7 @@ Dernière mise à jour : 0.2.4. Les cases cochées sont faites ; le reste attend
   - [ ] 0.2.9 : surlignage lisible sur chaque couleur de note, en clair, en sombre et en contraste élevé Windows ; frappe fluide dans la recherche sur une vraie base de plusieurs milliers d'éléments.
   - [ ] 0.2.10 : clic droit sur l'icône de notification → Nouvelle note / Nouvelle tâche / Capture rapide, panneau masqué puis visible ; raccourcis affichés à droite des entrées (et mis à jour après un changement dans les Paramètres).
   - [ ] 0.2.11 : rappel d'une note → vraie notification Windows (mode Ne pas déranger, centre de notifications), report depuis le toast ; données v11 relues par la 0.2.10 (lecture seule attendue).
+  - [ ] 0.2.12 : changer le mot de passe d'une vraie note verrouillée synchronisée sur Drive, puis la rouvrir sur un autre PC avec le nouveau.
   - [ ] Paramètres à 300 px et à 175 % : rien ne déborde, bande d'onglets défilable à la molette et au clavier.
   - [ ] Raccourcis globaux : en changer un, vérifier qu'il marche application masquée ; clavier AZERTY (lettres A, Q, Z, W, M avec Ctrl+Alt = AltGr) ; prendre une combinaison déjà tenue par un autre logiciel (ex. un raccourci de Teams) : message et ancien raccourci conservé.
   - [ ] Restaurer une vraie sauvegarde quotidienne, quitter, relancer : données restaurées, copie « avant restauration » présente.

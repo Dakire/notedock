@@ -19,6 +19,7 @@ import { listKeys } from './textedit.js';
 import { detach } from './stickies.js';
 import { render } from './views.js';
 import { sheetGone } from '../core/guards.js';
+import { newPasswordError, passwordChangeError } from '../core/vaultpw.js';
 
 let draftColor = 'blue';
 let contactSearch = async () => { throw new Error('Recherche de contacts indisponible'); };
@@ -134,6 +135,16 @@ function vaultForm(n, s) {
     <p class="note-line" id="vErr" role="alert"></p>
     <div class="row"><button class="btn" data-sa="lock-cancel">Annuler</button><span class="grow"></span><button class="btn primary" data-sa="lock-go">Verrouiller</button></div></div>`;
   }
+  if (s.mode === 'repw') {
+    return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Changer le mot de passe" tabindex="-1">${top}
+    <h3>${ico('lock')} Changer le mot de passe</h3>
+    <p class="note-line">La note sera rechiffrée avec le nouveau mot de passe. <b>L’ancien ne l’ouvrira plus</b> (les sauvegardes déjà faites gardent l’ancien).</p>
+    <input class="s-in" id="vPw" type="password" autocomplete="current-password" maxlength="256" placeholder="Mot de passe actuel" aria-label="Mot de passe actuel">
+    <input class="s-in" id="vPw2" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="Nouveau mot de passe (8 caractères minimum)" aria-label="Nouveau mot de passe">
+    <input class="s-in" id="vPw3" type="password" autocomplete="new-password" maxlength="256" placeholder="Confirmer le nouveau mot de passe" aria-label="Confirmer le nouveau mot de passe">
+    <p class="note-line" id="vErr" role="alert"></p>
+    <div class="row"><button class="btn" data-sa="repw-cancel">Annuler</button><span class="grow"></span><button class="btn primary" data-sa="repw-go">Changer</button></div></div>`;
+  }
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Note verrouillée" tabindex="-1">${top}
     <h3>${ico('lock')} ${esc(n.title || 'Note verrouillée')}</h3>
     <p class="note-line">Cette note est chiffrée. Saisissez son mot de passe pour la lire.</p>
@@ -145,8 +156,8 @@ function vaultForm(n, s) {
 async function lockGo() {
   const s = ui.sheet, n = getNote(s.id), a = $('#vPw').value, b = $('#vPw2').value;
   if (n.files && n.files.length) return vaultErr('Retirez d’abord les pièces jointes : elles ne seraient pas chiffrées.');
-  if (a.length < 8) return vaultErr('8 caractères minimum.');
-  if (a !== b) return vaultErr('Les deux mots de passe ne correspondent pas.');
+  const bad = newPasswordError(a, b);
+  if (bad) return vaultErr(bad);
   try {
     const body = n.body;
     const blob = await window.api.vault.encrypt(a, body);
@@ -154,6 +165,33 @@ async function lockGo() {
     store.forgetUndo(s.id); // la pile d'annulation (mémoire) ne doit plus pouvoir réécrire le texte en clair
     s.base = null; clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée');
   } catch (e) { vaultErr(cleanErr(e)); }
+}
+/**
+ * Changement du mot de passe d'une note ouverte : le mot de passe actuel est vérifié sur le contenu enregistré (après
+ * les chiffrements en cours), puis le texte est rechiffré avec le nouveau (sel et IV neufs). L'ancien chiffré ne reste
+ * pas dans la pile d'annulation.
+ */
+async function repwGo() {
+  const s = ui.sheet, cur = $('#vPw').value, a = $('#vPw2').value, b = $('#vPw3').value;
+  const bad = passwordChangeError(cur, a, b);
+  if (bad) return vaultErr(bad);
+  const btn = $('[data-sa="repw-go"]'); if (btn) btn.disabled = true;
+  try {
+    await pendingVault;
+    const n = getNote(s.id);
+    if (!n || !n.locked) throw new Error('Note introuvable');
+    await window.api.vault.decrypt(cur, n.body); // « Mot de passe incorrect » sinon
+    const text = s.plain;
+    const blob = await window.api.vault.encrypt(a, text);
+    if (ui.sheet !== s) return; // fiche fermée entre-temps : rien n'est changé
+    store.mutate(st => { const x = st.notes.find(y => y.id === s.id); if (x && x.locked) { x.body = blob; x.updated = now(); } });
+    store.forgetUndo(s.id);
+    s.pw = a; s.dirty = false; s.mode = null;
+    renderSheet(); toast.show('Mot de passe changé');
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    vaultErr(cleanErr(e)); $('#vPw')?.select();
+  }
 }
 async function unlockGo() {
   const s = ui.sheet, n = getNote(s.id), pw = $('#vPw').value;
@@ -167,12 +205,12 @@ const remindRow = o => `<div class="row wrap s-rem"><input type="datetime-local"
     <div class="segb"><button data-rem="1h" title="Dans 1 heure">+1 h</button><button data-rem="tomorrow" title="Demain 9 h">Dem. 9 h</button><button data-rem="x" title="Retirer le rappel" aria-label="Retirer le rappel">✕</button></div></div>`;
 
 function noteSheet(n, s = {}) {
-  if (s.mode === 'lock' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
+  if (s.mode === 'lock' || s.mode === 'repw' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
   const vaulted = n.locked;
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
     <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
-    ${vaulted ? `<button class="ib on" data-sa="relock" title="Verrouiller maintenant">${ico('lock')}</button><button class="ib" data-sa="unlock-perm" title="Retirer le verrouillage">🔓</button>`
+    ${vaulted ? `<button class="ib on" data-sa="relock" title="Verrouiller maintenant">${ico('lock')}</button><button class="ib" data-sa="repw" title="Changer le mot de passe" aria-label="Changer le mot de passe">🔑</button><button class="ib" data-sa="unlock-perm" title="Retirer le verrouillage">🔓</button>`
     : `<button class="ib" data-sa="sticky" title="Détacher en post-it (ou glisser la carte hors du panneau)">${ico('sticky')}</button><button class="ib" data-sa="lock" title="Verrouiller (chiffrer) la note">${ico('lock')}</button><button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
     <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>`}
     <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
@@ -291,7 +329,7 @@ function wire() {
   }
   const isNote = s.type === 'note';
   if (isNote && !$('.s-body', el)) { // formulaires de verrouillage / déverrouillage
-    const pw = $('#vPw', el), go = () => (s.mode === 'lock' ? lockGo() : unlockGo());
+    const pw = $('#vPw', el), go = () => (s.mode === 'lock' ? lockGo() : s.mode === 'repw' ? repwGo() : unlockGo());
     for (const i of $$('input', el)) i.onkeydown = e => { if (e.key === 'Enter') go(); };
     if (pw) pw.focus();
     return;
@@ -490,6 +528,9 @@ function handleAction(act) {
     if (act === 'lock') { s.mode = 'lock'; renderSheet(); }
     if (act === 'lock-cancel') { s.mode = null; renderSheet(); }
     if (act === 'lock-go') lockGo();
+    if (act === 'repw' && getNote(s.id)?.locked && s.pw) { persistVault(s); s.mode = 'repw'; renderSheet(); } // modifications en attente enregistrées d'abord
+    if (act === 'repw-cancel') { s.mode = null; renderSheet(); }
+    if (act === 'repw-go') repwGo();
     if (act === 'unlock-go') unlockGo();
     if (act === 'relock') { persistVault(s); clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée'); }
     if (act === 'unlock-perm' && window.confirm('Retirer le chiffrement ? Le contenu sera de nouveau stocké en clair (et synchronisé en clair sur Drive).')) {
