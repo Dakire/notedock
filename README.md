@@ -2,13 +2,13 @@
 
 Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (gauche/droite) ou flottant. Local, rapide, sans compte obligatoire.
 
-**Fonctions** : page unifiée (tâches + notes), **post-it** (glisser une note hors du panneau), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON/Markdown · réservation d'espace écran sous Windows (option) · mises à jour automatiques · thèmes clair/sombre/système.
+**Fonctions** : page unifiée (tâches + notes), **post-it** (glisser une note hors du panneau), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON / `.zip` (avec pièces jointes) / Markdown · restauration d'une sauvegarde automatique · réservation d'espace écran sous Windows (option) · mises à jour automatiques · thèmes clair/sombre/système.
 
 ## Utilisation
 | | |
 |---|---|
-| `Ctrl+Alt+N` | afficher / masquer (global) |
-| `Ctrl+Alt+Q` | capture rapide (global) |
+| `Ctrl+Alt+N` | afficher / masquer (global, modifiable dans *Paramètres → Raccourcis*) |
+| `Ctrl+Alt+Q` | capture rapide (global, modifiable) |
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche (dans les paramètres : un réglage) / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches (aussi en AZERTY et au pavé numérique) |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
@@ -21,13 +21,16 @@ Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` `
 
 ## Fonctions détaillées
 - **Paramètres** par catégories (Général, Apparence, Fenêtre & dock, Notes & tâches, Rappels, Google, Données & sauvegardes, Raccourcis, À propos), au clavier (flèches, Début, Fin) ; recherche d'un réglage (`Ctrl+F`) ; aide et valeur par défaut sous chaque réglage ; « Rétablir les valeurs par défaut » par catégorie ; aperçu en direct du thème et de la couleur d'accent. La dernière catégorie ouverte est retenue ; sous 560 px de large, les catégories passent en onglets.
+- **Raccourcis globaux personnalisables** : cliquer sur le raccourci, taper la combinaison (au moins deux touches parmi Ctrl, Alt, Maj, ou Ctrl / Alt + F1 à F12) ; refus d'une combinaison déjà utilisée par NoteDock ; si une autre application la tient déjà, l'ancien raccourci est gardé. Chacun peut être désactivé.
+- **Sauvegardes** (*Paramètres → Données & sauvegardes*) : emplacement, taille et date du dernier enregistrement ; liste des sauvegardes automatiques avec **Restaurer** (confirmation, copie « avant restauration » de l'état actuel, annulable avec `Ctrl+Z`). **Export complet en `.zip`** (option « Inclure les pièces jointes ») : `data.json` + `attachments/`, réimportable tel quel.
+- **Google** : assistant en trois étapes (identifiants, connexion, services) avec l'état de chaque service (Tasks, Agenda, Drive, Contacts).
 - **Corbeille** : suppressions récupérables 7 / 30 (défaut) / 90 jours (ou définitives), purge automatique. **Archivage** des notes et des tâches (filtre « Archivées »).
 - **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche, avec notification et report (10 min, 1 h, demain 9 h).
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
 - **Historique** d'une note : 20 versions conservées, restauration réversible.
 - **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
 - **Post-it** : une note glissée hors du panneau (ou bouton « Détacher en post-it » de la fiche) s'ouvre dans sa propre petite fenêtre, modifiable, colorée, au premier plan (réglable) ; positions mémorisées et post-it rouverts au démarrage. Indisponible pour une note verrouillée.
-- **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON).
+- **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON ; incluses dans l'export `.zip`).
 
 ## Synchronisation Google
 Tâches ↔ Google Tasks, notes ↔ Google Drive (dossier `NoteDock`), échéances → Google Agenda (sens unique, événements « journée entière »), contacts en lecture seule, avec **vos propres identifiants OAuth** (aucun serveur intermédiaire) : voir [docs/google-setup.md](docs/google-setup.md).
@@ -61,13 +64,13 @@ Choix : logique métier pure et testée à part ; `main.js` ne fait que de la d�
 
 ## Fiabilité
 - Écriture **atomique** (tmp + fsync + rename), refus d'écrire du JSON invalide, flush garanti à la fermeture.
-- Sauvegardes : `data.json.bak` (glissante) + 1 copie/jour pendant 14 jours (`backups/`).
+- Sauvegardes : `data.json.bak` (glissante) + 1 copie/jour pendant 14 jours (`backups/`) + les 5 dernières copies « avant restauration ». Restauration depuis les paramètres : le processus principal ne lit qu'un **nom** de sauvegarde validé (jamais un chemin).
 - Fichier corrompu → conservé (`data.corrupt-*.json`) et dernière sauvegarde restaurée avec un bandeau d'information.
 - Données d'une version future → **lecture seule** (jamais écrasées). Schéma versionné (`SCHEMA_VERSION`, `MIGRATIONS`).
 - Les suppressions passent par la corbeille ; les notes gardent un historique de versions.
 - Échec d'écriture → bandeau + ré-essais automatiques. Crash du renderer → rechargement (limité). Journal : menu Paramètres → Journal technique.
 
-Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support/NoteDock/` · Linux `~/.config/NoteDock/` (`data.json`, `backups/`, `attachments/`). Les pièces jointes ne sont pas dans les sauvegardes `data.json` : copiez aussi `attachments/`.
+Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support/NoteDock/` · Linux `~/.config/NoteDock/` (`data.json`, `backups/`, `attachments/`). Les pièces jointes ne sont pas dans les sauvegardes `data.json` : utilisez l'export `.zip` ou copiez aussi `attachments/`.
 
 ## Sécurité
 `contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), notes verrouillées chiffrées en AES-256-GCM (chiffrement dans le processus principal, mot de passe jamais stocké), pièces jointes limitées à des types sûrs (jamais d'exécutable) et vérifiées par leurs octets, navigation / fenêtres / webviews bloqués, IPC limité à notre page et, pour la page principale, à sa fenêtre (les post-it ont un préchargement minimal et ne visent que leur propre note), URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).

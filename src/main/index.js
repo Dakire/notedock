@@ -16,6 +16,7 @@ const { createDriveApi, DRIVE_OPS } = require('./google/drive-api');
 const { createCalendarApi, CAL_OPS } = require('./google/calendar-api');
 const { createUpdater } = require('./updater');
 const { registerIpc } = require('./ipc');
+const { createHotkeys } = require('./hotkeys');
 const { hardenApp } = require('./security');
 
 // --- Configuration d'environnement (tests / CI) : à faire AVANT le verrou d'instance ---
@@ -98,6 +99,8 @@ function boot() {
   const getToken = opts => gAuth.getAccessToken(opts);
   const google = { auth: gAuth, tasks: createTasksApi({ getToken }), people: createPeopleApi({ getToken }), drive: createDriveApi({ getToken }), calendar: createCalendarApi({ getToken }), OPS: GOOGLE_OPS, DRIVE_OPS, CAL_OPS };
 
+  const hotkeys = createHotkeys({ globalShortcut, logger, actions: { show: () => wm.toggle(), quick: () => { wm.show(); send('quick'); } } });
+
   registerIpc({
     attachments: createAttachments({ dir: userData, nativeImage, shell, logger }),
     Notification,
@@ -105,7 +108,7 @@ function boot() {
     onFlushed: () => { if (flushWaiter) flushWaiter(); else if (flushing) finishFlush(); },
     onSettingsSync: s => { if (typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } },
     onDockChanged: () => { if (trayCtl) trayCtl.refresh(); },
-    requestQuit, installUpdate, getWindow: () => wm.win, google, stickies, screen
+    requestQuit, installUpdate, getWindow: () => wm.win, google, stickies, screen, hotkeys
   });
 
   app.on('second-instance', () => wm.show());
@@ -121,9 +124,7 @@ function boot() {
     for (const ev of ['query-session-end', 'session-end']) win.on(ev, () => flushNow(ev));
     for (const ev of ['suspend', 'lock-screen', 'shutdown']) { try { powerMonitor.on(ev, () => flushNow(ev)); } catch { /* événement absent sur cette plateforme */ } }
     try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit }); } catch (e) { logger.warn('zone de notification indisponible', e); }
-    const reg = (accel, fn) => { try { if (!globalShortcut.register(accel, fn)) logger.warn('raccourci déjà utilisé', accel); } catch (e) { logger.warn('raccourci', accel, e); } };
-    reg('CommandOrControl+Alt+N', () => wm.toggle());
-    reg('CommandOrControl+Alt+Q', () => { wm.show(); send('quick'); });
+    hotkeys.apply(hotkeys.fromSettings(saved)); // réglages lus au démarrage ; la page les change par 'shortcuts:set'
     logger.info(`NoteDock ${app.getVersion()} démarré (electron ${process.versions.electron}, ${process.platform})`);
   });
 }

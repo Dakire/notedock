@@ -5,6 +5,16 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.4
+Données, sauvegardes, raccourcis et Google (suite des Paramètres).
+- **Sauvegardes visibles et restaurables** (*Données & sauvegardes*) : emplacement du fichier, taille, date du dernier enregistrement ; liste des sauvegardes (quotidiennes, copie récente, copies « avant restauration ») avec **Restaurer**. Avant de restaurer : confirmation, écriture des dernières modifications, puis copie de l'état actuel dans `backups/avant-restauration-….json` (5 conservées). Restauration annulable (`Ctrl+Z` ou le toast). Nouveaux canaux `backup:list` et `backup:restore` : la page ne transmet qu'un **nom** de sauvegarde, validé par motif strict (jamais un chemin).
+- **Export complet en `.zip`** (option « Inclure les pièces jointes ») : `data.json` + `attachments/`. Écriture ZIP sans dépendance (méthode « stored », CRC-32, noms UTF-8 relatifs uniquement, nombre d'entrées et taille bornés). L'import accepte ce `.zip` et restaure les pièces jointes avec les contrôles habituels (type, taille, empreinte). Canal `file:export-zip` : JSON validé comme une sauvegarde, pièces jointes lues côté main à partir de leurs empreintes.
+- **Raccourcis globaux personnalisables** (*Raccourcis*) : cliquer, taper la combinaison ; refus d'une combinaison trop simple (un seul modificateur volerait `Ctrl+N` à toutes les applications), identique à l'autre raccourci ou à un raccourci du panneau ; une combinaison déjà prise par une autre application est signalée et l'ancien raccourci gardé. Désactivation possible ; raccourcis suspendus pendant la saisie. Canal `shortcuts:set` : format strict vérifié dans le processus principal avant `globalShortcut`.
+- **Google : assistant en trois étapes** (identifiants, connexion, services) ; l'étape en cours est annoncée (`aria-current`) ; état de chaque service : actif, désactivé, autorisation manquante (avec « Autoriser »).
+- Panneau étroit : l'onglet de catégorie choisi reste visible dans la bande (elle revenait au début à chaque rendu).
+- **Format de données v10** : réglages `hotkeyShow` / `hotkeyQuick` (migration depuis la v9 testée).
+- Tests : 157 unitaires, 36 e2e.
+
 ## 0.2.3
 Paramètres refaits.
 - **Catégories** : Général, Apparence, Fenêtre & dock, Notes & tâches, Rappels, Google, Données & sauvegardes, Raccourcis, À propos. Colonne à gauche, ou onglets défilants sous 560 px de large (largeur minimale 300 px vérifiée : rien ne déborde). Navigation au clavier (flèches, Début, Fin ; rôles `tablist` / `tab` / `tabpanel`). La dernière catégorie ouverte est retenue.

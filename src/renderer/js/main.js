@@ -12,8 +12,8 @@ import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault } from './ui/sheet.js';
-import { setContext, updateLine, googleLine, settingsPanelHtml } from './ui/settings.js';
-import { shortcutFor } from './core/keys.js';
+import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel } from './ui/settings.js';
+import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel } from './core/keys.js';
 import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
@@ -87,6 +87,7 @@ function setSetting(key, value) {
   if (key === 'openAtLogin') api.setLogin(value);
   if (key === 'autoUpdate') api.syncSettings({ autoUpdate: value });
   if (key === 'trashDays') purgeTrash();
+  if (key === 'hotkeyShow' || key === 'hotkeyQuick') applyHotkeys();
   if ((key === 'googleTasks' || key === 'googleDrive' || key === 'googleCalendar') && value) syncNow();
   if (key === 'googleCalendar' && !value && gStatus.calendar) runCalendarSync(store, capi, { enabled: false }).catch(e => toast.show(`Agenda : ${cleanErr(e)}`));
 }
@@ -96,6 +97,7 @@ function refreshSettings(focusSel) {
   const top = $('#setPanel')?.scrollTop || 0;
   renderSheet();
   const panel = $('#setPanel'); if (panel) panel.scrollTop = top;
+  $('.scat.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // bande d'onglets (panneau étroit) : l'onglet actif reste visible
   if (focusSel) $(focusSel)?.focus();
 }
 /** Catégorie des paramètres (mémorisée sur cette machine, hors données). */
@@ -105,6 +107,7 @@ function setCat(cat, focus = true) {
   ui.settingsCat = validCat(cat); ui.settingsQ = '';
   try { localStorage.setItem(CAT_STORE, ui.settingsCat); } catch { /* stockage indisponible : sans mémorisation */ }
   refreshSettings(focus ? `[data-scat="${ui.settingsCat}"]` : null);
+  if (ui.settingsCat === 'data') loadDataInfo();
   const p = $('#setPanel'); if (p) p.scrollTop = 0;
 }
 /** Recherche en direct : seul le panneau est redessiné (le champ garde le focus et le curseur). */
@@ -135,6 +138,75 @@ function resetCategory(cat) {
   for (const k of keys) setSetting(k, patch[k]);
   refreshSettings(`[data-sreset="${cat}"]`);
   toast.show(`« ${catLabel(cat)} » : valeurs par défaut rétablies`);
+}
+
+/* ---------- Données : emplacement, sauvegardes, restauration ---------- */
+async function loadDataInfo() {
+  if (!api.backups) return;
+  try { setContext({ data: { ...(await api.backups.list()), loaded: true } }); } catch (e) { console.error('Sauvegardes :', cleanErr(e)); return; }
+  if (ui.sheet && ui.sheet.type === 'settings' && (ui.settingsCat === 'data' || ui.settingsQ)) refreshSettings();
+}
+async function restoreBackup(name) {
+  if (store.isReadOnly()) return toast.show('Lecture seule : restauration impossible');
+  const it = (await api.backups.list()).items.find(x => x.name === name);
+  if (!it) { loadDataInfo(); return toast.show('Cette sauvegarde n’existe plus'); }
+  if (!window.confirm(`Restaurer : ${backupLabel(it)} ?\nVos données actuelles sont d’abord copiées (« Avant restauration »), et vous pourrez annuler juste après.`)) return;
+  await store.flush(); // la copie de sécurité doit contenir les toutes dernières modifications
+  let r;
+  try { r = loadState(await api.backups.restore(name)); } catch (e) { return toast.show(`Restauration impossible : ${cleanErr(e)}`); }
+  if (r.newer) return toast.show('Sauvegarde créée par une version plus récente de NoteDock');
+  const e = store.replaceContent(r.state, 'Restauration');
+  closeSheet();
+  toast.show(`Restauré : ${r.state.notes.length} notes, ${r.state.tasks.length} tâches`, { undo: e });
+}
+
+/* ---------- Raccourcis globaux (personnalisables) ---------- */
+const HK_ID = { hotkeyShow: 'show', hotkeyQuick: 'quick' };
+async function applyHotkeys(h = null) {
+  if (!api.setShortcuts) return null;
+  const s = store.get().settings;
+  let r;
+  try { r = await api.setShortcuts(h || { show: s.hotkeyShow, quick: s.hotkeyQuick }); } catch (e) { console.error('Raccourcis :', cleanErr(e)); return null; }
+  if (!h) { setContext({ hotkeys: r }); if (ui.sheet && ui.sheet.type === 'settings' && !ui.hkRec) refreshSettings(document.activeElement?.dataset?.hk ? `[data-hk="${document.activeElement.dataset.hk}"]` : null); }
+  return r;
+}
+/** Saisie d'un raccourci : les raccourcis globaux sont suspendus le temps de la saisie (sinon ils seraient captés par le système). */
+function startHotkey(key) {
+  ui.hkRec = key; ui.hkMsg = '';
+  applyHotkeys({ show: '', quick: '' });
+  refreshSettings(`[data-hk="${key}"]`);
+}
+function stopHotkey() {
+  const key = ui.hkRec;
+  if (!key) return;
+  ui.hkRec = null; ui.hkMsg = '';
+  applyHotkeys();
+  refreshSettings(`[data-hk="${key}"]`);
+}
+async function setHotkey(key, h) {
+  const prev = store.get().settings[key];
+  ui.hkRec = null; ui.hkMsg = '';
+  store.mutate(st => { st.settings[key] = h; });
+  const r = await applyHotkeys();
+  if (r && r[HK_ID[key]] === 'taken') {
+    store.mutate(st => { st.settings[key] = prev; });
+    await applyHotkeys();
+    toast.show(`${hotkeyLabel(h)} est déjà pris par une autre application : raccourci inchangé`);
+  } else toast.show(`Raccourci enregistré : ${hotkeyLabel(h)}`);
+  refreshSettings(`[data-hk="${key}"]`);
+}
+/** Touche pendant la saisie d'un raccourci. Renvoie true si l'événement est consommé. */
+function hotkeyKey(e) {
+  if (!ui.hkRec) return false;
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'Escape' || e.key === 'Tab') { stopHotkey(); return true; }
+  const r = hotkeyFromEvent(e);
+  if (!r) return true;
+  const key = ui.hkRec;
+  const msg = r.error || hotkeyConflict(r.hotkey, key, store.get().settings);
+  if (msg) { ui.hkMsg = `${msg} · Échap : annuler`; refreshSettings(`[data-hk="${key}"]`); return true; }
+  setHotkey(key, r.hotkey);
+  return true;
 }
 
 /* ---------- Google Tasks ---------- */
@@ -213,6 +285,7 @@ async function syncNow() {
 }
 setInterval(syncNow, 5 * 60 * 1000);
 window.addEventListener('online', () => { syncNow(); });
+window.addEventListener('blur', () => stopHotkey()); // saisie d'un raccourci abandonnée : les raccourcis globaux reviennent
 window.addEventListener('focus', () => { const l = store.get() && store.get().settings.googleLast; if (!l || Date.now() - l > 2 * 60 * 1000) syncNow(); });
 
 /* ---------- Actions de création ---------- */
@@ -292,7 +365,13 @@ const SETTINGS_ACTIONS = {
   'open-templates': () => openSheet({ type: 'templates' }),
   'open-logs': () => api.openLogs(),
   quit: () => api.quit(),
-  async 'export-json'() { await store.flush(); if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(store.get(), null, 2))) toast.show('Export enregistré'); },
+  async 'export-json'() {
+    await store.flush();
+    const st = store.get();
+    if (!ui.exportFiles) { if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(st, null, 2))) toast.show('Export enregistré'); return; }
+    const r = await api.exportZip(`notedock-${stamp()}.zip`, JSON.stringify(st, null, 2), referencedIds(st));
+    if (r) toast.show(`Export enregistré : données et ${r.files} pièce${r.files > 1 ? 's' : ''} jointe${r.files > 1 ? 's' : ''}${r.missing ? ` (${r.missing} introuvable${r.missing > 1 ? 's' : ''} sur le disque)` : ''}`);
+  },
   async 'export-md'() { if (await api.exportFile(`notedock-${stamp()}.md`, toMarkdown(store.get()))) toast.show('Export enregistré'); },
   async 'import-keep'() {
     if (!api.importKeep) return toast.show('Import Keep indisponible dans le navigateur');
@@ -305,16 +384,17 @@ const SETTINGS_ACTIONS = {
     toast.show(`${r.notes.length} note${r.notes.length > 1 ? 's' : ''} importée${r.notes.length > 1 ? 's' : ''} depuis Keep${r.skipped ? ` (${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''})` : ''}`, { undo: e });
   },
   async import() {
-    let text;
-    try { text = await api.importFile(); } catch { return toast.show('Lecture du fichier impossible'); }
-    if (!text) return;
+    let f;
+    try { f = await api.importFile(); } catch (e) { return toast.show(`Lecture du fichier impossible${/archive|zip/i.test(cleanErr(e)) ? ` : ${cleanErr(e)}` : ''}`); }
+    if (!f) return;
+    const extra = f.files || f.failed ? ` · ${f.files} pièce${f.files > 1 ? 's' : ''} jointe${f.files > 1 ? 's' : ''} restaurée${f.files > 1 ? 's' : ''}${f.failed ? `, ${f.failed} refusée${f.failed > 1 ? 's' : ''}` : ''}` : '';
     try {
-      const r = loadState(text);
+      const r = loadState(f.text);
       if (r.newer) return toast.show('Fichier créé par une version plus récente de NoteDock');
       if (!window.confirm(`Remplacer vos données actuelles par ${r.state.notes.length} notes, ${r.state.tasks.length} tâches et ${r.state.projects.length} projets ?\n(Vous pourrez annuler juste après.)`)) return;
       const e = store.replaceContent(r.state, 'Import de sauvegarde');
       closeSheet();
-      toast.show('Import terminé', { undo: e });
+      toast.show(`Import terminé${extra}`, { undo: e });
     } catch { toast.show('Fichier invalide : import annulé'); }
   }
 };
@@ -365,6 +445,13 @@ document.addEventListener('click', async e => {
   if (ur) { e.stopPropagation(); if (ur.dataset.sa === 'undo') undoAction(ur.dataset.undo ? Number(ur.dataset.undo) : null); else redoAction(); return; }
   const tb = e.target.closest('[data-toast]');
   if (tb && tb.dataset.toast.startsWith('snooze:')) { snoozeReminders(tb.dataset.toast.slice(7)); return; }
+  if (ui.hkRec && !e.target.closest(`[data-hk="${ui.hkRec}"]`)) stopHotkey(); // clic ailleurs : saisie abandonnée
+  const hk = e.target.closest('[data-hk]');
+  if (hk) { if (ui.hkRec === hk.dataset.hk) stopHotkey(); else startHotkey(hk.dataset.hk); return; }
+  const hko = e.target.closest('[data-hkoff]');
+  if (hko) { setSetting(hko.dataset.hkoff, ''); refreshSettings(`[data-hk="${hko.dataset.hkoff}"]`); return; }
+  const rs = e.target.closest('[data-restore]');
+  if (rs) { try { await restoreBackup(rs.dataset.restore); } catch (err) { toast.show(`Restauration impossible : ${cleanErr(err)}`); } return; }
   const sc = e.target.closest('[data-scat]');
   if (sc) { setCat(sc.dataset.scat); return; }
   const sr = e.target.closest('[data-sreset]');
@@ -416,6 +503,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'wRange') setSetting('width', Number(e.target.value));
+  else if (e.target.id === 'expFiles') { ui.exportFiles = e.target.checked; refreshSettings('#expFiles'); }
 });
 
 /* ---------- Glisser-déposer (notes, tâches, Kanban) ---------- */
@@ -446,6 +534,7 @@ const KEY_ACTIONS = {
 };
 function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
+  if (hotkeyKey(e)) return;
   trapTab(e);
   if (moveByKeyboard(e)) return;
   if (settingsNavKey(e)) return;
@@ -458,7 +547,7 @@ document.addEventListener('keydown', e => {
 $('#btnPin').onclick = () => setSetting('alwaysOnTop', !store.get().settings.alwaysOnTop);
 $('#btnTpl').innerHTML = ico('tpl');
 $('#btnTpl').onclick = () => openSheet({ type: 'templates' });
-$('#btnSettings').onclick = () => { ui.settingsQ = ''; openSheet({ type: 'settings' }); };
+$('#btnSettings').onclick = () => { ui.settingsQ = ''; ui.hkRec = null; openSheet({ type: 'settings' }); loadDataInfo(); };
 $('#btnHide').onclick = () => api.hide();
 $('#btnAdd').onclick = () => {
   if ($('#quick').value.trim()) return quickAdd(true);
@@ -515,6 +604,7 @@ async function boot() {
   applyAppearance();
   applyWin();
   api.syncSettings({ autoUpdate: store.get().settings.autoUpdate });
+  applyHotkeys(); // état réel des raccourcis globaux (un autre logiciel a pu les prendre)
   store.onRender(render);
   store.onRender(() => { dropGoneSheet(); }); // fiche dont l'élément a été supprimé ailleurs (synchro, post-it)
   render(store.get());

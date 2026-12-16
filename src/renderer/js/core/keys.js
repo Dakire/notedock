@@ -53,3 +53,53 @@ export function shortcutFor(e) {
   for (const s of SHORTCUTS) if (s.where !== 'global' && s.keys.some(k => comboMatches(e, k))) return s.id;
   return null;
 }
+
+/* ---------- Raccourcis globaux personnalisables ---------- */
+// Format stocké : « Ctrl+Alt+N » (Ctrl, Alt, Shift dans cet ordre ; touche A-Z, 0-9, F1-F12, Space) ; '' = désactivé.
+// Même règle que src/main/hotkeys.js (vérifié par un test commun).
+const HOTKEY_RE = /^(Ctrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F[1-9]|F1[0-2]|Space)$/;
+export const HOTKEY_DEFAULTS = Object.freeze({ hotkeyShow: 'Ctrl+Alt+N', hotkeyQuick: 'Ctrl+Alt+Q' });
+export const HOTKEY_LABELS = { hotkeyShow: 'Afficher / masquer NoteDock', hotkeyQuick: 'Capture rapide' };
+
+/** Au moins Ctrl ou Alt ; pour une lettre, un chiffre ou Espace, au moins deux modificateurs. */
+export function validHotkey(h) {
+  if (h === '') return true;
+  if (typeof h !== 'string' || h.length > 30) return false;
+  const m = HOTKEY_RE.exec(h);
+  if (!m || !(m[1] || m[2])) return false;
+  return /^F\d/.test(m[4]) || [m[1], m[2], m[3]].filter(Boolean).length >= 2;
+}
+
+/**
+ * Combinaison saisie au clavier -> { hotkey } ou { error } ; null tant que seul un modificateur est enfoncé.
+ * Lettres : la lettre affichée par le clavier (e.key) quand c'est une lettre simple, sinon la touche physique
+ * (Ctrl+Alt = AltGr sous Windows : e.key vaut « € » pour E). Chiffres : la touche physique (AZERTY).
+ */
+export function hotkeyFromEvent(e) {
+  if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return null;
+  const code = String(e.code || '');
+  let key = null;
+  if (/^[a-z]$/i.test(e.key || '')) key = e.key.toUpperCase();
+  else if (/^Key[A-Z]$/.test(code)) key = code.slice(3);
+  else if (/^(Digit|Numpad)\d$/.test(code)) key = code.slice(-1);
+  else if (/^F([1-9]|1[0-2])$/.test(e.key || '')) key = e.key;
+  else if (e.key === ' ' || code === 'Space') key = 'Space';
+  if (!key) return { error: 'Touche non prise en charge : lettre, chiffre, F1 à F12 ou Espace' };
+  const h = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', key].filter(Boolean).join('+');
+  if (!validHotkey(h)) return { error: 'Ajoutez des touches : au moins deux parmi Ctrl, Alt, Maj (ou Ctrl / Alt avec F1 à F12)' };
+  return { hotkey: h };
+}
+
+/** Libellé affiché : « Ctrl+Maj+K », « Ctrl+Alt+Espace », « Désactivé ». */
+export const hotkeyLabel = h => (h ? h.replace('Shift', 'Maj').replace('Space', 'Espace') : 'Désactivé');
+
+/**
+ * Conflit avec l'autre raccourci global ou avec un raccourci du panneau (qui ne marcherait plus dans NoteDock).
+ * `settings` : réglages actuels ; `key` : 'hotkeyShow' | 'hotkeyQuick'. Renvoie un message, ou '' sans conflit.
+ */
+export function hotkeyConflict(h, key, settings) {
+  if (!h) return '';
+  for (const other of Object.keys(HOTKEY_DEFAULTS)) if (other !== key && settings[other] === h) return `Déjà utilisé par « ${HOTKEY_LABELS[other]} »`;
+  const same = SHORTCUTS.find(s => s.where !== 'global' && s.keys.some(k => k === hotkeyLabel(h)));
+  return same ? `Déjà utilisé dans NoteDock : « ${same.label} »` : '';
+}

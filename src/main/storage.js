@@ -12,12 +12,17 @@ const TRANSIENT = new Set(['EPERM', 'EBUSY', 'EACCES']);
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 const dayStamp = ms => new Date(ms).toISOString().slice(0, 10);
+const KEEP_PRE = 5; // copies « avant restauration » conservées
+const DAILY_RE = /^data-\d{4}-\d{2}-\d{2}\.json$/;
+const PRE_RE = /^avant-restauration-\d{8}-\d{6}\.json$/;
+const preStamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
 /**
  * Persistance JSON fiable :
  *  - écriture atomique (tmp + fsync + rename) : jamais de fichier à moitié écrit ;
  *  - refuse d'écrire du JSON invalide ;
- *  - sauvegardes : data.json.bak (glissante) + backups/data-YYYY-MM-DD.json (1/jour, 14 jours) ;
+ *  - sauvegardes : data.json.bak (glissante) + backups/data-YYYY-MM-DD.json (1/jour, 14 jours)
+ *    + backups/avant-restauration-AAAAMMJJ-HHMMSS.json (5 dernières, faites avant chaque restauration) ;
  *  - à la lecture, un fichier corrompu est mis de côté (jamais supprimé) et on restaure la sauvegarde la plus récente valide.
  */
 function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, sleep = pause } = {}) {
@@ -35,8 +40,52 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     try { const t = fs.readFileSync(p, 'utf8'); return isValid(t) ? t : null; } catch { return null; }
   };
   const backupFiles = () => {
-    try { return fs.readdirSync(backups).filter(f => /^data-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse(); } catch { return []; }
+    try { return fs.readdirSync(backups).filter(f => DAILY_RE.test(f)).sort().reverse(); } catch { return []; }
   };
+  const preFiles = () => { try { return fs.readdirSync(backups).filter(f => PRE_RE.test(f)).sort().reverse(); } catch { return []; } };
+  const statOf = async p => { try { const s = await fsp.stat(p); return { size: s.size, mtime: s.mtimeMs }; } catch { return null; } };
+
+  /**
+   * État des données pour les paramètres : fichier, taille, dernière écriture, sauvegardes disponibles
+   * (quotidiennes, copie glissante « .bak », copies faites avant une restauration). Rien d'autre n'est listé.
+   */
+  async function info() {
+    const main = await statOf(file);
+    const items = [];
+    const add = async (name, kind, p) => { const s = await statOf(p); if (s) items.push({ name, kind, ...s }); };
+    for (const f of backupFiles()) await add(f, 'daily', path.join(backups, f));
+    await add('data.json.bak', 'rolling', bak);
+    for (const f of preFiles()) await add(f, 'pre', path.join(backups, f));
+    items.sort((a, b) => b.mtime - a.mtime);
+    return { file, size: main ? main.size : 0, saved: main ? main.mtime : 0, items };
+  }
+
+  /** Chemin d'une sauvegarde à partir de son NOM seul (motifs stricts : jamais un chemin arbitraire). */
+  const backupPath = name => {
+    if (typeof name !== 'string') return null;
+    if (name === 'data.json.bak') return bak;
+    if (DAILY_RE.test(name) || PRE_RE.test(name)) return path.join(backups, name);
+    return null;
+  };
+
+  /**
+   * Lit une sauvegarde pour la restaurer. Copie d'abord le data.json actuel (backups/avant-restauration-….json),
+   * pour pouvoir revenir en arrière même après avoir quitté l'application. Rejette si le fichier est invalide.
+   */
+  async function readBackup(name) {
+    const p = backupPath(name);
+    if (!p) throw new Error('Sauvegarde inconnue');
+    const s = await statOf(p);
+    if (!s) throw new Error('Sauvegarde introuvable');
+    if (s.size > MAX_BYTES) throw new Error('Sauvegarde trop volumineuse');
+    const text = await fsp.readFile(p, 'utf8');
+    if (!isValid(text)) throw new Error('Sauvegarde illisible');
+    await queue; // aucune écriture en cours pendant la copie
+    await fsp.mkdir(backups, { recursive: true });
+    try { await fsp.copyFile(file, path.join(backups, `avant-restauration-${preStamp(now())}.json`)); } catch (e) { if (e.code !== 'ENOENT') throw new Error('Copie de l’état actuel impossible : restauration annulée'); }
+    for (const old of preFiles().slice(KEEP_PRE)) await fsp.rm(path.join(backups, old), { force: true });
+    return text;
+  }
 
   /** -> { text: string|null, source: 'main'|'bak'|'daily:<file>'|null, recovered: boolean } */
   function load() {
@@ -107,7 +156,7 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     return run;
   }
 
-  return { file, dir, load, save, isValid, MAX_BYTES };
+  return { file, dir, load, save, isValid, info, readBackup, MAX_BYTES };
 }
 
 module.exports = { createStorage, MAX_BYTES };

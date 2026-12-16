@@ -82,6 +82,20 @@ function createAttachments({ dir, nativeImage, shell, logger }) {
       if (err) throw new Error(err);
     },
     reveal(id) { shell.showItemInFolder(fileOf(id)); },
+    /** Fichiers à exporter : { files: [{ name: '<id>.<ext>', data }], missing } (identifiants invalides ignorés). */
+    async collect(ids) {
+      const want = new Set((Array.isArray(ids) ? ids : []).filter(x => typeof x === 'string' && ID.test(x)));
+      let names = [];
+      try { names = await fs.promises.readdir(root); } catch { /* aucun fichier */ }
+      const files = [];
+      for (const f of names) {
+        const [id, ext] = f.split('.');
+        if (!want.has(id) || !ALLOWED.includes(ext) || f !== `${id}.${ext}`) continue;
+        want.delete(id);
+        files.push({ name: f, data: await fs.promises.readFile(path.join(root, f)) });
+      }
+      return { files, missing: want.size };
+    },
     /** Supprime les fichiers non référencés et plus vieux que `graceMs` (le temps qu'une référence soit enregistrée). */
     gc(referenced, graceMs = 7 * 24 * 3600 * 1000, now = Date.now()) {
       if (!Array.isArray(referenced)) return 0; // liste invalide : on ne supprime rien

@@ -1,5 +1,6 @@
 // Structure des paramètres (pure) : catégories, réglages rangés par catégorie, recherche, valeurs par défaut.
 import { DEFAULT_SETTINGS } from './schema.js';
+import { hotkeyLabel } from './keys.js';
 
 /** [id, libellé] dans l'ordre de la navigation. */
 export const CATS = [
@@ -16,7 +17,8 @@ export const CAT_KEYS = {
   window: ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'],
   items: ['taskSort'],
   reminders: ['reminders'],
-  data: ['trashDays']
+  data: ['trashDays'],
+  shortcuts: ['hotkeyShow', 'hotkeyQuick']
 };
 
 /** Libellés des valeurs (pour « Par défaut : … » et les contrôles segmentés). */
@@ -36,6 +38,7 @@ export function defaultLabel(key) {
   const d = DEFAULT_SETTINGS[key];
   if (key === 'accent') return accentLabel(d);
   if (key === 'width') return `${d} px`;
+  if (key.startsWith('hotkey')) return hotkeyLabel(d);
   if (CHOICES[key]) return (CHOICES[key].find(([v]) => v === d) || [d, String(d)])[1];
   if (typeof d === 'boolean') return d ? 'activé' : 'désactivé';
   return String(d);

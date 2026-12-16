@@ -2,13 +2,16 @@
 const fs = require('fs');
 const path = require('path');
 const { isTrustedSender } = require('./security');
-const { readZip } = require('./zip');
+const { readZip, writeZip } = require('./zip');
+const { validHotkey } = require('./hotkeys');
 const vault = require('./vault');
 const dockGeo = require('./dock');
 
 const KEEP_ZIP_MAX = 1024 * 1024 * 1024; // archive Takeout lue en mémoire : au-delà, importer les .json extraits
 const NOTE_COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 const TITLE_MAX = 300, BODY_MAX = 100000;
+const EXPORT_IDS_MAX = 50000;
+const ATTACH_ENTRY = /^attachments\/[0-9a-f]{64}\.[a-z0-9]{2,4}$/;
 
 /** Exécute les tâches lourdes une à une (scrypt réserve jusqu'à 128 Mo : jamais plusieurs en parallèle). */
 function serial() {
@@ -20,7 +23,7 @@ function serial() {
  * Enregistre tous les canaux IPC. Les canaux de la page principale sont refusés s'ils ne viennent pas de NOTRE page
  * ET de la fenêtre principale (un post-it, même chargé depuis notre dossier, n'y a pas accès).
  */
-function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google, stickies = null, screen = null, onSettingsSync = () => {}, onDockChanged = () => {} }) {
+function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad, onFlushed, requestQuit, installUpdate, getWindow, google, stickies = null, screen = null, hotkeys = null, onSettingsSync = () => {}, onDockChanged = () => {} }) {
   const ourPage = ev => !!(ev.senderFrame && isTrustedSender(ev.senderFrame.url, rendererDir));
   const mainWindow = ev => { const w = getWindow && getWindow(); return !!(w && !w.isDestroyed() && ev.sender === w.webContents); };
   const trusted = ev => ourPage(ev) && mainWindow(ev);
@@ -135,11 +138,51 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     }
     return texts;
   });
+  // Export complet : data.json + attachments/<empreinte>.<ext> dans un .zip. Le JSON est validé comme pour data:save ;
+  // les pièces jointes sont lues côté main à partir de leurs empreintes (jamais un chemin venu de la page).
+  handle('file:export-zip', async (_e, name, json, ids) => {
+    if (typeof json !== 'string' || json.length > storage.MAX_BYTES || !storage.isValid(json)) throw new Error('Contenu invalide');
+    if (!Array.isArray(ids) || ids.length > EXPORT_IDS_MAX) throw new Error('Liste de pièces jointes invalide');
+    const { files, missing } = await attachments.collect(ids);
+    const zip = writeZip([{ name: 'data.json', data: Buffer.from(json, 'utf8') }, ...files.map(f => ({ name: `attachments/${f.name}`, data: f.data }))]);
+    const r = await dialog.showSaveDialog(getWindow(), { defaultPath: safeName(name, 'notedock.zip').replace(/(\.zip)?$/i, '.zip'), filters: [{ name: 'Archive ZIP', extensions: ['zip'] }] });
+    if (r.canceled || !r.filePath) return null;
+    await fs.promises.writeFile(r.filePath, zip);
+    return { files: files.length, missing };
+  });
+  // Import d'une sauvegarde : .json, ou .zip produit par l'export complet (data.json + pièces jointes).
+  // Les pièces jointes passent par attachments.add (mêmes contrôles qu'un ajout : type, taille, empreinte) ;
+  // si l'import est ensuite refusé, les fichiers non référencés sont nettoyés par le ramasse-miettes habituel.
   handle('file:import', async () => {
-    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json'] }] });
+    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json', 'zip'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
-    if ((await fs.promises.stat(r.filePaths[0])).size > storage.MAX_BYTES) throw new Error('Fichier trop volumineux');
-    return fs.promises.readFile(r.filePaths[0], 'utf8');
+    const f = r.filePaths[0], { size } = await fs.promises.stat(f);
+    if (!/\.zip$/i.test(f)) {
+      if (size > storage.MAX_BYTES) throw new Error('Fichier trop volumineux');
+      return { text: await fs.promises.readFile(f, 'utf8'), files: 0, failed: 0 };
+    }
+    if (size > KEEP_ZIP_MAX) throw new Error('Archive trop volumineuse');
+    const entries = readZip(await fs.promises.readFile(f), {
+      filter: n => n === 'data.json' || ATTACH_ENTRY.test(n),
+      limits: { entries: EXPORT_IDS_MAX + 1, perEntry: Math.max(storage.MAX_BYTES, attachments.MAX_FILE), total: 1200 * 1024 * 1024 }
+    });
+    const data = entries.find(e => e.name === 'data.json');
+    if (!data) throw new Error('Archive sans data.json : ce n’est pas une sauvegarde NoteDock');
+    let files = 0, failed = 0;
+    for (const e of entries) {
+      if (e === data) continue;
+      try { attachments.add(path.basename(e.name), e.data); files++; } catch { failed++; }
+    }
+    return { text: data.data.toString('utf8'), files, failed };
+  });
+  // Sauvegardes : liste (noms, dates, tailles) et lecture pour restauration, par NOM validé dans storage.
+  handle('backup:list', () => storage.info());
+  handle('backup:restore', (_e, name) => storage.readBackup(name));
+  // Raccourcis globaux : chaque valeur est validée ici (format strict) avant d'atteindre globalShortcut.
+  handle('shortcuts:set', (_e, h) => {
+    if (!hotkeys) throw new Error('Raccourcis indisponibles');
+    if (!h || typeof h !== 'object' || !validHotkey(h.show) || !validHotkey(h.quick)) throw new Error('Raccourci invalide');
+    return hotkeys.apply({ show: h.show, quick: h.quick });
   });
 
   handle('update:status', () => updater.getStatus());
