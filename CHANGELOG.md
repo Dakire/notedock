@@ -5,6 +5,15 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.8
+Palette de commandes.
+- **`Ctrl+K`** ouvre une palette au-dessus du panneau : on tape quelques lettres (sans accents ni majuscules), `↑` `↓` pour choisir, `Entrée` pour lancer, `Échap` (ou `Ctrl+K`, ou un clic à côté) pour fermer ; le focus revient où il était.
+- **Commandes** : nouvelle note / tâche, rechercher, onglets, notes ou tâches archivées, tâches du jour, Kanban, annuler / rétablir, corbeille, modèles, thème, ancrage, premier plan, synchroniser Google, exporter, importer des fichiers, masquer, et chaque catégorie des paramètres. Les raccourcis existants sont affichés à côté.
+- **Notes et tâches** : les titres qui correspondent passent d'abord, puis le début du texte ; éléments archivés et terminés en dernier, signalés. Une note verrouillée n'est cherchée que par son titre (rien de son contenu chiffré n'est lu ni affiché).
+- Accessibilité : dialogue modal, champ `combobox` relié à une liste `listbox` (`aria-activedescendant`), groupes annoncés, `Tab` gardé dans la palette, contrastes vérifiés en clair et en sombre, mode contraste élevé.
+- Correction en cours de route : un pointeur immobile sous la palette choisissait une ligne à l'ouverture (Chromium envoie un `mousemove` quand le contenu change sous la souris) ; seul un vrai déplacement compte.
+- Tests : 174 unitaires, 49 e2e.
+
 ## 0.2.7
 Déposer des fichiers sur le panneau.
 - **Glisser des fichiers depuis l'Explorateur** sur le panneau (calque plein panneau pendant le survol) :

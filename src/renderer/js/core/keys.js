@@ -12,6 +12,7 @@ export const SHORTCUTS = [
   { id: 'new', keys: ['Ctrl+N'], label: 'Nouvelle note / tâche', where: 'app' },
   { id: 'search', keys: ['Ctrl+F'], label: 'Rechercher (dans les paramètres : un réglage)', where: 'app' },
   { id: 'settings', keys: ['Ctrl+,'], label: 'Paramètres', where: 'app' },
+  { id: 'palette', keys: ['Ctrl+K'], label: 'Palette de commandes (actions, notes, tâches)', where: 'app' },
   { id: 'tab-all', keys: ['Ctrl+1'], label: 'Onglet Tout', where: 'app' },
   { id: 'tab-notes', keys: ['Ctrl+2'], label: 'Onglet Notes', where: 'app' },
   { id: 'tab-tasks', keys: ['Ctrl+3'], label: 'Onglet Tâches', where: 'app' },

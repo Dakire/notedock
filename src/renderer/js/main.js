@@ -27,6 +27,7 @@ import { purgeExpired } from './core/trash.js';
 import { referencedIds } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
 import { initFileDrop, pickFiles } from './ui/filedrop.js';
+import { initPalette, openPalette, closePalette, paletteOpen, paletteKey } from './ui/palette.js';
 import { selectClick, toggleCard, clearSelection, hasSelection, selected, bulkClick, bulkTagKey, runBulk } from './ui/selection.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
@@ -546,6 +547,7 @@ const KEY_ACTIONS = {
   'tab-all': () => setTab('all'), 'tab-notes': () => setTab('notes'), 'tab-tasks': () => setTab('tasks'),
   open: e => (e.target.matches?.('.note, .task') ? e.target.click() : false),
   archive: e => archiveCard(e.target),
+  palette: () => { if (ui.hkRec) return false; openPalette(); },
   select: e => (e.target.matches?.('#list .note, #list .task') && !ui.sheet ? toggleCard(e.target) : false)
 };
 /** Touche E sur une carte : archive (ou désarchive dans l'archive) ; le focus passe à la carte voisine. */
@@ -563,6 +565,8 @@ function archiveCard(card) {
 function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
   if (hotkeyKey(e)) return;
+  if (paletteKey(e)) return;
+  if (paletteOpen()) { if (shortcutFor(e) === 'palette') { e.preventDefault(); closePalette(); } return; } // seule la saisie passe
   if (bulkTagKey(e)) return;
   trapTab(e);
   if (moveByKeyboard(e)) return;
@@ -570,6 +574,40 @@ document.addEventListener('keydown', e => {
   const id = shortcutFor(e);
   if (!id || !KEY_ACTIONS[id]) return;
   if (KEY_ACTIONS[id](e) !== false) e.preventDefault();
+});
+
+/* ---------- Palette de commandes (Ctrl+K) : actions de core/commands.js ---------- */
+const showView = patch => { if (ui.sheet) closeSheet(); Object.assign(ui, { tag: null }, patch); store.emit(); };
+const COMMAND_ACTIONS = {
+  'new-note': () => { if (ui.sheet) closeSheet(); newNote(true); },
+  'new-task': () => { if (ui.sheet) closeSheet(); newTask(); },
+  search: () => { if (ui.sheet) closeSheet(); $('#search').focus(); $('#search').select(); },
+  'tab-all': () => showView({ tab: 'all' }), 'tab-notes': () => showView({ tab: 'notes' }), 'tab-tasks': () => showView({ tab: 'tasks' }),
+  'notes-archive': () => showView({ tab: 'notes', archive: true }),
+  'tasks-archive': () => showView({ tab: 'tasks', view: 'list', smart: 'archived' }),
+  'tasks-today': () => showView({ tab: 'tasks', view: 'list', smart: 'today' }),
+  board: () => showView({ tab: 'tasks', view: ui.tab === 'tasks' && ui.view === 'board' ? 'list' : 'board' }),
+  undo: () => undoAction(), redo: () => redoAction(),
+  trash: () => { if (ui.sheet) closeSheet(); openSheet({ type: 'trash' }); },
+  templates: () => { if (ui.sheet) closeSheet(); openSheet({ type: 'templates' }); },
+  'theme-light': () => setSetting('theme', 'light'), 'theme-dark': () => setSetting('theme', 'dark'), 'theme-system': () => setSetting('theme', 'system'),
+  'dock-left': () => setSetting('dock', 'left'), 'dock-right': () => setSetting('dock', 'right'), 'dock-float': () => setSetting('dock', 'float'),
+  'on-top': () => { const on = !store.get().settings.alwaysOnTop; setSetting('alwaysOnTop', on); toast.show(on ? 'Toujours au premier plan' : 'Premier plan désactivé'); },
+  sync: () => { if (!gStatus.connected) return toast.show('Google n’est pas connecté : Paramètres → Google'); toast.show('Synchronisation…'); syncNow(); },
+  export: () => openSettingsAt('data'),
+  'import-files': () => { if (ui.sheet) closeSheet(); pickFiles(api); },
+  hide: () => api.hide(),
+  settings: () => { if (ui.sheet) closeSheet(); $('#btnSettings').click(); }
+};
+function openSettingsAt(cat) {
+  if (ui.sheet) closeSheet();
+  $('#btnSettings').click();
+  setCat(cat);
+}
+initPalette(r => {
+  if (r.type === 'open') { if (ui.sheet) closeSheet(); openSheet({ type: r.kind, id: r.id }); return; }
+  if (r.id.startsWith('settings:')) return openSettingsAt(r.id.slice(9));
+  try { COMMAND_ACTIONS[r.id]?.(); } catch (e) { toast.show(`Action impossible : ${cleanErr(e)}`); }
 });
 
 /* ---------- Contrôles statiques ---------- */
