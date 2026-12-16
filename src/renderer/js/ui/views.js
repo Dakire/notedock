@@ -10,6 +10,7 @@ const NOTE_PAGE = 100, TASK_PAGE = 200; // rendu par tranches : DOM, mémoire et
 import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
+import { paintSelection } from './selection.js';
 
 const chip = (act, val, label, on, extra = '', attrs = '') =>
   `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}"${attrs}>${extra}${label}</button>`;
@@ -29,7 +30,7 @@ export function render(state) {
 let viewKey = '';
 function draw(state) {
   const key = [ui.tab, ui.q, ui.tag, ui.archive, ui.project, ui.smart, ui.view].join('|');
-  if (key !== viewKey) { viewKey = key; ui.limit.notes = NOTE_PAGE; ui.limit.tasks = TASK_PAGE; $('#list').scrollTop = 0; }
+  if (key !== viewKey) { viewKey = key; ui.limit.notes = NOTE_PAGE; ui.limit.tasks = TASK_PAGE; $('#list').scrollTop = 0; ui.sel = { kind: null, ids: [], anchor: null }; ui.selTags = false; }
   $$('.tab').forEach(b => { const on = b.dataset.tab === ui.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('#cNotes').textContent = activeNoteCount(state);
   $('#cTasks').textContent = openTaskCount(state);
@@ -51,9 +52,12 @@ function draw(state) {
   markLong();
   watchMore();
   hydrateThumbs();
+  paintSelection();
 }
 
 /* ---------- Notes ---------- */
+// Case de sélection (souris) ; au clavier : touche X sur la carte. Masquée hors survol tant que rien n'est sélectionné.
+const SELBOX = '<span class="selbox" aria-hidden="true" title="Sélectionner (Ctrl+clic)"></span>';
 const noteCache = new Map(), taskCache = new Map();
 const cached = (cache, id, sig, build) => {
   if (cache.size > 6000) cache.clear();
@@ -74,10 +78,10 @@ const buildNote = n => {
   const foot = n.tags.length || badge || files ? `<div class="tags">${badge}${files}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
   // Le bouton est présent pour les notes non courtes ; le CSS ne l'affiche que si le texte est réellement coupé (classe .long, posée après mesure).
   const more = short ? '' : `<button class="xp" data-act="expand-note" data-id="${n.id}" aria-expanded="${open}">${open ? '▴ Réduire' : '▾ Tout afficher'}</button>`;
-  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
+  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
 };
 
-const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || 'Note verrouillée')} (verrouillée)">${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || 'Note verrouillée')}</h3><div class="body short"><em>Contenu chiffré — ouvrir pour déverrouiller</em></div>${n.tags.length ? `<div class="tags">${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;
+const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || 'Note verrouillée')} (verrouillée)">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || 'Note verrouillée')}</h3><div class="body short"><em>Contenu chiffré — ouvrir pour déverrouiller</em></div>${n.tags.length ? `<div class="tags">${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;
 
 /** Marque les notes dont le texte est réellement coupé (une lecture groupée puis une écriture groupée : pas de reflow en cascade). */
 function markLong() {
@@ -144,7 +148,7 @@ function buildTask(state, t) {
     pr.t ? `<span class="badge">${ico('checksq')}${pr.d}/${pr.t}</span>` : '',
     ...t.tags.map(x => `<span class="badge">#${esc(x)}</span>`)
   ].join('');
-  return `<div class="task ${t.status}" tabindex="0" role="button" data-kind="task" data-act="open-task" data-id="${t.id}" draggable="true">
+  return `<div class="task ${t.status}" tabindex="0" role="button" data-kind="task" data-act="open-task" data-id="${t.id}" draggable="true">${SELBOX}
     <button class="chk" data-act="toggle-task" data-id="${t.id}" title="${t.status === 'done' ? 'Rouvrir' : 'Terminer'}" aria-pressed="${t.status === 'done'}">${ico('check')}</button>
     <div class="tmain"><div class="ttitle">${esc(t.title)}</div>${badges ? `<div class="tmeta">${badges}</div>` : ''}</div>
     ${t.status === 'todo' ? `<button class="ib go" data-act="start-task" data-id="${t.id}" title="Démarrer">${ico('play')}</button>` : ''}</div>`;

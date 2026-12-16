@@ -5,6 +5,15 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.6
+Sélection multiple.
+- **Sélectionner plusieurs cartes** : `Ctrl+clic`, `Maj+clic` (plage depuis la dernière carte choisie, dans l'ordre affiché), case ronde au survol d'une carte, ou `X` au clavier sur la carte sélectionnée. Tant qu'une sélection existe, un clic simple ajoute ou retire une carte au lieu de l'ouvrir ; `Échap` vide la sélection. Une sélection ne mélange pas notes et tâches ; elle est vidée en changeant d'onglet ou de filtre.
+- **Barre d'actions** (au-dessus du champ d'ajout, rôle `toolbar`, nombre annoncé) : archiver / désarchiver, tags (`urgent -vieux` ajoute et retire), couleur (notes), supprimer (corbeille, ou définitif si la corbeille est désactivée), tout sélectionner. **Une seule action annulable** par opération (`Ctrl+Z` ou « Annuler » du toast).
+- **Glisser de groupe** : glisser une carte sélectionnée déplace toute la sélection (ordre relatif conservé), vers une autre position, une colonne Kanban ou une puce « Archive » / « Archivées ». L'image de glisser indique « 3 notes ». Un groupe lâché hors du panneau n'ouvre pas de post-it.
+- `E` sur une carte sélectionnée archive toute la sélection.
+- Correction : une carte lâchée sur elle-même partait en fin de liste ; elle ne bouge plus.
+- Tests : 167 unitaires, 43 e2e. Performances inchangées (`scripts/perf.js`).
+
 ## 0.2.5
 Glisser-déposer et archives.
 - **Archiver en glissant** : les puces de filtre deviennent des zones de dépôt. Une note glissée sur « Archive » est archivée, sur « Notes » désarchivée ; une tâche glissée sur « Archivées » est archivée, sur « Actives » désarchivée. La puce s'allume au survol ; toast avec « Annuler ». Une puce n'accepte que son type (une note n'est pas déposable sur une puce de tâches).

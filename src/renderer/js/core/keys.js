@@ -20,7 +20,8 @@ export const SHORTCUTS = [
   { id: 'open', keys: ['Entrée', 'Espace'], label: 'Ouvrir la carte sélectionnée', where: 'card' },
   { id: 'move-up', keys: ['Alt+↑'], label: 'Monter la carte', where: 'card' },
   { id: 'move-down', keys: ['Alt+↓'], label: 'Descendre la carte', where: 'card' },
-  { id: 'archive', keys: ['E'], label: 'Archiver / désarchiver la carte', where: 'card' },
+  { id: 'archive', keys: ['E'], label: 'Archiver / désarchiver la carte (ou la sélection)', where: 'card' },
+  { id: 'select', keys: ['X'], label: 'Sélectionner / désélectionner la carte (Ctrl+clic, Maj+clic : plage)', where: 'card' },
   { id: 'close-save', keys: ['Ctrl+Entrée'], label: 'Fermer l’éditeur', where: 'sheet' },
   { id: 'close', keys: ['Échap'], label: 'Fermer / effacer la recherche', where: 'app' }
 ];

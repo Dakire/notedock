@@ -2,7 +2,9 @@ import * as store from '../store.js';
 import { ui } from './ui.js';
 import { $, $$ } from './dom.js';
 import { compareNotes, compareTasks } from '../core/filters.js';
-import { moveInSequence, assignOrder, neighbor } from '../core/order.js';
+import { assignOrder, neighbor } from '../core/order.js';
+import { moveGroup } from '../core/selection.js';
+import { selected, orderedSelection, clearSelection } from './selection.js';
 import { now } from '../core/util.js';
 import { toast } from './toast.js';
 import { detach } from './stickies.js';
@@ -10,7 +12,7 @@ import { archiveItems } from './archive.js';
 
 export const DRAG_TYPE = 'application/x-notedock-card';
 
-let drag = null; // { kind: 'note' | 'task', id, last }
+let drag = null; // { kind: 'note' | 'task', id, ids (groupe : sélection multiple), last }
 let mark = null; // marque d'insertion courante { el, cls } : changée seulement si elle bouge (plus de clignotement)
 let col0 = null; // colonne Kanban survolée
 let zone0 = null; // puce de filtre survolée (Archive / Notes, Archivées / Actives) : dépôt = archiver / désarchiver
@@ -56,12 +58,13 @@ function autoScroll(e) {
 }
 
 /** Image de glisser compacte : le titre de la carte (le fantôme par défaut, la carte entière, masque la liste). */
-function dragImage(e, card) {
+function dragImage(e, card, count) {
   if (!e.dataTransfer.setDragImage) return;
   const g = document.createElement('div');
   g.className = 'dragghost';
   const title = (card.querySelector('h3, .ttitle')?.textContent || card.getAttribute('aria-label') || '').trim();
-  g.textContent = title.slice(0, 60) || (card.dataset.kind === 'note' ? 'Note' : 'Tâche');
+  const noun = card.dataset.kind === 'note' ? 'note' : 'tâche';
+  g.textContent = count > 1 ? `${count} ${noun}s` : title.slice(0, 60) || (noun === 'note' ? 'Note' : 'Tâche');
   document.body.append(g);
   e.dataTransfer.setDragImage(g, 14, 14);
   setTimeout(() => g.remove(), 0);
@@ -84,27 +87,32 @@ function endDrag() {
 }
 
 /**
- * Déplace une note/tâche avant (ou après) `targetId`, ou en fin de liste si `targetId` est null.
+ * Déplace une note/tâche (ou un groupe : `id` peut être une liste d'ids, ordre relatif conservé) avant (ou après)
+ * `targetId`, ou en fin de liste si `targetId` est null.
  * - note déposée dans une autre zone (épinglées / autres) : adopte l'état « épinglé » de la cible ;
  * - tâche déposée dans une colonne Kanban (ou sur une carte d'un autre statut en vue groupée) : adopte ce statut ;
  * - en tri « Priorité puis échéance », le premier déplacement bascule en tri manuel.
  */
 export function reorder(kind, id, targetId, after, { status = null } = {}) {
   let switched = false;
-  store.record('Déplacer', st => {
+  const ids = Array.isArray(id) ? id : [id];
+  if (targetId && ids.length > 1 && ids.includes(targetId)) return; // groupe déposé sur l'un des siens : rien à faire
+  store.record(ids.length > 1 ? `Déplacer ${ids.length} éléments` : 'Déplacer', st => {
     const arr = kind === 'note' ? st.notes : st.tasks;
-    const item = arr.find(x => x.id === id);
-    if (!item) return;
+    const items = ids.map(x => arr.find(it => it.id === x)).filter(Boolean);
+    if (!items.length) return;
     const target = targetId ? arr.find(x => x.id === targetId) : null;
     const seq = [...arr].sort(kind === 'note' ? compareNotes : compareTasks(st.settings.taskSort)).map(x => x.id);
-    if (kind === 'note' && target) item.pinned = target.pinned;
-    if (kind === 'task') {
-      const grouped = ui.view === 'board' || (ui.tab === 'tasks' && ui.smart === 'open');
-      const next = status || (target && grouped ? target.status : null);
-      if (next && next !== item.status) { item.status = next; item.completedAt = next === 'done' ? now() : null; item.updated = now(); }
-      if (st.settings.taskSort !== 'manual') { st.settings.taskSort = 'manual'; switched = true; }
+    for (const item of items) {
+      if (kind === 'note' && target) item.pinned = target.pinned;
+      if (kind === 'task') {
+        const grouped = ui.view === 'board' || (ui.tab === 'tasks' && ui.smart === 'open');
+        const next = status || (target && grouped ? target.status : null);
+        if (next && next !== item.status) { item.status = next; item.completedAt = next === 'done' ? now() : null; item.updated = now(); }
+      }
     }
-    assignOrder(arr, moveInSequence(seq, id, target ? target.id : null, after));
+    if (kind === 'task' && st.settings.taskSort !== 'manual') { st.settings.taskSort = 'manual'; switched = true; }
+    assignOrder(arr, moveGroup(seq, items.map(x => x.id), target ? target.id : null, after));
   });
   if (switched) toast.show('Tri manuel activé (réglable dans les paramètres)');
 }
@@ -126,14 +134,17 @@ export function initReorder() {
   document.addEventListener('dragstart', e => {
     const card = e.target.closest?.('.note, .task');
     if (!card) return;
-    drag = { kind: card.dataset.kind, id: card.dataset.id, last: Date.now() };
+    drag = { kind: card.dataset.kind, id: card.dataset.id, ids: null, last: Date.now() };
+    // Carte faisant partie d'une sélection multiple : tout le groupe est glissé.
+    if (selected(drag.kind, drag.id) && ui.sel.ids.length > 1) drag.ids = orderedSelection();
     ui.dragging = true;
     card.classList.add('dragging');
+    if (drag.ids) $$('#list .sel').forEach(el => el.classList.add('dragging'));
     e.dataTransfer.effectAllowed = 'move';
     // Type propre à NoteDock : une autre application (éditeur, navigateur) n'accepte pas ce dépôt, si bien qu'une
     // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
-    dragImage(e, card);
+    dragImage(e, card, drag.ids ? drag.ids.length : 1);
     // Filet de sécurité : sans aucun événement de glisser pendant 5 s, le glisser est considéré comme terminé.
     clearInterval(watchdog);
     watchdog = setInterval(() => { if (drag && Date.now() - drag.last > 5000) endDrag(); }, 1000);
@@ -153,25 +164,26 @@ export function initReorder() {
     if (!card && !col) { setMark(null); setCol(null); return; }
     e.preventDefault();
     setCol(col);
-    setMark(card && card.dataset.id !== drag.id ? card : null, card && isAfter(e, card) ? 'drop-after' : 'drop-before');
+    setMark(card && card.dataset.id !== drag.id && !(drag.ids && drag.ids.includes(card.dataset.id)) ? card : null, card && isAfter(e, card) ? 'drop-after' : 'drop-before');
   });
   document.addEventListener('drop', e => {
     if (!drag) return;
     const z = zoneAt(e, drag.kind);
-    if (z) { e.preventDefault(); const d = drag; endDrag(); archiveItems(d.kind, [d.id], z.dataset.drop === '1'); return; }
+    if (z) { e.preventDefault(); const d = drag; endDrag(); archiveItems(d.kind, d.ids || [d.id], z.dataset.drop === '1'); if (d.ids) clearSelection(); return; }
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
     if (!card && !col) { endDrag(); return; }
     e.preventDefault();
-    const d = drag, onCard = card && card.dataset.id !== d.id;
+    const d = drag, onCard = card && card.dataset.id !== d.id && !(d.ids && d.ids.includes(card.dataset.id));
     const target = onCard ? card.dataset.id : null, after = onCard ? isAfter(e, card) : false, status = col ? col.dataset.col : null;
     endDrag();
-    reorder(d.kind, d.id, target, after, { status });
+    if (card && !onCard && !col) return; // déposé sur lui-même (ou sur un membre du groupe) : rien ne bouge
+    reorder(d.kind, d.ids || d.id, target, after, { status });
   });
   document.addEventListener('dragend', e => {
     const d = drag;
     endDrag();
     // Carte note lâchée sans cible : le main n'ouvre le post-it que si le curseur est hors du panneau.
-    if (d && d.kind === 'note' && e.dataTransfer && e.dataTransfer.dropEffect === 'none') detach(d.id, 'drop');
+    if (d && !d.ids && d.kind === 'note' && e.dataTransfer && e.dataTransfer.dropEffect === 'none') detach(d.id, 'drop');
   });
 }

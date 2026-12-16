@@ -26,6 +26,7 @@ import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
 import { referencedIds } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
+import { selectClick, toggleCard, clearSelection, hasSelection, selected, bulkClick, bulkTagKey, runBulk } from './ui/selection.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
@@ -426,7 +427,7 @@ document.addEventListener('click', async e => {
 
   const ck = e.target.closest('.ck');
   const card = e.target.closest('.note');
-  if (ck && card) { // case à cocher directement sur la carte
+  if (ck && card && !hasSelection() && !e.ctrlKey && !e.metaKey && !e.shiftKey) { // case à cocher directement sur la carte
     e.preventDefault(); e.stopPropagation();
     const line = Number(ck.dataset.line);
     store.record('Cocher', st => { const n = st.notes.find(x => x.id === card.dataset.id); if (n) { n.body = toggleLine(n.body, line); n.updated = now(); } });
@@ -470,6 +471,11 @@ document.addEventListener('click', async e => {
 
   if (sheetClick(e)) return;
 
+  // Sélection multiple : Ctrl/Maj+clic, case de la carte, ou tout clic sur une carte tant qu'une sélection existe.
+  if (bulkClick(e)) return;
+  const scard = e.target.closest('#list .note, #list .task');
+  if (scard && !e.target.closest('a') && (e.target.closest('.selbox') || e.ctrlKey || e.metaKey || e.shiftKey || hasSelection())) { e.preventDefault(); selectClick(scard, e); return; }
+
   const dk = e.target.closest('[data-dock]');
   if (dk) { setSetting('dock', dk.dataset.dock); return; }
 
@@ -507,6 +513,9 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'expFiles') { ui.exportFiles = e.target.checked; refreshSettings('#expFiles'); }
 });
 
+// Maj+clic sur une carte : pas de sélection de texte (la plage de cartes est gérée au clic).
+document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest?.('#list .note, #list .task')) e.preventDefault(); });
+
 /* ---------- Glisser-déposer (notes, tâches, Kanban) ---------- */
 initReorder();
 
@@ -517,6 +526,7 @@ const KEY_ACTIONS = {
   undo: e => (editable(e.target) ? false : undoAction()),
   redo: e => (editable(e.target) ? false : redoAction()),
   close: () => {
+    if (!ui.sheet && hasSelection()) return clearSelection(); // Échap vide d'abord la sélection
     if (inSettings() && document.activeElement?.id === 'setQ' && ui.settingsQ) return setSearch(''); // Échap vide d'abord la recherche
     if (ui.sheet) closeSheet();
     else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
@@ -532,13 +542,15 @@ const KEY_ACTIONS = {
   settings: () => $('#btnSettings').click(),
   'tab-all': () => setTab('all'), 'tab-notes': () => setTab('notes'), 'tab-tasks': () => setTab('tasks'),
   open: e => (e.target.matches?.('.note, .task') ? e.target.click() : false),
-  archive: e => archiveCard(e.target)
+  archive: e => archiveCard(e.target),
+  select: e => (e.target.matches?.('#list .note, #list .task') && !ui.sheet ? toggleCard(e.target) : false)
 };
 /** Touche E sur une carte : archive (ou désarchive dans l'archive) ; le focus passe à la carte voisine. */
 let focusAfter = null;
 function archiveCard(card) {
   if (!card.matches?.('#list .note, #list .task') || ui.sheet) return false;
   const kind = card.dataset.kind, id = card.dataset.id;
+  if (selected(kind, id) && ui.sel.ids.length > 1) return runBulk('archive'); // carte sélectionnée : toute la sélection
   const item = store.get()[kind === 'note' ? 'notes' : 'tasks'].find(x => x.id === id);
   if (!item) return false;
   const cards = $$(`#list .${kind}`), i = cards.indexOf(card), next = cards[i + 1] || cards[i - 1];
@@ -548,6 +560,7 @@ function archiveCard(card) {
 function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
   if (hotkeyKey(e)) return;
+  if (bulkTagKey(e)) return;
   trapTab(e);
   if (moveByKeyboard(e)) return;
   if (settingsNavKey(e)) return;

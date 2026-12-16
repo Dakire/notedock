@@ -12,7 +12,8 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche (dans les paramètres : un réglage) / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches (aussi en AZERTY et au pavé numérique) |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
-| `E` | archiver / désarchiver la carte sélectionnée |
+| `E` | archiver / désarchiver la carte sélectionnée (ou toute la sélection) |
+| `X` · `Ctrl+clic` · `Maj+clic` | sélection multiple (carte, carte, plage) ; `Échap` la vide |
 | glisser une carte sur la puce « Archive » / « Archivées » | l'archiver (sur « Notes » / « Actives » : la désarchiver) |
 | `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
 | glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
@@ -23,6 +24,7 @@ Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` `
 
 ## Fonctions détaillées
 - **Paramètres** par catégories (Général, Apparence, Fenêtre & dock, Notes & tâches, Rappels, Google, Données & sauvegardes, Raccourcis, À propos), au clavier (flèches, Début, Fin) ; recherche d'un réglage (`Ctrl+F`) ; aide et valeur par défaut sous chaque réglage ; « Rétablir les valeurs par défaut » par catégorie ; aperçu en direct du thème et de la couleur d'accent. La dernière catégorie ouverte est retenue ; sous 560 px de large, les catégories passent en onglets.
+- **Sélection multiple** : `Ctrl+clic`, `Maj+clic` (plage), la case qui apparaît au survol d'une carte, ou `X` au clavier. Barre d'actions : archiver / désarchiver, tags (`urgent -vieux` : ajoute et retire), couleur (notes), supprimer, tout sélectionner. Chaque action groupée s'annule en une fois. Glisser une carte sélectionnée déplace tout le groupe (ordre relatif conservé), aussi vers les puces « Archive » / « Archivées ».
 - **Raccourcis globaux personnalisables** : cliquer sur le raccourci, taper la combinaison (au moins deux touches parmi Ctrl, Alt, Maj, ou Ctrl / Alt + F1 à F12) ; refus d'une combinaison déjà utilisée par NoteDock ; si une autre application la tient déjà, l'ancien raccourci est gardé. Chacun peut être désactivé.
 - **Sauvegardes** (*Paramètres → Données & sauvegardes*) : emplacement, taille et date du dernier enregistrement ; liste des sauvegardes automatiques avec **Restaurer** (confirmation, copie « avant restauration » de l'état actuel, annulable avec `Ctrl+Z`). **Export complet en `.zip`** (option « Inclure les pièces jointes ») : `data.json` + `attachments/`, réimportable tel quel.
 - **Google** : assistant en trois étapes (identifiants, connexion, services) avec l'état de chaque service (Tasks, Agenda, Drive, Contacts).

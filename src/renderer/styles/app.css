@@ -82,7 +82,7 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .chip svg{width:12px;height:12px}
 
 /* liste */
-#list{flex:1;overflow-y:auto;padding:4px 10px 10px}
+#list{flex:1;overflow-y:auto;padding:6px 10px 10px}
 .masonry{column-width:200px;column-gap:10px}
 .note{position:relative;break-inside:avoid;margin-bottom:10px;padding:var(--pad) 12px;border-radius:12px;cursor:pointer;background:var(--cbg);box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .1s}
 .note:hover{transform:translateY(-1px)}
@@ -287,6 +287,23 @@ kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16)
 .dragging{opacity:.4}
 /* image de glisser compacte (hors écran, copiée par setDragImage) ; puce de filtre qui accepte la carte (archiver / désarchiver) */
 .dragghost{position:fixed;top:-200px;left:0;max-width:240px;padding:6px 10px;border-radius:8px;background:var(--panel);color:var(--text);border:1px solid var(--accent);font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow);pointer-events:none}
+/* sélection multiple : case en haut à gauche (survol, focus, ou dès qu'une sélection existe), carte sélectionnée, barre d'actions */
+.task{position:relative}
+.selbox{position:absolute;top:-5px;left:-5px;z-index:2;width:18px;height:18px;border-radius:50%;border:2px solid var(--muted);background:var(--panel);opacity:0;transition:opacity .12s;cursor:pointer}
+.note:hover .selbox,.task:hover .selbox,.note:focus-visible .selbox,.task:focus-visible .selbox,body.selecting .selbox{opacity:1}
+.selbox:hover{border-color:var(--accent)}
+.sel .selbox{opacity:1;border-color:var(--accent);background:var(--accent)}
+.sel .selbox::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--accent-text);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.note.sel,.task.sel{outline:2px solid var(--accent);outline-offset:1px}
+#selbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--border);background:var(--panel)}
+#selbar[hidden]{display:none}
+#selbar .selcount{font-weight:700;font-size:12.5px;margin-right:4px}
+#selbar .sp{flex:1}
+#selbar .btn{padding:4px 10px;font-size:12px}
+#selbar .dot{width:18px;height:18px}
+#selbar .ib{width:26px;height:26px}
+#selbar #selTag{flex-basis:100%}
+@media (prefers-reduced-motion:reduce){.selbox{transition:none}}
 .chip.drop-on{background:var(--accent);color:var(--accent-text);box-shadow:0 0 0 2px var(--accent)}
 .drop-before{box-shadow:0 -3px 0 0 var(--accent)}
 .drop-after{box-shadow:0 3px 0 0 var(--accent)}
