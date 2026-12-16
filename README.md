@@ -12,6 +12,8 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche (dans les paramètres : un réglage) / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches (aussi en AZERTY et au pavé numérique) |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
+| `E` | archiver / désarchiver la carte sélectionnée |
+| glisser une carte sur la puce « Archive » / « Archivées » | l'archiver (sur « Notes » / « Actives » : la désarchiver) |
 | `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
 | glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
 | `Échap` · `Ctrl+Entrée` | fermer l'éditeur |

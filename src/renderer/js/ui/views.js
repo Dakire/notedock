@@ -11,8 +11,10 @@ import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 
-const chip = (act, val, label, on, extra = '') =>
-  `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}">${extra}${label}</button>`;
+const chip = (act, val, label, on, extra = '', attrs = '') =>
+  `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}"${attrs}>${extra}${label}</button>`;
+/** Puce qui accepte une carte déposée : '1' archive, '0' désarchive (équivalent clavier : touche E sur la carte). */
+const dropZone = (kind, archive) => ` data-drop="${archive ? 1 : 0}" data-drop-kind="${kind}" title="Déposez ${kind === 'note' ? 'une note' : 'une tâche'} ici pour ${archive ? 'l’archiver' : 'la désarchiver'} (ou touche E sur la carte)"`;
 
 export function render(state) {
   // Pendant un glisser-déposer, la liste ne doit pas être remplacée (la carte glissée perdrait son nœud) : rendu différé.
@@ -101,7 +103,7 @@ function watchMore() {
 }
 function notesFilters(state) {
   const tags = noteTags(state, ui.archive);
-  return `<div class="chips" role="group" aria-label="Filtres">${chip('archive', '0', 'Notes', !ui.archive)}${chip('archive', '1', 'Archive', ui.archive)}<span class="sp"></span>${chip('tag', '', 'Tous', !ui.tag)}${tags.map(t => chip('tag', t, '#' + esc(t), ui.tag === t)).join('')}</div>`;
+  return `<div class="chips" role="group" aria-label="Filtres">${chip('archive', '0', 'Notes', !ui.archive, '', dropZone('note', false))}${chip('archive', '1', 'Archive', ui.archive, '', dropZone('note', true))}<span class="sp"></span>${chip('tag', '', 'Tous', !ui.tag)}${tags.map(t => chip('tag', t, '#' + esc(t), ui.tag === t)).join('')}</div>`;
 }
 
 function renderNotes(state) {
@@ -121,7 +123,7 @@ function tasksFilters(state) {
       chip('project', p.id, esc(p.name), ui.project === p.id, `<span class="pd d-${p.color}"></span>`) +
       (ui.project === p.id ? `<button class="chip" data-act="project-edit" data-id="${p.id}" title="Modifier le projet">${ico('edit')}</button>` : '')))
     .concat(`<button class="chip" data-act="project-new" title="Nouveau projet">${ico('plus')} Projet</button>`).join('');
-  return (ui.view === 'list' ? `<div class="chips" role="group" aria-label="Période">${smart.map(([k, l]) => chip('smart', k, l, ui.smart === k)).join('')}</div>` : '') +
+  return (ui.view === 'list' ? `<div class="chips" role="group" aria-label="Période">${smart.map(([k, l]) => chip('smart', k, l, ui.smart === k, '', k === 'archived' ? dropZone('task', true) : k === 'open' ? dropZone('task', false) : '')).join('')}</div>` : '') +
     `<div class="chips" role="group" aria-label="Projets">${projects}</div>`;
 }
 

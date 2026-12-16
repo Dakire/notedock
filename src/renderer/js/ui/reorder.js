@@ -1,23 +1,26 @@
 import * as store from '../store.js';
 import { ui } from './ui.js';
-import { $$ } from './dom.js';
+import { $, $$ } from './dom.js';
 import { compareNotes, compareTasks } from '../core/filters.js';
 import { moveInSequence, assignOrder, neighbor } from '../core/order.js';
 import { now } from '../core/util.js';
 import { toast } from './toast.js';
 import { detach } from './stickies.js';
+import { archiveItems } from './archive.js';
 
 export const DRAG_TYPE = 'application/x-notedock-card';
 
 let drag = null; // { kind: 'note' | 'task', id, last }
 let mark = null; // marque d'insertion courante { el, cls } : changée seulement si elle bouge (plus de clignotement)
 let col0 = null; // colonne Kanban survolée
+let zone0 = null; // puce de filtre survolée (Archive / Notes, Archivées / Actives) : dépôt = archiver / désarchiver
 let watchdog = null;
 
 const clearMarks = () => {
   $$('.drop-before,.drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
   $$('.col.over').forEach(el => el.classList.remove('over'));
-  mark = null; col0 = null;
+  $$('.drop-on').forEach(el => el.classList.remove('drop-on'));
+  mark = null; col0 = null; zone0 = null;
 };
 function setMark(el, cls) {
   if (mark && mark.el === el && mark.cls === cls) return;
@@ -31,6 +34,39 @@ function setCol(col) {
   col0 = col;
   if (col) col.classList.add('over');
 }
+function setZone(z) {
+  if (zone0 === z) return;
+  if (zone0) zone0.classList.remove('drop-on');
+  zone0 = z;
+  if (z) z.classList.add('drop-on');
+}
+/** Puce qui accepte la carte glissée (même type), ou null. */
+const zoneAt = (e, kind) => { const z = e.target.closest?.('[data-drop]'); return z && z.dataset.dropKind === kind ? z : null; };
+
+/** Défilement automatique de la liste quand le curseur approche de son bord haut ou bas (vitesse croissante). */
+const EDGE = 48;
+function autoScroll(e) {
+  const l = $('#list');
+  if (!l) return;
+  const r = l.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right) return;
+  const up = r.top + EDGE - e.clientY, down = e.clientY - (r.bottom - EDGE);
+  if (up > 0 && up < EDGE + 40) l.scrollTop -= Math.ceil(up / 3);
+  else if (down > 0 && down < EDGE + 40) l.scrollTop += Math.ceil(down / 3);
+}
+
+/** Image de glisser compacte : le titre de la carte (le fantôme par défaut, la carte entière, masque la liste). */
+function dragImage(e, card) {
+  if (!e.dataTransfer.setDragImage) return;
+  const g = document.createElement('div');
+  g.className = 'dragghost';
+  const title = (card.querySelector('h3, .ttitle')?.textContent || card.getAttribute('aria-label') || '').trim();
+  g.textContent = title.slice(0, 60) || (card.dataset.kind === 'note' ? 'Note' : 'Tâche');
+  document.body.append(g);
+  e.dataTransfer.setDragImage(g, 14, 14);
+  setTimeout(() => g.remove(), 0);
+}
+
 const isAfter = (e, el) => { const r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
 
 /**
@@ -97,6 +133,7 @@ export function initReorder() {
     // Type propre à NoteDock : une autre application (éditeur, navigateur) n'accepte pas ce dépôt, si bien qu'une
     // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
+    dragImage(e, card);
     // Filet de sécurité : sans aucun événement de glisser pendant 5 s, le glisser est considéré comme terminé.
     clearInterval(watchdog);
     watchdog = setInterval(() => { if (drag && Date.now() - drag.last > 5000) endDrag(); }, 1000);
@@ -107,6 +144,10 @@ export function initReorder() {
   document.addEventListener('dragover', e => {
     if (!drag) return;
     drag.last = Date.now();
+    autoScroll(e);
+    const z = zoneAt(e, drag.kind);
+    setZone(z);
+    if (z) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setMark(null); setCol(null); return; }
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
     if (!card && !col) { setMark(null); setCol(null); return; }
@@ -116,6 +157,8 @@ export function initReorder() {
   });
   document.addEventListener('drop', e => {
     if (!drag) return;
+    const z = zoneAt(e, drag.kind);
+    if (z) { e.preventDefault(); const d = drag; endDrag(); archiveItems(d.kind, [d.id], z.dataset.drop === '1'); return; }
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
     if (!card && !col) { endDrag(); return; }

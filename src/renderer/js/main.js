@@ -25,6 +25,7 @@ import { setTaskStatus } from './core/repeat.js';
 import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
 import { referencedIds } from './ui/attach.js';
+import { archiveItems } from './ui/archive.js';
 import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
@@ -530,8 +531,20 @@ const KEY_ACTIONS = {
   new: () => (ui.sheet ? false : $('#btnAdd').click()),
   settings: () => $('#btnSettings').click(),
   'tab-all': () => setTab('all'), 'tab-notes': () => setTab('notes'), 'tab-tasks': () => setTab('tasks'),
-  open: e => (e.target.matches?.('.note, .task') ? e.target.click() : false)
+  open: e => (e.target.matches?.('.note, .task') ? e.target.click() : false),
+  archive: e => archiveCard(e.target)
 };
+/** Touche E sur une carte : archive (ou désarchive dans l'archive) ; le focus passe à la carte voisine. */
+let focusAfter = null;
+function archiveCard(card) {
+  if (!card.matches?.('#list .note, #list .task') || ui.sheet) return false;
+  const kind = card.dataset.kind, id = card.dataset.id;
+  const item = store.get()[kind === 'note' ? 'notes' : 'tasks'].find(x => x.id === id);
+  if (!item) return false;
+  const cards = $$(`#list .${kind}`), i = cards.indexOf(card), next = cards[i + 1] || cards[i - 1];
+  focusAfter = next ? `#list .${kind}[data-id="${next.dataset.id}"]` : null;
+  archiveItems(kind, [id], !item.archived);
+}
 function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
   if (hotkeyKey(e)) return;
@@ -607,6 +620,7 @@ async function boot() {
   applyHotkeys(); // état réel des raccourcis globaux (un autre logiciel a pu les prendre)
   store.onRender(render);
   store.onRender(() => { dropGoneSheet(); }); // fiche dont l'élément a été supprimé ailleurs (synchro, post-it)
+  store.onRender(() => { if (focusAfter) { $(focusAfter)?.focus(); focusAfter = null; } }); // après la touche E
   render(store.get());
   initStickies(api, {
     // « Ouvrir dans NoteDock » depuis un post-it

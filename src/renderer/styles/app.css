@@ -285,6 +285,9 @@ kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16)
 #quickType{align-self:center;flex:none;font-weight:600}
 [data-zone=tasks]{min-height:4px}
 .dragging{opacity:.4}
+/* image de glisser compacte (hors écran, copiée par setDragImage) ; puce de filtre qui accepte la carte (archiver / désarchiver) */
+.dragghost{position:fixed;top:-200px;left:0;max-width:240px;padding:6px 10px;border-radius:8px;background:var(--panel);color:var(--text);border:1px solid var(--accent);font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow);pointer-events:none}
+.chip.drop-on{background:var(--accent);color:var(--accent-text);box-shadow:0 0 0 2px var(--accent)}
 .drop-before{box-shadow:0 -3px 0 0 var(--accent)}
 .drop-after{box-shadow:0 3px 0 0 var(--accent)}
 .task.doing.drop-before{box-shadow:inset 3px 0 0 var(--accent),0 -3px 0 0 var(--accent)}

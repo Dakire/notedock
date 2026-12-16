@@ -1,4 +1,5 @@
 import { esc, now, uid, errMsg as cleanErr } from '../core/util.js';
+import { setArchived, archiveLabels } from '../core/archive.js';
 import { ymd, addDays } from '../core/dates.js';
 import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
@@ -474,8 +475,8 @@ function handleAction(act) {
     if (act === 'pin') { store.record(n.pinned ? 'Désépingler' : 'Épingler', () => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
     if (act === 'archive') {
       commitHistory(s); if (s.pw) persistVault(s);
-      const e = store.record(n.archived ? 'Désarchiver la note' : 'Archiver la note', () => { n.archived = !n.archived; n.updated = now(); });
-      finish(n.archived ? 'Note archivée' : 'Note désarchivée', e);
+      const on = !n.archived, l = archiveLabels('note', 1, on);
+      finish(l.done, store.record(l.action, st => { setArchived(st.notes, [n.id], on); }));
     }
     if (act === 'lock') { s.mode = 'lock'; renderSheet(); }
     if (act === 'lock-cancel') { s.mode = null; renderSheet(); }
@@ -497,9 +498,8 @@ function handleAction(act) {
   } else if (s.type === 'task' && act === 'tpl') {
     saveTemplate(fromTask(getTask(s.id)));
   } else if (s.type === 'task' && act === 'archive') {
-    const t = getTask(s.id);
-    const e = store.record(t.archived ? 'Désarchiver la tâche' : 'Archiver la tâche', () => { t.archived = !t.archived; t.updated = now(); });
-    finish(t.archived ? 'Tâche archivée' : 'Tâche désarchivée', e);
+    const on = !getTask(s.id).archived, l = archiveLabels('task', 1, on);
+    finish(l.done, store.record(l.action, st => { setArchived(st.tasks, [s.id], on); }));
   } else if (s.type === 'task' && act === 'del') {
     finish('Tâche mise à la corbeille', store.record('Supprimer la tâche', st => { toTrash(st, 'task', st.tasks.find(x => x.id === s.id)); }));
   } else if (s.type === 'project' && act === 'del') {

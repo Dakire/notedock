@@ -32,6 +32,7 @@ Dernière mise à jour : 0.2.4. Les cases cochées sont faites ; le reste attend
 - [ ] **Post-it (0.2.0)**, à la souris sur Windows réel (les tests simulent la fin du glisser) : glisser une carte hors du panneau ouvre le post-it au point de dépôt ; lâcher sur une autre application (Bloc-notes, navigateur) ou relâcher Échap ; panneau ancré à droite / flottant ; deux écrans ; mise à l'échelle 125 / 175 % ; vidéo plein écran (le post-it passe derrière) ; redémarrage (post-it rouverts au même endroit).
 - [ ] **Vérifications manuelles 0.2.1 → 0.2.4 sur un vrai Windows** :
   - [ ] Glisser-déposer réel entre fenêtres (carte → autre application, post-it), à 100, 125 et 175 % de mise à l'échelle, sur deux écrans de DPI différents.
+  - [ ] 0.2.5 à la souris : glisser une carte sur « Archive » / « Archivées » (puce allumée, toast Annuler) ; image de glisser compacte nette à 125 / 175 % ; défilement automatique près des bords de la liste ; `Échap` pendant un glisser dans le panneau annule sans rien changer.
   - [ ] Paramètres à 300 px et à 175 % : rien ne déborde, bande d'onglets défilable à la molette et au clavier.
   - [ ] Raccourcis globaux : en changer un, vérifier qu'il marche application masquée ; clavier AZERTY (lettres A, Q, Z, W, M avec Ctrl+Alt = AltGr) ; prendre une combinaison déjà tenue par un autre logiciel (ex. un raccourci de Teams) : message et ancien raccourci conservé.
   - [ ] Restaurer une vraie sauvegarde quotidienne, quitter, relancer : données restaurées, copie « avant restauration » présente.

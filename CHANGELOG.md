@@ -5,6 +5,16 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.5
+Glisser-déposer et archives.
+- **Archiver en glissant** : les puces de filtre deviennent des zones de dépôt. Une note glissée sur « Archive » est archivée, sur « Notes » désarchivée ; une tâche glissée sur « Archivées » est archivée, sur « Actives » désarchivée. La puce s'allume au survol ; toast avec « Annuler ». Une puce n'accepte que son type (une note n'est pas déposable sur une puce de tâches).
+- **Touche `E`** sur une carte sélectionnée : archiver (dans l'archive : désarchiver) ; le focus passe à la carte voisine. Équivalent clavier du dépôt sur les puces. Dans un champ de texte, `E` reste une lettre.
+- Un élément archivé ou désarchivé (fiche, puce, touche `E`) arrive **en tête** de sa nouvelle liste au lieu de reprendre une position ancienne au milieu ; l'ordre des autres ne bouge pas. Réorganisation dans la vue Archive vérifiée stable (ordre des notes actives inchangé).
+- **Image de glisser compacte** (titre de la carte) au lieu de la carte entière, qui masquait la liste.
+- **Défilement automatique** de la liste quand le curseur approche du bord haut ou bas pendant un glisser.
+- Performances inchangées (`scripts/perf.js`, 2000 notes + 2000 tâches : onglets 230 / 87 / 99 ms, 537 Mo).
+- Tests : 161 unitaires, 40 e2e.
+
 ## 0.2.4
 Données, sauvegardes, raccourcis et Google (suite des Paramètres).
 - **Sauvegardes visibles et restaurables** (*Données & sauvegardes*) : emplacement du fichier, taille, date du dernier enregistrement ; liste des sauvegardes (quotidiennes, copie récente, copies « avant restauration ») avec **Restaurer**. Avant de restaurer : confirmation, écriture des dernières modifications, puis copie de l'état actuel dans `backups/avant-restauration-….json` (5 conservées). Restauration annulable (`Ctrl+Z` ou le toast). Nouveaux canaux `backup:list` et `backup:restore` : la page ne transmet qu'un **nom** de sauvegarde, validé par motif strict (jamais un chemin).
