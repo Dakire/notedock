@@ -12,6 +12,7 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
 | `Ctrl+N` / `Ctrl+F` / `Ctrl+,` | nouveau / recherche / paramètres |
 | `Ctrl+1` `Ctrl+2` `Ctrl+3` | Tout / Notes / Tâches |
 | `Alt+↑` `Alt+↓` | Déplacer la carte sélectionnée |
+| `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
 | glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
 | `Échap` · `Ctrl+Entrée` | fermer l'éditeur |
 
@@ -51,7 +52,7 @@ src/main/       processus principal (CommonJS) : window (dock), storage, ipc, se
 src/preload/    pont contextBridge minimal et figé
 src/renderer/   UI (modules ES, bundlée par esbuild -> build/renderer)
   js/core/      logique pure, sans DOM : schema (versionné + migrations), markdown, filtres, dates…
-  js/store.js   état + sauvegarde fiable (debounce, file d'attente, ré-essais) + annulation
+  js/store.js   état + sauvegarde fiable (debounce, file d’attente, ré-essais) + annuler/rétablir (core/undo.js)
   js/ui/        vues, fiches, paramètres
 test/unit       node:test (core + main) ·  test/e2e : Electron réel via playwright-core
 ```

@@ -3,14 +3,20 @@ import { $ } from './dom.js';
 
 let timer = null;
 
-/** Notification temporaire, avec action "Annuler" optionnelle (gérée par data-sa="undo"). */
+export const TOAST_MS = 5000, TOAST_UNDO_MS = 8000;
+
+/**
+ * Notification temporaire. `undo` : entrée d'annulation renvoyée par store.record (bouton « Annuler » qui vise
+ * CETTE action), `redo: true` : bouton « Rétablir ». Les toasts avec action restent plus longtemps.
+ */
 export const toast = {
-  show(msg, { undo = false, ms = 5000, actions = [] } = {}) {
+  show(msg, { undo = null, redo = false, ms, actions = [] } = {}) {
     const t = $('#toast');
-    t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-sa="undo">Annuler</button>' : ''}${actions.map(([id, label]) => `<button data-toast="${esc(id)}">${esc(label)}</button>`).join('')}`;
+    const uid = undo && typeof undo === 'object' ? undo.id : '';
+    t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-sa="undo" data-undo="${esc(uid)}">Annuler</button>` : ''}${redo ? '<button data-sa="redo">Rétablir</button>' : ''}${actions.map(([id, label]) => `<button data-toast="${esc(id)}">${esc(label)}</button>`).join('')}`;
     t.hidden = false;
     clearTimeout(timer);
-    timer = setTimeout(() => { t.hidden = true; }, ms);
+    timer = setTimeout(() => { t.hidden = true; }, ms ?? (undo || redo || actions.length ? TOAST_UNDO_MS : TOAST_MS));
   },
   hide() { clearTimeout(timer); $('#toast').hidden = true; }
 };

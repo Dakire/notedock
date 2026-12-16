@@ -55,7 +55,7 @@ function endDrag() {
  */
 export function reorder(kind, id, targetId, after, { status = null } = {}) {
   let switched = false;
-  store.mutate(st => {
+  store.record('Déplacer', st => {
     const arr = kind === 'note' ? st.notes : st.tasks;
     const item = arr.find(x => x.id === id);
     if (!item) return;

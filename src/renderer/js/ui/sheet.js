@@ -149,7 +149,8 @@ async function lockGo() {
   try {
     const body = n.body;
     const blob = await window.api.vault.encrypt(a, body);
-    store.mutate(st => { const x = st.notes.find(y => y.id === s.id); x.body = blob; x.locked = true; x.updated = now(); delete st.history[x.id]; });
+    store.mutate(st => { const x = st.notes.find(y => y.id === s.id); if (!x) return; x.body = blob; x.locked = true; x.updated = now(); delete st.history[x.id]; });
+    store.forgetUndo(s.id); // la pile d'annulation (mémoire) ne doit plus pouvoir réécrire le texte en clair
     s.base = null; clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée');
   } catch (e) { vaultErr(cleanErr(e)); }
 }
@@ -373,13 +374,13 @@ function saveProject() {
  * Ferme une fiche dont l'élément a disparu (supprimé par la synchro, un post-it…) sans toucher à l'état :
  * aucune action ne peut plus viser un élément absent (avant : exception et interface incohérente).
  */
-export function dropGoneSheet() {
+export function dropGoneSheet({ quiet = false } = {}) {
   const s = ui.sheet;
   if (!s || !sheetGone(store.get(), s)) return false;
   clearVault(s);
   ui.sheet = null;
   renderSheet();
-  toast.show(s.type === 'task' ? 'Cette tâche n’existe plus (supprimée ailleurs)' : s.type === 'project' ? 'Ce projet n’existe plus' : 'Cette note n’existe plus (supprimée ailleurs)');
+  if (!quiet) toast.show(s.type === 'task' ? 'Cette tâche n’existe plus (supprimée ailleurs)' : s.type === 'project' ? 'Ce projet n’existe plus' : 'Cette note n’existe plus (supprimée ailleurs)');
   if (lastFocus) $(lastFocus)?.focus();
   return true;
 }
@@ -395,7 +396,7 @@ export function sheetClick(e) {
   if (col) {
     if (s.type === 'project') { draftColor = col.dataset.color; $$('#pDots .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); }); return true; }
     if (s.type === 'note') {
-      store.mutate(() => { const n = getNote(s.id); n.color = col.dataset.color; n.updated = now(); });
+      store.record('Couleur', () => { const n = getNote(s.id); n.color = col.dataset.color; n.updated = now(); });
       $('#sheet .sheet').className = `sheet c-${col.dataset.color}`;
       $$('#sheet .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); });
       return true;
@@ -406,7 +407,7 @@ export function sheetClick(e) {
   const set = e.target.closest('[data-set]');
   if (set && s.type === 'task') {
     const [k, v] = set.dataset.set.split(':');
-    store.mutate(() => {
+    store.record(k === 'status' ? 'Changer le statut' : 'Changer la priorité', () => {
       const t = getTask(s.id);
       if (k === 'status') { const next = setTaskStatus(t, v); if (next) toast.show(`Tâche reconduite : prochaine échéance le ${next.split('-').reverse().join('/')}`); } else { t[k] = Number(v); t.updated = now(); }
     });
@@ -434,7 +435,7 @@ export function sheetClick(e) {
   const tp = e.target.closest('[data-tp]');
   if (tp && s.type === 'templates') {
     if (tp.dataset.tp === 'use') useTemplate(tp.dataset.id);
-    else { store.mutate(st => { st.templates = st.templates.filter(x => x.id !== tp.dataset.id); }); renderSheet(); }
+    else { const e = store.record('Supprimer le modèle', st => { st.templates = st.templates.filter(x => x.id !== tp.dataset.id); }); renderSheet(); toast.show('Modèle supprimé', { undo: e }); }
     return true;
   }
   const tr = e.target.closest('[data-tr]');
@@ -449,9 +450,9 @@ export function sheetClick(e) {
 }
 
 function trashAction(act, i) {
-  if (act === 'restore') { let kind; store.mutate(st => { kind = restore(st, i); }); store.emit(); renderSheet(); toast.show(kind === 'note' ? 'Note restaurée' : 'Tâche restaurée'); }
-  else if (act === 'purge') { store.mutate(st => { st.trash.splice(i, 1); }); renderSheet(); }
-  else if (act === 'empty') { if (window.confirm('Vider la corbeille définitivement ?')) { store.mutate(st => { st.trash.length = 0; }); renderSheet(); } }
+  if (act === 'restore') { let kind; const e = store.record('Restaurer', st => { kind = restore(st, i); }); store.emit(); renderSheet(); toast.show(kind === 'note' ? 'Note restaurée' : 'Tâche restaurée', { undo: e }); }
+  else if (act === 'purge') { const e = store.record('Supprimer définitivement', st => { st.trash.splice(i, 1); }); renderSheet(); toast.show('Supprimé définitivement', { undo: e }); }
+  else if (act === 'empty') { if (window.confirm('Vider la corbeille définitivement ?')) { const e = store.record('Vider la corbeille', st => { st.trash.length = 0; }); renderSheet(); toast.show('Corbeille vidée', { undo: e }); } }
 }
 
 function saveTemplate(t) {
@@ -464,14 +465,18 @@ function handleAction(act) {
   const s = ui.sheet;
   if (act === 'close') return closeSheet();
   if (act === 'psave') return saveProject();
-  if (act === 'undo') { if (store.undo()) { toast.hide(); } return; }
+  if (act === 'undo' || act === 'redo') return; // traités par main.js (Ctrl+Z / Ctrl+Maj+Z / bouton du toast)
   if (!s) return;
   if (s.type === 'history') { if (act === 'hist-back') openSheet({ type: 'note', id: s.id }); return; }
-  const finish = msg => { ui.sheet = null; renderSheet(); store.emit(); toast.show(msg, { undo: true }); };
+  const finish = (msg, entry) => { ui.sheet = null; renderSheet(); store.emit(); toast.show(msg, { undo: entry }); };
   if (s.type === 'note') {
     const n = getNote(s.id);
-    if (act === 'pin') { store.mutate(() => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
-    if (act === 'archive') { commitHistory(s); if (s.pw) persistVault(s); store.mutate(() => { n.archived = !n.archived; n.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(n.archived ? 'Note archivée' : 'Note restaurée'); }
+    if (act === 'pin') { store.record(n.pinned ? 'Désépingler' : 'Épingler', () => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
+    if (act === 'archive') {
+      commitHistory(s); if (s.pw) persistVault(s);
+      const e = store.record(n.archived ? 'Désarchiver la note' : 'Archiver la note', () => { n.archived = !n.archived; n.updated = now(); });
+      finish(n.archived ? 'Note archivée' : 'Note désarchivée', e);
+    }
     if (act === 'lock') { s.mode = 'lock'; renderSheet(); }
     if (act === 'lock-cancel') { s.mode = null; renderSheet(); }
     if (act === 'lock-go') lockGo();
@@ -488,18 +493,18 @@ function handleAction(act) {
       if (detach(n.id)) closeSheet();
     }
     if (act === 'hist') { commitHistory(s); ui.sheet = { type: 'history', id: s.id }; renderSheet(); }
-    if (act === 'del') { store.snapshot(); store.mutate(st => { toTrash(st, 'note', n); }); finish('Note mise à la corbeille'); }
+    if (act === 'del') { commitHistory(s); if (s.pw) persistVault(s); clearVault(s); finish('Note mise à la corbeille', store.record('Supprimer la note', st => { toTrash(st, 'note', n); })); }
   } else if (s.type === 'task' && act === 'tpl') {
     saveTemplate(fromTask(getTask(s.id)));
   } else if (s.type === 'task' && act === 'archive') {
     const t = getTask(s.id);
-    store.mutate(() => { t.archived = !t.archived; t.updated = now(); }); ui.sheet = null; renderSheet(); store.emit(); toast.show(t.archived ? 'Tâche archivée' : 'Tâche désarchivée');
+    const e = store.record(t.archived ? 'Désarchiver la tâche' : 'Archiver la tâche', () => { t.archived = !t.archived; t.updated = now(); });
+    finish(t.archived ? 'Tâche archivée' : 'Tâche désarchivée', e);
   } else if (s.type === 'task' && act === 'del') {
-    store.snapshot(); store.mutate(st => { toTrash(st, 'task', st.tasks.find(x => x.id === s.id)); }); finish('Tâche mise à la corbeille');
+    finish('Tâche mise à la corbeille', store.record('Supprimer la tâche', st => { toTrash(st, 'task', st.tasks.find(x => x.id === s.id)); }));
   } else if (s.type === 'project' && act === 'del') {
-    store.snapshot();
-    store.mutate(st => { st.tasks.forEach(t => { if (t.project === s.id) t.project = null; }); st.projects = st.projects.filter(p => p.id !== s.id); });
+    const e = store.record('Supprimer le projet', st => { st.tasks.forEach(t => { if (t.project === s.id) t.project = null; }); st.projects = st.projects.filter(p => p.id !== s.id); });
     ui.project = 'all';
-    finish('Projet supprimé (tâches conservées)');
+    finish('Projet supprimé (tâches conservées)', e);
   }
 }

@@ -260,9 +260,8 @@ const SETTINGS_ACTIONS = {
     if (!texts) return;
     const r = importKeep(texts, store.get().notes);
     if (!r.notes.length) return toast.show(r.skipped ? `Rien de nouveau (${r.skipped} déjà présentes)` : 'Aucune note Keep trouvée dans ce fichier');
-    store.snapshot();
-    store.mutate(st => { st.notes.push(...r.notes); });
-    toast.show(`${r.notes.length} note${r.notes.length > 1 ? 's' : ''} importée${r.notes.length > 1 ? 's' : ''} depuis Keep${r.skipped ? ` (${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''})` : ''}`, { undo: true });
+    const e = store.record('Import Keep', st => { st.notes.push(...r.notes); });
+    toast.show(`${r.notes.length} note${r.notes.length > 1 ? 's' : ''} importée${r.notes.length > 1 ? 's' : ''} depuis Keep${r.skipped ? ` (${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''})` : ''}`, { undo: e });
   },
   async import() {
     let text;
@@ -272,12 +271,31 @@ const SETTINGS_ACTIONS = {
       const r = loadState(text);
       if (r.newer) return toast.show('Fichier créé par une version plus récente de NoteDock');
       if (!window.confirm(`Remplacer vos données actuelles par ${r.state.notes.length} notes, ${r.state.tasks.length} tâches et ${r.state.projects.length} projets ?\n(Vous pourrez annuler juste après.)`)) return;
-      store.replaceContent(r.state);
+      const e = store.replaceContent(r.state, 'Import de sauvegarde');
       closeSheet();
-      toast.show('Import terminé', { undo: true });
+      toast.show('Import terminé', { undo: e });
     } catch { toast.show('Fichier invalide : import annulé'); }
   }
 };
+
+/* ---------- Annuler / rétablir ---------- */
+/** Fiche ouverte après annulation : fermée si son élément a disparu, sinon redessinée (sauf paramètres). */
+function refreshAfterHistory() {
+  if (dropGoneSheet({ quiet: true })) return;
+  if (ui.sheet && ['trash', 'templates', 'note', 'task'].includes(ui.sheet.type) && !ui.sheet.pw) renderSheet();
+}
+/** `id` : entrée visée par le bouton d'un toast (refusée si d'autres actions ont suivi). */
+function undoAction(id = null) {
+  const e = store.undo(id);
+  if (e) { refreshAfterHistory(); toast.show(`Annulé : ${e.label}`, { redo: true }); }
+  else if (id !== null && store.canUndo()) toast.show('D’autres modifications ont suivi : utilisez Ctrl+Z pour annuler pas à pas');
+  else toast.show('Rien à annuler');
+}
+function redoAction() {
+  const e = store.redo();
+  if (e) { refreshAfterHistory(); toast.show(`Rétabli : ${e.label}`, { undo: e }); }
+  else toast.show('Rien à rétablir');
+}
 
 /* ---------- Clics (délégation) ---------- */
 document.addEventListener('click', async e => {
@@ -289,7 +307,7 @@ document.addEventListener('click', async e => {
   if (ck && card) { // case à cocher directement sur la carte
     e.preventDefault(); e.stopPropagation();
     const line = Number(ck.dataset.line);
-    store.mutate(st => { const n = st.notes.find(x => x.id === card.dataset.id); if (n) { n.body = toggleLine(n.body, line); n.updated = now(); } });
+    store.record('Cocher', st => { const n = st.notes.find(x => x.id === card.dataset.id); if (n) { n.body = toggleLine(n.body, line); n.updated = now(); } });
     return;
   }
 
@@ -302,6 +320,8 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  const ur = e.target.closest('#toast [data-sa=undo], #toast [data-sa=redo]');
+  if (ur) { e.stopPropagation(); if (ur.dataset.sa === 'undo') undoAction(ur.dataset.undo ? Number(ur.dataset.undo) : null); else redoAction(); return; }
   const tb = e.target.closest('[data-toast]');
   if (tb && tb.dataset.toast.startsWith('snooze:')) { snoozeReminders(tb.dataset.toast.slice(7)); return; }
   const set = e.target.closest('[data-setting]');
@@ -339,8 +359,8 @@ document.addEventListener('click', async e => {
     case 'tag': ui.tag = v || null; store.emit(); break;
     case 'open-note': openSheet({ type: 'note', id }); break;
     case 'open-task': openSheet({ type: 'task', id }); break;
-    case 'toggle-task': e.stopPropagation(); store.mutate(st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
-    case 'start-task': e.stopPropagation(); store.mutate(st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;
+    case 'toggle-task': e.stopPropagation(); store.record('Terminer / rouvrir', st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
+    case 'start-task': e.stopPropagation(); store.record('Démarrer', st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;
   }
 });
 
@@ -352,9 +372,17 @@ document.addEventListener('change', e => { if (e.target.id === 'wRange') setSett
 initReorder();
 
 /* ---------- Clavier ---------- */
+const editable = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 document.addEventListener('keydown', e => {
   trapTab(e);
   if (moveByKeyboard(e)) return;
+  // Annuler / rétablir les actions de liste ; dans un champ de texte, on laisse l'annulation native du texte.
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && !e.altKey && (k === 'z' || k === 'y') && !editable(e.target)) {
+    e.preventDefault();
+    if (k === 'y' || e.shiftKey) redoAction(); else undoAction();
+    return;
+  }
   if (e.key === 'Escape') {
     if (ui.sheet) closeSheet();
     else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }

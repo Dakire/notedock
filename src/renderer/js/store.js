@@ -1,6 +1,7 @@
-import { createSeed, loadState, sanitize } from './core/schema.js';
+import { createSeed, loadState } from './core/schema.js';
+import { capture, diff, apply, createHistory } from './core/undo.js';
 
-// Store unique : état + sauvegarde fiable (debounce, file d'attente, ré-essais) + annulation à un niveau.
+// Store unique : état + sauvegarde fiable (debounce, file d'attente, ré-essais) + annuler / rétablir.
 let api = null;
 let state = null;
 let readOnly = false;
@@ -9,7 +10,6 @@ let saving = false;
 let again = false;
 let timer = null;
 let retryTimer = null;
-let undoSnap = null;
 let renderQueued = false;
 const renderSubs = new Set();
 const statusSubs = new Set();
@@ -106,19 +106,54 @@ export async function flush() {
 }
 export const retryNow = () => { clearTimeout(retryTimer); return persist(); };
 
-/* ---- Annulation (1 niveau) ---- */
-export const snapshot = () => { undoSnap = JSON.stringify(state); };
-export function undo() {
-  if (!undoSnap || readOnly) return false;
-  const { state: s } = sanitize(JSON.parse(undoSnap));
-  s.settings = state.settings; // l'annulation ne touche jamais aux réglages
-  state = s; undoSnap = null; dirty = true; schedule(); emit();
-  return true;
-}
+/* ---- Annuler / rétablir (plusieurs niveaux, différences élément par élément : voir core/undo.js) ---- */
+const hist = createHistory();
+const historySubs = new Set();
+export const onHistory = fn => historySubs.add(fn);
+const notifyHistory = () => historySubs.forEach(f => f(hist.size));
 
-/** Remplace tout le contenu (import) en conservant les réglages de cette machine. */
-export function replaceContent(next) {
-  snapshot();
-  next.settings = state.settings;
-  state = next; dirty = true; schedule(); emit();
+/**
+ * Action de liste annulable : applique `fn` comme `mutate` et retient ce qu'elle a changé.
+ * Renvoie l'entrée ({ id, label }) ou null (rien changé / lecture seule). Les réglages ne sont jamais annulés.
+ */
+export function record(label, fn) {
+  if (readOnly) { notify({ kind: 'readonly' }); return null; }
+  const cap = capture(state);
+  fn(state);
+  dirty = true; schedule(); emit();
+  const e = hist.push(label, diff(cap, state));
+  notifyHistory();
+  return e;
+}
+/** Annule la dernière action (ou rien si `id` est donné et n'est plus la dernière). Renvoie l'entrée annulée ou null. */
+export function undo(id = null) {
+  if (readOnly) return null;
+  const top = hist.top();
+  if (!top || (id !== null && top.id !== id)) return null;
+  hist.popUndo();
+  apply(state, top.changes, 'undo');
+  dirty = true; schedule(); emit(); notifyHistory();
+  return top;
+}
+export function redo() {
+  if (readOnly) return null;
+  const e = hist.popRedo();
+  if (!e) return null;
+  apply(state, e.changes, 'redo');
+  dirty = true; schedule(); emit(); notifyHistory();
+  return e;
+}
+/** Retire de la pile tout ce qui concerne cet élément (appelé au verrouillage d'une note). */
+export const forgetUndo = id => { hist.forget(id); notifyHistory(); };
+export const canUndo = () => hist.size.undo > 0;
+export const canRedo = () => hist.size.redo > 0;
+export const lastAction = () => hist.top();
+
+/** Remplace tout le contenu (import) en conservant les réglages de cette machine ; annulable. */
+export function replaceContent(next, label = 'Import') {
+  return record(label, st => {
+    const keep = st.settings;
+    for (const k of Object.keys(st)) delete st[k];
+    Object.assign(st, next, { settings: keep });
+  });
 }

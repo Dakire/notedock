@@ -5,6 +5,14 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.2
+- **Annuler / rétablir à plusieurs niveaux** : `Ctrl+Z` / `Ctrl+Maj+Z` (ou `Ctrl+Y`), 50 actions, pour les actions de liste : mise à la corbeille, restauration, suppression définitive, corbeille vidée, archivage, déplacement (glisser, `Alt+↑/↓`), statut et priorité, case cochée sur une carte, épingle, couleur, suppression de projet ou de modèle, imports (Keep et sauvegarde). Dans un champ de texte, `Ctrl+Z` reste l'annulation du texte.
+- L'annulation ne remet plus tout l'état d'un coup : chaque action ne retient que les champs qu'elle a changés. Une synchronisation Google faite entre-temps, ou une modification d'un autre élément, n'est plus défaite (avant : liens Google revenus en arrière, risque de doublons). Un élément ressuscité repart sans lien Google et sera recréé chez Google au lieu d'être supprimé à nouveau.
+- Le bouton « Annuler » d'un toast n'annule que **son** action (si d'autres ont suivi : invitation à utiliser `Ctrl+Z`) ; toasts d'action affichés 8 s, « Annulé : … » propose « Rétablir ».
+- Sécurité : verrouiller une note retire de la pile d'annulation (en mémoire) tout ce qui la concerne : un rétablissement ne peut pas réécrire son texte en clair.
+- Coût mesuré : ≈ 7 ms par action annulable sur 4000 éléments (copie superficielle, pas de JSON de tout l'état).
+- Tests : 143 unitaires, 30 e2e.
+
 ## 0.2.1
 Fiabilité (chaque correctif a son test, écrit d'abord pour reproduire le bug).
 - **Correction grave : plus aucune sauvegarde si l'app était lancée par un chemin de casse différente** (`c:\…` au lieu de `C:\…`, Windows). La vérification de l'expéditeur IPC comparait les chemins en tenant compte de la casse et refusait alors tous les canaux de la page principale. Comparaison désormais insensible à la casse sous Windows (et seulement là).
