@@ -32,7 +32,7 @@ Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` `
 - **Sauvegardes** (*Paramètres → Données & sauvegardes*) : emplacement, taille et date du dernier enregistrement ; liste des sauvegardes automatiques avec **Restaurer** (confirmation, copie « avant restauration » de l'état actuel, annulable avec `Ctrl+Z`). **Export complet en `.zip`** (option « Inclure les pièces jointes ») : `data.json` + `attachments/`, réimportable tel quel.
 - **Google** : assistant en trois étapes (identifiants, connexion, services) avec l'état de chaque service (Tasks, Agenda, Drive, Contacts).
 - **Corbeille** : suppressions récupérables 7 / 30 (défaut) / 90 jours (ou définitives), purge automatique. **Archivage** des notes et des tâches (filtre « Archivées »).
-- **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche, avec notification et report (10 min, 1 h, demain 9 h).
+- **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche ou par note (badge ⏰ sur la carte), avec notification et report (10 min, 1 h, demain 9 h).
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
 - **Historique** d'une note : 20 versions conservées, restauration réversible.
 - **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.

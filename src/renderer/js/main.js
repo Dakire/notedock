@@ -22,7 +22,7 @@ import { googleErrorText } from './core/gerrors.js';
 import { dropGoneSheet } from './ui/sheet.js';
 import { importKeep } from './core/keep.js';
 import { setTaskStatus } from './core/repeat.js';
-import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
+import { dueAllReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
 import { referencedIds } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
@@ -238,21 +238,26 @@ let snoozeIds = [];
 function checkTaskReminders() {
   const st = store.get();
   if (!st || store.isReadOnly()) return;
-  const { fire, stale } = dueReminders(st.tasks);
+  const { fire, stale } = dueAllReminders(st); // tâches et notes
   if (!fire.length && !stale.length) return;
-  const ids = new Set([...fire, ...stale].map(t => t.id));
-  store.mutate(s => { for (const t of s.tasks) if (ids.has(t.id)) t.remindFired = true; });
+  const keys = new Set([...fire, ...stale].map(r => `${r.kind}:${r.id}`));
+  store.mutate(s => {
+    for (const t of s.tasks) if (keys.has(`task:${t.id}`)) t.remindFired = true;
+    for (const n of s.notes) if (keys.has(`note:${n.id}`)) n.remindFired = true;
+  });
   if (!fire.length) return;
-  const name = t => t.title.trim() || '(sans titre)';
   const more = fire.length > 1 ? ` (+${fire.length - 1})` : '';
-  snoozeIds = fire.map(t => t.id);
-  if (api.notify) api.notify(`⏰ ${name(fire[0])}${more}`, fire.slice(0, 3).map(t => `• ${name(t).slice(0, 60)}`).join('\n'));
-  toast.show(`⏰ ${name(fire[0])}${more}`, { ms: 60000, actions: [['snooze:10m', 'Reporter 10 min'], ['snooze:1h', '1 h'], ['snooze:tomorrow', 'Demain 9 h'], ['snooze:ok', 'OK']] });
+  snoozeIds = fire.map(r => `${r.kind}:${r.id}`);
+  if (api.notify) api.notify(`⏰ ${fire[0].name}${more}`, fire.slice(0, 3).map(r => `• ${r.kind === 'note' ? 'Note · ' : ''}${r.name.slice(0, 60)}`).join('\n'));
+  toast.show(`⏰ ${fire[0].name}${more}`, { ms: 60000, actions: [['snooze:10m', 'Reporter 10 min'], ['snooze:1h', '1 h'], ['snooze:tomorrow', 'Demain 9 h'], ['snooze:ok', 'OK']] });
 }
 setInterval(checkTaskReminders, 30 * 1000);
 function snoozeReminders(kind) {
-  const ids = new Set(snoozeIds); snoozeIds = [];
-  if (kind !== 'ok') store.mutate(s => { for (const t of s.tasks) if (ids.has(t.id)) setReminder(t, snoozeAt(kind)); });
+  const keys = new Set(snoozeIds); snoozeIds = [];
+  if (kind !== 'ok') store.mutate(s => {
+    for (const t of s.tasks) if (keys.has(`task:${t.id}`)) setReminder(t, snoozeAt(kind));
+    for (const n of s.notes) if (keys.has(`note:${n.id}`)) setReminder(n, snoozeAt(kind));
+  });
   toast.hide();
 }
 let gStatus = { configured: false, connected: false, persistent: true, email: '', editing: false };

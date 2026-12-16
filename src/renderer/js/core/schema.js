@@ -11,7 +11,7 @@ import { HOTKEY_DEFAULTS, validHotkey } from './keys.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -55,7 +55,9 @@ const MIGRATIONS = {
   // v8 -> v9 : lien Google Agenda (`calId`, `calHash` sur les tâches, `cknown`, réglage `googleCalendar`) : ajoutés par `sanitize`.
   8: data => ({ ...data, v: 9 }),
   // v9 -> v10 : raccourcis globaux personnalisables (`hotkeyShow`, `hotkeyQuick`) : ajoutés par `sanitize`.
-  9: data => ({ ...data, v: 10 })
+  9: data => ({ ...data, v: 10 }),
+  // v10 -> v11 : rappels à heure précise sur les notes (`remindAt`, `remindFired`) : ajoutés par `sanitize`.
+  10: data => ({ ...data, v: 11 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -148,6 +150,7 @@ export function sanitize(raw, inner = false) {
     color: oneOf(n.color, COLORS, 'yellow'), pinned: bool(n.pinned, false), archived: bool(n.archived, false),
     tags: cleanTags(n.tags), order: ord(n.order, i), created: ts(n.created, t0), updated: ts(n.updated, t0),
     contact: cont(n.contact), files: files(n.files),
+    remindAt: Number.isFinite(n.remindAt) && n.remindAt > 0 ? n.remindAt : null, remindFired: bool(n.remindFired, false),
     fid: gid(n.fid), fname: typeof n.fname === 'string' ? n.fname.slice(0, 200) : null,
     fmd5: typeof n.fmd5 === 'string' ? n.fmd5.slice(0, 64) : null, fhash: typeof n.fhash === 'string' ? n.fhash.slice(0, 64) : null
   }));
@@ -226,7 +229,7 @@ export function createSeed(today = new Date()) {
   return {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS, stickies: [] },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: ['aide'], order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
+      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: ['aide'], remindAt: null, remindFired: false, order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
       body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
     }],
     projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],

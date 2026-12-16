@@ -12,6 +12,25 @@ export function dueReminders(tasks, now = Date.now()) {
   return { fire, stale };
 }
 
+/** Nom affiché dans la notification (une note verrouillée : son titre seul, jamais son contenu chiffré). */
+export function reminderName(o, kind) {
+  if (kind === 'task') return o.title.trim() || '(sans titre)';
+  return o.title.trim() || (o.locked ? 'Note verrouillée' : o.body.split('\n').find(l => l.trim())?.trim().slice(0, 60)) || '(note sans titre)';
+}
+
+/**
+ * Rappels échus des tâches ET des notes : { fire: [{ kind, id, name, remindAt }], stale: [{ kind, id }] }, triés par
+ * heure. Une note archivée ne sonne pas (comme une tâche terminée ou archivée).
+ */
+export function dueAllReminders(state, now = Date.now()) {
+  const t = dueReminders(state.tasks, now), n = dueReminders(state.notes, now);
+  const tag = kind => o => ({ kind, id: o.id, name: reminderName(o, kind), remindAt: o.remindAt });
+  return {
+    fire: [...t.fire.map(tag('task')), ...n.fire.map(tag('note'))].sort((a, b) => a.remindAt - b.remindAt),
+    stale: [...t.stale.map(tag('task')), ...n.stale.map(tag('note'))]
+  };
+}
+
 /** Report : '10m', '1h', 'tomorrow' (demain 9 h locale). */
 export function snoozeAt(kind, now = Date.now()) {
   if (kind === '10m') return now + 10 * 60000;

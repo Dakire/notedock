@@ -87,10 +87,10 @@ test('raccourcis globaux : enregistrement (anciens libérés, désactivé, ident
 });
 
 test('schéma v10 : migration depuis la v9, raccourcis ajoutés et nettoyés', () => {
-  assert.equal(SCHEMA_VERSION, 10);
+  assert.ok(SCHEMA_VERSION >= 10);
   const v9 = { v: 9, settings: { theme: 'dark' }, notes: [], tasks: [], projects: [] };
   const r = loadState(JSON.stringify(v9));
-  assert.equal(r.state.v, 10);
+  assert.equal(r.state.v, SCHEMA_VERSION); // migrations enchaînées jusqu'à la version courante
   assert.equal(r.state.settings.theme, 'dark');
   assert.equal(r.state.settings.hotkeyShow, 'Ctrl+Alt+N'); assert.equal(r.state.settings.hotkeyQuick, 'Ctrl+Alt+Q');
   const bad = loadState(JSON.stringify({ v: 10, settings: { hotkeyShow: 'Ctrl+N', hotkeyQuick: '' }, notes: [], tasks: [], projects: [] }));

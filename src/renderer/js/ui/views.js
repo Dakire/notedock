@@ -92,12 +92,18 @@ const cached = (cache, id, sig, build) => {
   cache.set(id, { sig, html });
   return html;
 };
-const noteCard = n => cached(noteCache, n.id, [n.updated, n.pinned, n.color, n.title, n.body.length, n.locked, (n.files || []).map(f => f.id).join(), n.tags.join(), ui.expanded.has(n.id), n.contact && n.contact.name].join('|'), () => buildNote(n));
+const noteCard = n => cached(noteCache, n.id, [n.updated, n.pinned, n.color, n.title, n.body.length, n.locked, (n.files || []).map(f => f.id).join(), n.tags.join(), ui.expanded.has(n.id), n.contact && n.contact.name, n.remindFired ? '' : n.remindAt].join('|'), () => buildNote(n));
+/** Rappel en attente d'une note : badge « ⏰ 16 déc. 14:30 ». */
+const remindBadge = n => {
+  if (!Number.isFinite(n.remindAt) || n.remindFired) return '';
+  const when = new Date(n.remindAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<span class="badge" title="Rappel le ${esc(when)}">⏰ ${esc(when)}</span>`;
+};
 const buildNote = n => {
   if (n.locked) return buildLocked(n);
   const short = n.body.length < 140 && n.body.split('\n').length < 6;
   const open = ui.expanded.has(n.id), pr = progress(n.body);
-  const badge = (n.contact ? `<span class="badge" title="${esc(n.contact.email || 'Contact')}">👤 ${esc(n.contact.name)}</span>` : '') + (pr.t ? `<span class="badge${pr.d === pr.t ? ' ok' : ''}" title="Cases cochées">${ico('checksq')}${pr.d}/${pr.t}</span>` : '');
+  const badge = remindBadge(n) + (n.contact ? `<span class="badge" title="${esc(n.contact.email || 'Contact')}">👤 ${esc(n.contact.name)}</span>` : '') + (pr.t ? `<span class="badge${pr.d === pr.t ? ' ok' : ''}" title="Cases cochées">${ico('checksq')}${pr.d}/${pr.t}</span>` : '');
   const img = firstImage(n);
   const files = (n.files || []).length ? `<span class="badge" title="Pièces jointes">📎 ${n.files.length}</span>` : '';
   const foot = n.tags.length || badge || files ? `<div class="tags">${badge}${files}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
@@ -106,7 +112,7 @@ const buildNote = n => {
   return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
 };
 
-const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || 'Note verrouillée')} (verrouillée)">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || 'Note verrouillée')}</h3><div class="body short"><em>Contenu chiffré — ouvrir pour déverrouiller</em></div>${n.tags.length ? `<div class="tags">${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;
+const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || 'Note verrouillée')} (verrouillée)">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || 'Note verrouillée')}</h3><div class="body short"><em>Contenu chiffré — ouvrir pour déverrouiller</em></div>${n.tags.length || remindBadge(n) ? `<div class="tags">${remindBadge(n)}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;
 
 /** Marque les notes dont le texte est réellement coupé (une lecture groupée puis une écriture groupée : pas de reflow en cascade). */
 function markLong() {

@@ -162,6 +162,10 @@ async function unlockGo() {
   catch (e) { vaultErr(cleanErr(e)); $('#vPw').select(); }
 }
 
+/** Rappel à une heure précise (notes et tâches) : champ date-heure + raccourcis. */
+const remindRow = o => `<div class="row wrap s-rem"><input type="datetime-local" class="s-in grow" id="sRemind" value="${toLocalInput(o.remindAt)}" aria-label="Rappel à une heure précise" title="Rappel à une heure précise">
+    <div class="segb"><button data-rem="1h" title="Dans 1 heure">+1 h</button><button data-rem="tomorrow" title="Demain 9 h">Dem. 9 h</button><button data-rem="x" title="Retirer le rappel" aria-label="Retirer le rappel">✕</button></div></div>`;
+
 function noteSheet(n, s = {}) {
   if (s.mode === 'lock' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
   const vaulted = n.locked;
@@ -178,6 +182,8 @@ function noteSheet(n, s = {}) {
   ${tools()}
   <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(vaulted ? s.plain : n.body)}</textarea>
   <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
+  <div class="lbl">Rappel</div>
+  ${remindRow(n)}
   ${contactSection(n)}
   ${attachSection(n)}</div>`;
 }
@@ -197,8 +203,7 @@ function taskSheet(st, t) {
   <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="Échéance">
     <div class="segb"><button data-due="0">Auj.</button><button data-due="1">Dem.</button><button data-due="7">+7j</button><button data-due="x" title="Retirer l’échéance">✕</button></div></div>
   <div class="lbl">Rappel</div>
-  <div class="row wrap"><input type="datetime-local" class="s-in grow" id="sRemind" value="${toLocalInput(t.remindAt)}" aria-label="Rappel à une heure précise">
-    <div class="segb"><button data-rem="1h" title="Dans 1 heure">+1 h</button><button data-rem="tomorrow" title="Demain 9 h">Dem. 9 h</button><button data-rem="x" title="Retirer le rappel">✕</button></div></div>
+  ${remindRow(t)}
   <div class="lbl">Répétition</div>
   ${repeatHtml(t)}
   <div class="lbl">Projet</div>
@@ -303,10 +308,10 @@ function wire() {
   wireContact($('#cBox', el), find, edit);
   if (!(isNote && getNote(s.id).locked)) wireAttach($('#aBox', el), find, edit, () => { $('#aBox', el).innerHTML = attachHtml(find()); hydrateThumbs(el); });
   hydrateThumbs(el);
+  $('#sRemind', el).onchange = e => edit(o => { setReminder(o, fromLocalInput(e.target.value)); });
   if (!isNote) {
     $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
     $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
-    $('#sRemind').onchange = e => edit(o => { setReminder(o, fromLocalInput(e.target.value)); });
     const rn = $('#sRepN'); if (rn) rn.oninput = e => edit(o => { o.repeat = cleanRepeat({ ...o.repeat, n: parseInt(e.target.value, 10) }); });
   }
 }
@@ -429,8 +434,12 @@ export function sheetClick(e) {
     return true;
   }
   const rem = e.target.closest('[data-rem]');
-  if (rem && s.type === 'task') {
-    store.mutate(() => { const t = getTask(s.id); setReminder(t, rem.dataset.rem === 'x' ? null : snoozeAt(rem.dataset.rem)); $('#sRemind').value = toLocalInput(t.remindAt); });
+  if (rem && (s.type === 'task' || s.type === 'note')) {
+    store.mutate(() => {
+      const o = s.type === 'task' ? getTask(s.id) : getNote(s.id);
+      if (!o) return;
+      setReminder(o, rem.dataset.rem === 'x' ? null : snoozeAt(rem.dataset.rem)); $('#sRemind').value = toLocalInput(o.remindAt);
+    });
     return true;
   }
   const tp = e.target.closest('[data-tp]');

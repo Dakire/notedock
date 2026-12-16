@@ -5,6 +5,15 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.11
+Rappels sur les notes.
+- Une **note peut avoir un rappel à heure précise**, comme une tâche : champ « Rappel » dans la fiche (date et heure, `+1 h`, `Dem. 9 h`, `✕` pour le retirer). À l'heure dite : notification Windows et toast avec **Reporter 10 min / 1 h / Demain 9 h / OK**, notes et tâches dans le même toast. Une note archivée ne sonne pas ; un rappel manqué depuis plus de 24 h (application fermée) est abandonné, comme pour les tâches.
+- Badge « ⏰ 16 déc., 14:30 » sur la carte tant que le rappel est en attente (aussi sur une note verrouillée).
+- Note verrouillée : la notification montre son titre, ou « Note verrouillée », jamais son contenu.
+- Le rappel d'une note reste **local à ce PC** (non envoyé à Google Drive), comme celui d'une tâche.
+- **Format de données v11** : `remindAt` et `remindFired` sur les notes. Migration automatique depuis la v10 (rien d'autre ne change) ; valeurs invalides nettoyées. Une version précédente de NoteDock ouvrira un fichier v11 en lecture seule.
+- Tests : 183 unitaires, 54 e2e. Performances inchangées.
+
 ## 0.2.10
 Ajout rapide depuis la zone de notification.
 - Le menu de l'icône NoteDock (clic droit) propose **Nouvelle note**, **Nouvelle tâche** et **Capture rapide** : le panneau s'affiche et la fiche du nouvel élément s'ouvre, curseur dans le titre (capture rapide : curseur dans le champ d'ajout, comme `Ctrl+Alt+Q`). Une fiche ou la palette ouverte est d'abord fermée (et enregistrée). Un élément laissé vide est supprimé à la fermeture, comme d'habitude.
