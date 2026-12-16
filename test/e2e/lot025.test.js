@@ -10,8 +10,10 @@ const note = (id, title, order, archived = false) => ({ id, title, body: '', col
 const task = (id, title, order, archived = false) => ({ id, title, desc: '', project: null, status: 'todo', prio: 0, due: null, tags: [], order, created: 1, updated: 1, completedAt: null, archived });
 const seed = (dir, notes, tasks = []) => fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 10, settings: {}, notes, tasks, projects: [] }));
 
-/** Glisser synthétique : dragstart sur la carte, dragover puis drop sur la cible, dragend. Renvoie l'état observé pendant le survol. */
-const dragTo = (page, cardSel, targetSel) => page.evaluate(([c, t]) => {
+/** Glisser synthétique : dragstart sur la carte, dragover puis drop sur la cible, dragend. Renvoie l'état observé pendant le survol.
+ *  Attend d'abord la carte et la cible : le rendu se fait à la frame suivante (requestAnimationFrame). */
+const dragTo = async (page, cardSel, targetSel) => { await page.locator(cardSel).first().waitFor(); await page.locator(targetSel).first().waitFor(); return dragNow(page, cardSel, targetSel); };
+const dragNow = (page, cardSel, targetSel) => page.evaluate(([c, t]) => {
   const dt = new DataTransfer();
   const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
   const card = document.querySelector(c), target = document.querySelector(t);

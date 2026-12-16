@@ -79,6 +79,8 @@ test('fiche ouverte sur une note qui disparaît (annulation d’un import) : la 
     await page.locator('.sheet .s-title').waitFor();
     await page.click('#toast [data-sa=undo]'); // la note disparaît pendant que sa fiche est ouverte
     await page.locator('#sheet').waitFor({ state: 'hidden' });
+    await expectCount(page, '.note', 0, 'Importée'); // rendu à la frame suivante
+    await new Promise(r => setTimeout(r, 300)); // et la note ne réapparaît pas (fermeture de la fiche)
     assert.equal(await page.locator('.note', { hasText: 'Importée' }).count(), 0);
     assert.deepEqual(errs, []);
   } finally { await closeApp(app); }
