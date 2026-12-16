@@ -16,6 +16,8 @@ import { setContext, updateLine, googleLine } from './ui/settings.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
 import { runCalendarSync } from './core/csync.js';
+import { googleErrorText } from './core/gerrors.js';
+import { dropGoneSheet } from './ui/sheet.js';
 import { importKeep } from './core/keep.js';
 import { setTaskStatus } from './core/repeat.js';
 import { dueReminders, snoozeAt, setReminder } from './core/remindat.js';
@@ -99,7 +101,7 @@ function refreshSettings(focusSel) {
 const gapi = Object.fromEntries(['lists', 'defaultList', 'tasks', 'insert', 'patch', 'remove', 'insertList', 'patchList'].map(op => [op, (...a) => api.google.call(op, ...a)]));
 setContactSearch(q => (hasGoogle ? api.google.contacts(q) : Promise.reject(new Error('Connectez Google dans les paramètres pour chercher dans vos contacts'))));
 const dapi = Object.fromEntries(['folder', 'list', 'get', 'create', 'update', 'trash'].map(op => [op, (...a) => api.google.drive(op, ...a)]));
-const capi = Object.fromEntries(['insert', 'patch', 'remove'].map(op => [op, (...a) => api.google.calendar(op, ...a)]));
+const capi = Object.fromEntries(['find', 'insert', 'patch', 'remove'].map(op => [op, (...a) => api.google.calendar(op, ...a)]));
 const gstate = { state: 'idle', message: '' };
 
 /* ---------- Rappel quotidien des échéances ---------- */
@@ -153,6 +155,7 @@ async function syncNow() {
   const s = store.get().settings;
   const doTasks = s.googleTasks, doDrive = s.googleDrive && gStatus.drive, doCal = s.googleCalendar && gStatus.calendar;
   if (!hasGoogle || syncing || !(doTasks || doDrive || doCal) || !gStatus.connected || store.isReadOnly()) return;
+  if (navigator.onLine === false) { gstate.state = 'ok'; gstate.message = 'Hors ligne : synchronisation reportée'; paintGoogleLine(); return; }
   syncing = true; gstate.state = 'syncing'; gstate.message = ''; paintGoogleLine();
   try {
     const errors = [];
@@ -163,24 +166,26 @@ async function syncNow() {
     gstate.state = 'ok'; gstate.message = errors.length ? `${errors.length} élément(s) en échec, nouvel essai au prochain passage` : '';
     if (errors.length) console.error('Synchro Google :', errors.map(m => String(m).replace(/«[^»]*»/g, '«…»')).join(' | ')); // pas de contenu dans le journal
   } catch (e) {
-    gstate.state = 'error'; gstate.message = cleanErr(e);
+    console.error('Synchro Google :', cleanErr(e).replace(/«[^»]*»/g, '«…»'));
+    gstate.state = 'error'; gstate.message = googleErrorText(cleanErr(e));
     await refreshGoogle(); // jeton révoqué -> l'interface propose de se reconnecter
   } finally { syncing = false; paintGoogleLine(); }
 }
 setInterval(syncNow, 5 * 60 * 1000);
+window.addEventListener('online', () => { syncNow(); });
 window.addEventListener('focus', () => { const l = store.get() && store.get().settings.googleLast; if (!l || Date.now() - l > 2 * 60 * 1000) syncNow(); });
 
 /* ---------- Actions de création ---------- */
 function newNote(open) {
   const n = { id: uid(), title: '', body: '', color: COLORS[store.get().notes.length % COLORS.length], pinned: false, archived: false, tags: [], order: topOrder(store.get().notes), created: now(), updated: now() };
-  store.mutate(st => { st.notes.push(n); });
+  if (!store.mutate(st => { st.notes.push(n); })) return null; // lecture seule : rien n'est créé, aucune fiche à ouvrir
   if (open) openSheet({ type: 'note', id: n.id });
   return n;
 }
 function newTask() {
   const st = store.get();
   const t = { id: uid(), title: '', desc: '', project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: 0, due: null, tags: [], order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null };
-  store.mutate(s => { s.tasks.push(t); });
+  if (!store.mutate(s => { s.tasks.push(t); })) return;
   openSheet({ type: 'task', id: t.id });
 }
 /** Saisie rapide : note, tâche ou liste (préfixes t: n: l:), selon l'onglet / le type choisi. */
@@ -195,6 +200,7 @@ function quickAdd(open) {
     store.mutate(st => { st.tasks.push({ id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null }); });
   } else {
     const n = newNote(false);
+    if (!n) return;
     store.mutate(() => { n.title = q.title; n.tags = q.tags; if (q.kind === 'list') n.body = (q.items.length ? q.items : ['']).map(i => `- [ ] ${i}`).join('\n'); });
     if (open) openSheet({ type: 'note', id: n.id });
   }
@@ -303,7 +309,11 @@ document.addEventListener('click', async e => {
   const tg = e.target.closest('[data-toggle]');
   if (tg) { const k = tg.dataset.toggle; setSetting(k, !store.get().settings[k]); refreshSettings(`[data-toggle="${k}"]`); return; }
   const a2 = e.target.closest('[data-sa2]');
-  if (a2) { await SETTINGS_ACTIONS[a2.dataset.sa2]?.(); return; }
+  if (a2) {
+    // Aucune promesse rejetée sans retour : l'utilisateur voit l'échec, le journal en garde la cause (sans contenu).
+    try { await SETTINGS_ACTIONS[a2.dataset.sa2]?.(); } catch (err) { console.error('Action', a2.dataset.sa2, ':', cleanErr(err)); toast.show(`Action impossible : ${cleanErr(err)}`); }
+    return;
+  }
 
   if (sheetClick(e)) return;
 
@@ -417,6 +427,7 @@ async function boot() {
   applyWin();
   api.syncSettings({ autoUpdate: store.get().settings.autoUpdate });
   store.onRender(render);
+  store.onRender(() => { dropGoneSheet(); }); // fiche dont l'élément a été supprimé ailleurs (synchro, post-it)
   render(store.get());
   initStickies(api, {
     // « Ouvrir dans NoteDock » depuis un post-it

@@ -112,6 +112,11 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
           if (ok) stats.removedRemote++; else carry.add(r.id); // échec : on s'en souvient pour ne pas la réimporter
           continue;
         }
+        // Création interrompue (coupure réseau après l'envoi) : la tâche existe chez Google mais n'est pas liée ici.
+        // Contenu identique dans la liste voulue -> on relie au lieu d'importer un double (puis d'en recréer un autre).
+        const hr = hashRemote(r);
+        const twin = W.tasks.find(x => !x.gid && !removedLocal.has(x.id) && desiredList(x) === list.id && hashLocal(x) === hr);
+        if (twin) { twin.gid = r.id; twin.glist = list.id; twin.ghash = hr; twin.gupdated = r.updated || null; byGid.set(r.id, twin); stats.relinked = (stats.relinked || 0) + 1; continue; }
         const n = {
           id: uid(), title: clip(r.title, 200), desc: clip(r.notes, 20000), project: projectId,
           status: r.status === 'completed' ? 'done' : 'todo', prio: 0, due: day(r.due), tags: [], order: maxOrder() + 1,

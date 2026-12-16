@@ -38,6 +38,13 @@ export async function mergeCalendar(snap, api, { enabled = true } = {}) {
     return label;
   };
   const create = async t => {
+    // Une création précédente a pu aboutir chez Google sans que la réponse arrive (coupure) : on la retrouve.
+    const found = api.find ? await api.find(t.id) : null;
+    if (found && found.id) {
+      await api.patch(found.id, eventBody(t));
+      t.calId = found.id; t.calHash = hashEvent(t); known.add(found.id); stats.updated++;
+      return;
+    }
     const r = await api.insert(eventBody(t));
     if (!r || !r.id) throw new Error('réponse invalide');
     t.calId = r.id; t.calHash = hashEvent(t); known.add(r.id); stats.created++;

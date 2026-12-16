@@ -20,11 +20,18 @@ function createCalendarApi({ fetch = globalThis.fetch, getToken, base = BASE, wa
     };
   };
   return {
+    /** Événement déjà créé pour cette tâche (marqué `nd`), s'il existe : une création interrompue ne fait pas de doublon. */
+    async find(taskId) {
+      if (typeof taskId !== 'string' || !ID.test(taskId)) return null; // identifiant exotique (ancien import) : pas de recherche
+      const r = await call('GET', '', { query: { privateExtendedProperty: `nd=${taskId}`, maxResults: '1', showDeleted: 'false' } });
+      const e = r && Array.isArray(r.items) ? r.items.find(x => x && typeof x.id === 'string' && ID.test(x.id) && x.status !== 'cancelled') : null;
+      return e ? { id: e.id } : null;
+    },
     insert: async e => call('POST', '', { body: clean(e) }),
     patch: async (eid, e) => call('PATCH', `/${id(eid)}`, { body: clean(e) }),
     async remove(eid) { await call('DELETE', `/${id(eid)}`); }
   };
 }
 
-const CAL_OPS = ['insert', 'patch', 'remove'];
+const CAL_OPS = ['find', 'insert', 'patch', 'remove'];
 module.exports = { createCalendarApi, CAL_OPS };

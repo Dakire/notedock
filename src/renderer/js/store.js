@@ -79,7 +79,10 @@ async function persist() {
       again = false;
       if (!dirty) break;
       dirty = false;
-      const r = await api.save(JSON.stringify(state));
+      let r;
+      // Un rejet (IPC refusé, processus principal occupé…) doit laisser l'état « à écrire » : sinon le nouvel essai
+      // ne réécrivait rien et la fermeture partait sans sauvegarde.
+      try { r = await api.save(JSON.stringify(state)); } catch (e) { dirty = true; throw e; }
       if (!r || !r.ok) { dirty = true; throw new Error((r && r.error) || 'écriture impossible'); }
       notify({ kind: 'saved' });
     } while (again);

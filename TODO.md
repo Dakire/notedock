@@ -41,7 +41,8 @@ Dernière mise à jour : 0.1.7. Les cases cochées sont faites ; le reste attend
 - Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock.
 - Alertes `npm audit` : aucune en production (`npm audit --omit=dev`).
 - Fuse `GrantFileProtocolExtraPrivileges` laissé activé : le désactiver empêche la page (`file://`) de se charger.
-- Google : une création (POST) interrompue par une coupure réseau n'est pas renvoyée automatiquement (risque de doublon) ; elle repart au passage suivant.
+- Google : une création (POST) interrompue par une coupure réseau n'est pas renvoyée automatiquement ; depuis 0.2.1 elle est **reliée** au passage suivant (Tasks : même contenu dans la même liste ; Agenda : propriété privée `nd` ; Drive : `appProperties.nd`) au lieu d'être dupliquée.
+- Glisser une carte puis appuyer sur Échap avec le curseur **hors** du panneau ouvre un post-it (Chromium ne transmet pas la touche pendant un glisser système ; on ne distingue pas « annulé » de « lâché hors du panneau »).
 - Un push rapide sur `main` annule la CI du précédent : pousser une version à la fois pour que chacune soit publiée (0.1.2 à 0.1.4 n'ont pas de release propre).
 
 ## Idées de fonctionnalités

@@ -26,7 +26,7 @@ export function detach(id, how = 'button') {
   if (store.isReadOnly()) { toast.show('Mode lecture seule : post-it indisponibles'); return false; }
   const n = getNote(id);
   if (!n) return false;
-  if (!canDetach(n)) { toast.show('Note verrouillée : elle ne peut pas être détachée en post-it'); return false; }
+  if (!canDetach(n)) { toast.show(n.locked ? 'Note verrouillée : elle ne peut pas être détachée en post-it' : 'Note archivée : désarchivez-la pour la détacher en post-it'); return false; }
   if (how === 'drop') api.sticky.drop(id);
   else api.sticky.open(id, { beside: true });
   return true;

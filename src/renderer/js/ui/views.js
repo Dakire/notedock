@@ -15,6 +15,8 @@ const chip = (act, val, label, on, extra = '') =>
   `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${esc(val)}" aria-pressed="${!!on}">${extra}${label}</button>`;
 
 export function render(state) {
+  // Pendant un glisser-déposer, la liste ne doit pas être remplacée (la carte glissée perdrait son nœud) : rendu différé.
+  if (ui.dragging) { ui.renderPending = true; return; }
   // Le rendu remplace le DOM de la liste/des filtres : on retrouve ensuite l'élément qui avait le focus clavier.
   const active = document.activeElement;
   const key = active && active !== document.body && ($('#list').contains(active) || $('#filters').contains(active)) ? focusKey(active) : null;

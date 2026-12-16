@@ -10,11 +10,16 @@ function isSafeExternalUrl(url) {
   } catch { return false; }
 }
 
-/** Une URL d'expéditeur IPC est de confiance si elle est dans le dossier du renderer packagé. */
-function isTrustedSender(frameUrl, rendererDir) {
+/**
+ * Une URL d'expéditeur IPC est de confiance si elle est dans le dossier du renderer packagé.
+ * Sous Windows les chemins ne tiennent pas compte de la casse : lancée par `c:\…` au lieu de `C:\…`, l'app refusait
+ * sinon TOUS les canaux de sa propre page (plus aucune sauvegarde). La comparaison y est donc insensible à la casse.
+ */
+function isTrustedSender(frameUrl, rendererDir, platform = process.platform) {
   if (typeof frameUrl !== 'string') return false;
-  const base = pathToFileURL(rendererDir).href.replace(/\/?$/, '/');
-  return frameUrl.startsWith(base);
+  let base = pathToFileURL(rendererDir).href.replace(/\/?$/, '/'), url = frameUrl;
+  if (platform === 'win32') { base = base.toLowerCase(); url = url.toLowerCase(); }
+  return url.startsWith(base);
 }
 
 /**

@@ -9,13 +9,43 @@ import { detach } from './stickies.js';
 
 export const DRAG_TYPE = 'application/x-notedock-card';
 
-let drag = null; // { kind: 'note' | 'task', id }
+let drag = null; // { kind: 'note' | 'task', id, last }
+let mark = null; // marque d'insertion courante { el, cls } : changée seulement si elle bouge (plus de clignotement)
+let col0 = null; // colonne Kanban survolée
+let watchdog = null;
 
 const clearMarks = () => {
   $$('.drop-before,.drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
   $$('.col.over').forEach(el => el.classList.remove('over'));
+  mark = null; col0 = null;
 };
+function setMark(el, cls) {
+  if (mark && mark.el === el && mark.cls === cls) return;
+  if (mark) mark.el.classList.remove(mark.cls);
+  mark = el ? { el, cls } : null;
+  if (el) el.classList.add(cls);
+}
+function setCol(col) {
+  if (col0 === col) return;
+  if (col0) col0.classList.remove('over');
+  col0 = col;
+  if (col) col.classList.add('over');
+}
 const isAfter = (e, el) => { const r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+
+/**
+ * Fin du glisser, quelle qu'en soit la cause. Le rendu de la liste est suspendu pendant le glisser : une synchro qui
+ * remplacerait la carte en cours de route détacherait son nœud, et `dragend` n'arriverait plus au document.
+ * Le rendu en attente est rattrapé ici.
+ */
+function endDrag() {
+  drag = null;
+  clearInterval(watchdog); watchdog = null;
+  clearMarks();
+  $$('.dragging').forEach(el => el.classList.remove('dragging'));
+  ui.dragging = false;
+  if (ui.renderPending) { ui.renderPending = false; store.emit(); }
+}
 
 /**
  * Déplace une note/tâche avant (ou après) `targetId`, ou en fin de liste si `targetId` est null.
@@ -60,37 +90,44 @@ export function initReorder() {
   document.addEventListener('dragstart', e => {
     const card = e.target.closest?.('.note, .task');
     if (!card) return;
-    drag = { kind: card.dataset.kind, id: card.dataset.id };
+    drag = { kind: card.dataset.kind, id: card.dataset.id, last: Date.now() };
+    ui.dragging = true;
     card.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
     // Type propre à NoteDock : une autre application (éditeur, navigateur) n'accepte pas ce dépôt, si bien qu'une
     // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
+    // Filet de sécurité : sans aucun événement de glisser pendant 5 s, le glisser est considéré comme terminé.
+    clearInterval(watchdog);
+    watchdog = setInterval(() => { if (drag && Date.now() - drag.last > 5000) endDrag(); }, 1000);
   });
+  document.addEventListener('drag', () => { if (drag) drag.last = Date.now(); });
+  // Un clic alors qu'un glisser semble encore en cours : sa fin n'est jamais arrivée, on repart d'un état propre.
+  document.addEventListener('pointerdown', () => { if (drag) endDrag(); }, true);
   document.addEventListener('dragover', e => {
     if (!drag) return;
+    drag.last = Date.now();
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
-    if (!card && !col) return;
+    if (!card && !col) { setMark(null); setCol(null); return; }
     e.preventDefault();
-    clearMarks();
-    if (col) col.classList.add('over');
-    if (card && card.dataset.id !== drag.id) card.classList.add(isAfter(e, card) ? 'drop-after' : 'drop-before');
+    setCol(col);
+    setMark(card && card.dataset.id !== drag.id ? card : null, card && isAfter(e, card) ? 'drop-after' : 'drop-before');
   });
   document.addEventListener('drop', e => {
     if (!drag) return;
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
-    clearMarks();
-    if (!card && !col) { drag = null; return; }
+    if (!card && !col) { endDrag(); return; }
     e.preventDefault();
-    const onCard = card && card.dataset.id !== drag.id;
-    reorder(drag.kind, drag.id, onCard ? card.dataset.id : null, onCard ? isAfter(e, card) : false, { status: col ? col.dataset.col : null });
-    drag = null;
+    const d = drag, onCard = card && card.dataset.id !== d.id;
+    const target = onCard ? card.dataset.id : null, after = onCard ? isAfter(e, card) : false, status = col ? col.dataset.col : null;
+    endDrag();
+    reorder(d.kind, d.id, target, after, { status });
   });
   document.addEventListener('dragend', e => {
     const d = drag;
-    drag = null; clearMarks(); $$('.dragging').forEach(el => el.classList.remove('dragging'));
+    endDrag();
     // Carte note lâchée sans cible : le main n'ouvre le post-it que si le curseur est hors du panneau.
     if (d && d.kind === 'note' && e.dataTransfer && e.dataTransfer.dropEffect === 'none') detach(d.id, 'drop');
   });

@@ -1,8 +1,11 @@
 // Post-it : logique pure (sans DOM) sur la liste `settings.stickies` = [{ id, x, y, w, h, top }].
 import { MAX_STICKIES } from './schema.js';
 
-/** Une note verrouillée ne se détache pas : son contenu en clair ne doit exister que dans la fiche ouverte. */
-export const canDetach = n => !!n && !n.locked;
+/**
+ * Une note verrouillée ne se détache pas : son contenu en clair ne doit exister que dans la fiche ouverte.
+ * Une note archivée non plus : elle a quitté la liste, elle ne reste pas affichée sur le bureau (son post-it se ferme).
+ */
+export const canDetach = n => !!n && !n.locked && !n.archived;
 
 /** Ajoute ou met à jour l'entrée d'un post-it. Renvoie false si la liste est pleine. */
 export function upsertSticky(settings, id, { bounds = null, top } = {}) {

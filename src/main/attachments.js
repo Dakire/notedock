@@ -34,7 +34,7 @@ function createAttachments({ dir, nativeImage, shell, logger }) {
     let names = [];
     try { names = fs.readdirSync(root); } catch { /* pas encore créé */ }
     const f = names.find(x => x.startsWith(`${id}.`));
-    if (!f) throw new Error('Pièce jointe introuvable');
+    if (!f) throw new Error('Fichier introuvable : il a été supprimé du dossier « attachments ». Retirez-le de la fiche.');
     return path.join(root, f);
   };
   const totalSize = () => { try { return fs.readdirSync(root).reduce((s, f) => s + fs.statSync(path.join(root, f)).size, 0); } catch { return 0; } };

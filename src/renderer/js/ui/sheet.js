@@ -17,6 +17,7 @@ import { toast } from './toast.js';
 import { listKeys } from './textedit.js';
 import { detach } from './stickies.js';
 import { render } from './views.js';
+import { sheetGone } from '../core/guards.js';
 
 let draftColor = 'blue';
 let contactSearch = async () => { throw new Error('Recherche de contacts indisponible'); };
@@ -368,10 +369,26 @@ function saveProject() {
   ui.sheet = null; renderSheet(); store.emit();
 }
 
+/**
+ * Ferme une fiche dont l'élément a disparu (supprimé par la synchro, un post-it…) sans toucher à l'état :
+ * aucune action ne peut plus viser un élément absent (avant : exception et interface incohérente).
+ */
+export function dropGoneSheet() {
+  const s = ui.sheet;
+  if (!s || !sheetGone(store.get(), s)) return false;
+  clearVault(s);
+  ui.sheet = null;
+  renderSheet();
+  toast.show(s.type === 'task' ? 'Cette tâche n’existe plus (supprimée ailleurs)' : s.type === 'project' ? 'Ce projet n’existe plus' : 'Cette note n’existe plus (supprimée ailleurs)');
+  if (lastFocus) $(lastFocus)?.focus();
+  return true;
+}
+
 /** Gère les clics propres aux fiches. Renvoie true si l'événement a été traité. */
 export function sheetClick(e) {
   const sa = e.target.closest('[data-sa]');
   const s = ui.sheet;
+  if (s && sa?.dataset.sa !== 'undo' && dropGoneSheet()) return true;
   if (sa) { handleAction(sa.dataset.sa); return true; }
   if (!s) return false;
   const col = e.target.closest('[data-color]');

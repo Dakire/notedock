@@ -5,6 +5,20 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.1
+Fiabilité (chaque correctif a son test, écrit d'abord pour reproduire le bug).
+- **Correction grave : plus aucune sauvegarde si l'app était lancée par un chemin de casse différente** (`c:\…` au lieu de `C:\…`, Windows). La vérification de l'expéditeur IPC comparait les chemins en tenant compte de la casse et refusait alors tous les canaux de la page principale. Comparaison désormais insensible à la casse sous Windows (et seulement là).
+- Sauvegarde : un enregistrement qui échouait par **rejet** (et non par réponse d'erreur) laissait croire que tout était écrit ; le nouvel essai et la fermeture ne réécrivaient rien. Les données restent maintenant « à écrire » jusqu'au succès.
+- Fiche ouverte sur une note/tâche supprimée ailleurs (synchro Drive/Tasks, annulation, post-it) : la fiche se ferme avec un message au lieu de lever une exception au clic suivant.
+- Lecture seule : « Nouvelle note / tâche » n'ouvre plus de fiche fantôme (exception).
+- Glisser-déposer : la liste n'est plus re-rendue pendant un glisser (une synchro remplaçait la carte et la fin du glisser se perdait : état bloqué, pas de post-it) ; rendu rattrapé à la fin ; filet de sécurité (clic, 5 s sans événement) ; la marque d'insertion ne clignote plus (mise à jour seulement quand elle change).
+- Post-it : archiver une note ferme son post-it (une note archivée ne se détache plus).
+- Google Tasks : une création interrompue par une coupure (tâche créée chez Google, réponse perdue) est **reliée** au passage suivant au lieu de produire un double local puis un double distant.
+- Google Agenda : avant de créer un événement, NoteDock cherche celui qu'il a déjà marqué pour cette tâche (même cause, même effet).
+- Google : messages d'erreur compréhensibles (hors ligne, session expirée, autorisation ou API manquante, quota, panne Google) ; synchro reportée hors ligne et relancée au retour du réseau ; message technique conservé dans le journal (sans contenu de notes).
+- Paramètres : une action qui échoue affiche « Action impossible : … » au lieu d'une promesse rejetée silencieuse ; pièce jointe effacée à la main du dossier : message explicite.
+- Tests : 137 unitaires, 29 e2e.
+
 ## 0.2.0
 - **Post-it** : glisser une carte note **hors du panneau** l'ouvre dans une petite fenêtre « post-it » à l'endroit du dépôt (aussi : bouton « Détacher en post-it » dans la fiche). Titre et texte modifiables directement (listes `- [ ]` prolongées par Entrée), couleur, « toujours au premier plan » réglable par post-it (passe derrière les applications plein écran), « Ouvrir dans NoteDock », fermeture (Ctrl+W) sans perdre la note. Les post-it ouverts et leur position sont mémorisés et rouverts au démarrage. Une note verrouillée ne se détache pas ; une note mise à la corbeille ou verrouillée ferme son post-it. 20 post-it au plus.
 - Fiabilité : la page principale reste le seul écrivain de `data.json` (un post-it ne fait que relayer ses modifications) ; chaque séance d'édition dans un post-it rejoint l'historique de la note ; modifications écrites aussitôt à la mise en veille, au verrouillage de session, à l'extinction et à la fermeture de session (Windows).

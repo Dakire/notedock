@@ -1,6 +1,7 @@
 // État purement visuel (non persistant). `sheet` = fiche ouverte : { type: 'note'|'task'|'project'|'settings', id? }
 export const ui = {
-  tab: 'all', quickType: 'note', allExpanded: false, expanded: new Set(), limit: { notes: 100, tasks: 200 }, q: '', project: 'all', smart: 'open', view: 'list', tag: null, archive: false, sheet: null
+  tab: 'all', quickType: 'note', allExpanded: false, expanded: new Set(), limit: { notes: 100, tasks: 200 }, q: '', project: 'all', smart: 'open', view: 'list', tag: null, archive: false, sheet: null,
+  dragging: false, renderPending: false // glisser-déposer en cours : rendu de la liste différé
 };
 
 export const STATUS_LABELS = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']];
