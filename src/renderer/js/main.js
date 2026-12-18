@@ -1,6 +1,7 @@
 import { now, uid, errMsg as cleanErr } from './core/util.js';
 import { ymd } from './core/dates.js';
 import { parseCapture } from './core/quick.js';
+import { taskVisible } from './core/filters.js';
 import { topOrder } from './core/order.js';
 import { COLORS, loadState } from './core/schema.js';
 import { toMarkdown } from './core/export.js';
@@ -348,7 +349,7 @@ function newTask() {
   const st = store.get();
   const t = { id: uid(), title: '', desc: '', project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: 0, due: null, tags: [], order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null };
   if (!store.mutate(s => { s.tasks.push(t); })) return;
-  openSheet({ type: 'task', id: t.id });
+  openSheet({ type: 'task', id: t.id, fresh: true });
 }
 /** Saisie rapide : note, tâche ou liste (préfixes t: n: l:), selon l'onglet / le type choisi. */
 function quickAdd(open) {
@@ -359,7 +360,10 @@ function quickAdd(open) {
   if (!q.title && !q.items?.length) return;
   if (q.kind === 'task') {
     const pj = store.get().projects.some(p => p.id === ui.project) ? ui.project : null;
-    store.mutate(st => { st.tasks.push({ id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, order: topOrder(st.tasks), created: now(), updated: now(), completedAt: null }); });
+    const t = { id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, order: topOrder(store.get().tasks), created: now(), updated: now(), completedAt: null };
+    if (!store.mutate(st => { st.tasks.push(t); })) return;
+    // Vue « Aujourd'hui » et tâche sans @auj… : enregistrée mais cachée par le filtre, on le dit.
+    if (ui.tab === 'tasks' && !taskVisible(t, ui)) toast.show('Tâche enregistrée, masquée par le filtre en cours', { actions: [['show-task', 'Afficher']] });
   } else {
     const n = newNote(false);
     if (!n) return;

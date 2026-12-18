@@ -5,6 +5,12 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.17
+Correctif.
+- Le toast « Tâche enregistrée, masquée par le filtre en cours » (0.2.15) ne s'affichait que par hasard : la tâche nouvelle était reconnue en comparant deux instants à la milliseconde près. Elle est maintenant marquée à la création (bouton +, `Ctrl+N`, modèle). Rouvrir une tâche existante n'affiche toujours rien.
+- La **saisie rapide** (champ du bas) prévient aussi quand la tâche créée est cachée par le filtre (« Aujourd'hui » sans `@auj`…), avec **Afficher**.
+- Tests : 211 unitaires, 63 e2e (le test e2e de la 0.2.15 échouait sur la CI Linux pour cette raison).
+
 ## 0.2.16
 Aperçu, listes, sous-tâches datées, Agenda, tâches épinglées.
 - **Aperçu mis en forme** dans la fiche (bouton œil, `Ctrl+E`) : le texte s'affiche comme sur la carte, sans les marqueurs. Les cases se cochent depuis l'aperçu ; un clic ailleurs (ou `Entrée`) revient à l'édition. L'aperçu reste actif tant que la fiche est ouverte ; les boutons de mise en forme sont grisés pendant ce temps.

@@ -84,5 +84,18 @@ test('tâches : enregistrée sans échéance depuis « Aujourd’hui » (toast +
     await page.keyboard.press('Escape');
     await page.locator('#sheet').waitFor({ state: 'hidden' });
     await waitFor(() => readData(dir).tasks.length === 2); // la tâche vide est retirée à la fermeture
+    // saisie rapide dans « Aujourd'hui » sans @auj : enregistrée, et le toast le dit
+    await page.click('[data-act=smart][data-v=today]');
+    await page.locator('#quick').fill('Rapide sans date');
+    await page.keyboard.press('Enter');
+    await page.locator('#toast', { hasText: 'masquée par le filtre' }).waitFor();
+    await waitFor(() => readData(dir).tasks.some(t => t.title === 'Rapide sans date'));
+    // ouvrir une tâche existante puis la fermer : pas de toast (ce n'est pas une nouvelle tâche)
+    await page.click('#toast [data-toast="show-task"]');
+    await page.locator('#list .task .ttitle', { hasText: 'Sans date' }).first().click();
+    await page.locator('#sheet .s-title').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#sheet').waitFor({ state: 'hidden' });
+    assert.ok(await page.locator('#toast').isHidden());
   } finally { await closeApp(app); }
 });

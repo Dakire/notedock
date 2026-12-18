@@ -39,7 +39,6 @@ const getProj = id => store.get().projects.find(p => p.id === id);
 
 export function openSheet(s) {
   lastFocus = focusKey(document.activeElement);
-  s.opened = now();
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.locked) s.base = { title: n.title, body: n.body }; }
   ui.sheet = s;
   renderSheet();
@@ -73,7 +72,7 @@ export function closeSheet() {
       else if (!t.files?.length && !t.contact) store.mutate(st => { st.tasks = st.tasks.filter(x => x !== t); });
     }
     const kept = getTask(s.id);
-    hidden = !!kept && kept.created >= (s.opened || 0) && !taskVisible(kept, ui);
+    hidden = !!kept && !!s.fresh && !taskVisible(kept, ui); // s.fresh : fiche ouverte sur une tâche qu'on vient de créer
   }
   ui.sheet = null;
   renderSheet();
@@ -371,7 +370,7 @@ function useTemplate(id) {
   } else {
     const task = { id: uid(), title: f.title, desc: f.body, project: st.projects.some(p => p.id === ui.project) ? ui.project : null, status: 'todo', prio: f.prio, due: null, tags: f.tags, order: Math.min(0, ...st.tasks.map(x => x.order)) - 1, created: at, updated: at, completedAt: null, contact: null, archived: false, repeat: f.repeat, remindAt: null, remindFired: false };
     store.mutate(s => { s.tasks.push(task); });
-    openSheet({ type: 'task', id: task.id });
+    openSheet({ type: 'task', id: task.id, fresh: true });
   }
 }
 
