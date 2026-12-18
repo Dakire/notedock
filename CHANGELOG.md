@@ -5,6 +5,21 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.15
+Texte enrichi, enregistrement des tâches, espace réservé.
+- **Mise en forme du texte** des notes et des tâches : **gras** (`Ctrl+B`), *italique* (`Ctrl+I`), souligné (`Ctrl+U`), barré (`Ctrl+Maj+X`), **surligné** (`Ctrl+Maj+H` ; jaune, vert, bleu, rose) et **couleur du texte** (rouge, orange, vert, bleu, violet, gris). Boutons dans la fiche, au-dessus du texte ; les mêmes raccourcis marchent dans un post-it.
+  - Sur une sélection : pose la mise en forme, ou la retire si elle y est déjà (gras et italique se combinent). Sans sélection : marqueurs posés autour du curseur. Sur plusieurs lignes : chaque ligne, puces et cases laissées dehors. Les espaces en bord de sélection (double-clic) sont ignorés. `Ctrl+Z` annule une mise en forme comme une frappe.
+  - Stockage en texte lisible (`**gras**`, `*italique*`, `++souligné++`, `~~barré~~`, `==surligné==`, `=={vert}…==`, `{rouge}…{/}`) : rien ne change pour Google Drive, Keep, l'export Markdown, la recherche ou le chiffrement. Rendu sur les cartes, couleurs lisibles sur chaque couleur de note, en clair, en sombre et en contraste élevé.
+  - Raccourcis modifiables dans *Paramètres → Raccourcis* (rubrique « Dans une fiche »), avec la vérification des conflits habituelle. `Ctrl+Alt` n'est jamais une mise en forme (`AltGr` sur AZERTY : `{ } [ ]`… restent tapables).
+  - Sécurité : texte échappé avant la mise en forme, balises fixes, couleurs d'une liste fermée ; code et adresses web mis de côté (leur contenu reste littéral ; « https://…?t=ab== » garde ses `==`).
+- **Tâches** : bouton **Enregistrer** en bas de la fiche (l'enregistrement reste automatique ; `Ctrl+Entrée` fait pareil) ; « Échéance facultative » indiqué.
+  - Une tâche créée depuis « Aujourd'hui » ou « 7 jours » **sans échéance** était bien enregistrée mais disparaissait de la vue (filtre) : un toast le dit maintenant, avec **Afficher** (retour à « Actives »).
+  - Correction : une tâche **sans titre** était supprimée à la fermeture **même avec une description**. Elle est gardée, titrée par la première ligne de la description. Une tâche entièrement vide est toujours retirée ; « Enregistrer » sur une tâche vide le signale au lieu de la jeter.
+- Notes : même bouton **Enregistrer** ; une note vide le signale.
+- **Espace réservé (Windows)** : en redimensionnant ou en déplaçant le panneau à la souris, la fenêtre pouvait faire plusieurs allers-retours (la réservation était refaite en plein geste et Windows réarrangeait les fenêtres pendant qu'il appliquait encore la souris ; le coupe-circuit anti-boucle finissait parfois par désactiver l'option). Le panneau n'est plus recollé ni l'espace réservé qu'une fois la souris relâchée, avec la largeur finale.
+- Aucun changement du format de données.
+- Tests : 205 unitaires, 61 e2e.
+
 ## 0.2.14
 Raccourcis clavier modifiables.
 - *Paramètres → Raccourcis* : **chaque raccourci du panneau, des cartes et des fiches se modifie** comme les raccourcis globaux : cliquer sur le raccourci, taper la combinaison (`Échap` : annuler). Chacun peut aussi être **désactivé** ou **rétabli** ; « Rétablir les valeurs par défaut » de la catégorie remet tout à l'origine.

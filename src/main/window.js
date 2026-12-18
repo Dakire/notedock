@@ -8,6 +8,7 @@ const MANUAL_MS = 600;   // un déplacement/redimensionnement est « manuel » s
 const LOOP_MAX = 10;     // repositionnements réels tolérés pendant LOOP_MS avec espace réservé…
 const LOOP_MS = 3000;    // …au-delà : boucle avec Windows, on coupe la réservation
 const FULLSCREEN_POLL_MS = 2000; // détection d'une application plein écran quand Windows ne nous la signale pas
+const DRAG_MAX_MS = 5000; // geste à la souris sans fin signalée (resized / moved) : considéré terminé au bout de ce délai
 
 // Tolérance : sous Windows à mise à l'échelle fractionnaire (175 %…), getBounds() d'une fenêtre sans cadre rend
 // 1 à 2 px de plus que les bornes demandées. Une égalité stricte ne serait jamais vraie : chaque relayout
@@ -27,6 +28,10 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   let quitting = false, collapsed = false, programmatic = false;
   let floatBounds = null, geomTimer = null, progTimer = null, hideTimer = null, barTimer = null;
   let lastManual = -Infinity, fullscreenApp = false, fsTimer = null;
+  // Glisser / redimensionnement en cours à la souris : on ne recolle qu'à la fin du geste. Réserver l'espace en plein
+  // geste fait réarranger les fenêtres par Windows pendant qu'il applique encore la souris : la fenêtre fait des
+  // allers-retours (puis le coupe-circuit anti-boucle coupe la réservation).
+  let dragging = false, dragTimer = null;
   const crashes = [], barMoves = [];
   // Windows / macOS signalent les déplacements faits à la souris (will-move / will-resize) ; pas Linux.
   const tracksManual = platform === 'win32' || platform === 'darwin';
@@ -74,7 +79,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   }
 
   function layout() {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.isDestroyed() || dragging) return; // geste à la souris en cours : recollé à sa fin (endDrag)
     applyTopmost();
     const wa = area();
     if (st.dock === 'float') {
@@ -114,10 +119,10 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
 
   /** Appelé après un déplacement/redimensionnement manuel : re-colle et mémorise largeur/bord. */
   function onGeometry() {
-    if (programmatic || collapsed || !win || win.isDestroyed()) return;
+    if (programmatic || collapsed || dragging || !win || win.isDestroyed()) return;
     clearTimeout(geomTimer);
     geomTimer = setTimeout(() => {
-      if (programmatic || collapsed || !win || win.isDestroyed()) return;
+      if (programmatic || collapsed || dragging || !win || win.isDestroyed()) return;
       const b = win.getBounds();
       if (st.dock === 'float') { floatBounds = b; return; }
       // Déplacement non manuel (Win+flèches, Windows qui réarrange après un changement de zone de travail…) :
@@ -168,11 +173,25 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     win.setMenuBarVisibility(false);
     win.loadFile(paths.html);
     win.once('ready-to-show', () => { syncAutoHide(); layout(); win.show(); });
-    const markManual = () => { lastManual = now(); };
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false; clearTimeout(dragTimer);
+      lastManual = now();
+      onGeometry();
+    };
+    const markManual = () => {
+      lastManual = now();
+      dragging = true; clearTimeout(geomTimer);
+      clearTimeout(dragTimer); dragTimer = setTimeout(endDrag, DRAG_MAX_MS);
+      if (dragTimer.unref) dragTimer.unref();
+    };
     win.on('will-move', markManual);
     win.on('will-resize', markManual);
     win.on('resize', onGeometry);
     win.on('move', onGeometry);
+    // Fin du geste (Windows, macOS : une seule fois, souris relâchée) : on recolle et on réserve avec la largeur finale.
+    win.on('resized', endDrag);
+    win.on('moved', endDrag);
     // Ancré, la fenêtre n'est jamais agrandie (Win+Haut, double-clic sur une zone de glisser…).
     win.on('maximize', () => { if (st.dock !== 'float') { win.unmaximize(); layout(); } });
     // Une fenêtre masquée ne doit pas garder d'espace réservé ; réaffichée, elle le reprend.
@@ -185,7 +204,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
           if (code === ABN_FULLSCREENAPP) { setFullscreenApp(!!(l && l.some(b => b !== 0))); return; } // ouverte / fermée
           if (code !== ABN_POSCHANGED) return;
           // ABN_POSCHANGED : une autre barre a bougé -> on recalcule
-          clearTimeout(barTimer); barTimer = setTimeout(() => { if (st.reserveSpace) layout(); }, 120);
+          clearTimeout(barTimer); barTimer = setTimeout(() => { if (st.reserveSpace && !dragging) layout(); }, 120); // pendant un geste : recollé à la fin
         });
       } catch (e) { logger.warn('appbar : hook de message', e); }
       fsTimer = setInterval(checkFullscreen, FULLSCREEN_POLL_MS);
@@ -217,7 +236,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     get collapsed() { return collapsed; },
     get fullscreenApp() { return fullscreenApp; },
     setQuitting() { quitting = true; },
-    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(fsTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); }
+    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(fsTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); clearTimeout(dragTimer); }
   };
 }
 

@@ -11,7 +11,7 @@ import { ico } from './ui/icons.js';
 import { ui } from './ui/ui.js';
 import { render } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
-import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault } from './ui/sheet.js';
+import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault, saveSheet, formatKey } from './ui/sheet.js';
 import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel } from './ui/settings.js';
 import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel, comboFromEvent, shortcutConflict, shortcutById, setKeymap } from './core/keys.js';
 import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
@@ -495,6 +495,11 @@ document.addEventListener('click', async e => {
   if (ur) { e.stopPropagation(); if (ur.dataset.sa === 'undo') undoAction(ur.dataset.undo ? Number(ur.dataset.undo) : null); else redoAction(); return; }
   const tb = e.target.closest('[data-toast]');
   if (tb && tb.dataset.toast.startsWith('snooze:')) { snoozeReminders(tb.dataset.toast.slice(7)); return; }
+  if (tb && tb.dataset.toast === 'show-task') { // nouvelle tâche masquée par le filtre : retour à « Actives », sans recherche ni tag
+    toast.hide(); $('#search').value = '';
+    Object.assign(ui, { tab: ui.tab === 'notes' ? 'tasks' : ui.tab, view: 'list', smart: 'open', project: 'all', tag: null, q: '' });
+    store.emit(); return;
+  }
   if (ui.hkRec && !e.target.closest(`[data-hk="${ui.hkRec}"]`)) stopHotkey(); // clic ailleurs : saisie abandonnée
   const hk = e.target.closest('[data-hk]');
   if (hk) { if (ui.hkRec === hk.dataset.hk) stopHotkey(); else startHotkey(hk.dataset.hk); return; }
@@ -590,7 +595,9 @@ const KEY_ACTIONS = {
     else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
     else return false;
   },
-  'close-save': () => (ui.sheet ? closeSheet() : false),
+  'close-save': () => (ui.sheet ? saveSheet() : false),
+  'fmt-bold': e => formatKey(e, 'bold'), 'fmt-italic': e => formatKey(e, 'italic'), 'fmt-underline': e => formatKey(e, 'underline'),
+  'fmt-strike': e => formatKey(e, 'strike'), 'fmt-highlight': e => formatKey(e, 'highlight'),
   search: () => {
     if (inSettings()) { $('#setQ')?.focus(); $('#setQ')?.select(); return; }
     if (ui.sheet) return false;

@@ -3,7 +3,7 @@ import { hydrateThumbs, thumbHtml, firstImage } from './attach.js';
 import { esc } from '../core/util.js';
 import { ymd } from '../core/dates.js';
 import { dueInfo } from '../core/dates.js';
-import { renderBody, progress } from '../core/markdown.js';
+import { renderBody, progress, plainText } from '../core/markdown.js';
 import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeNoteCount } from '../core/filters.js';
 const ALL_TASK_LIMIT = 8;
 const NOTE_PAGE = 100, TASK_PAGE = 200; // rendu par tranches : DOM, mémoire et temps de rendu restent bornés
@@ -123,7 +123,7 @@ const buildNote = n => {
   const foot = n.tags.length || badge || files ? `<div class="tags">${badge}${files}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
   // Le bouton est présent pour les notes non courtes ; le CSS ne l'affiche que si le texte est réellement coupé (classe .long, posée après mesure).
   const more = short ? '' : `<button class="xp" data-act="expand-note" data-id="${n.id}" aria-expanded="${open}">${open ? '▴ Réduire' : '▾ Tout afficher'}</button>`;
-  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || n.body.slice(0, 40) || 'Note vide')}">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
+  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || plainText(n.body.slice(0, 60)).slice(0, 40) || 'Note vide')}">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>${more}${foot}</article>`;
 };
 
 const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || 'Note verrouillée')} (verrouillée)">${SELBOX}${n.pinned ? `<span class="pin" title="Épinglée">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || 'Note verrouillée')}</h3><div class="body short"><em>Contenu chiffré — ouvrir pour déverrouiller</em></div>${n.tags.length || remindBadge(n) ? `<div class="tags">${remindBadge(n)}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;

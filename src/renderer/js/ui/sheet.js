@@ -15,7 +15,11 @@ import { $, $$, labelize, focusables, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { settingsHtml } from './settings.js';
 import { toast } from './toast.js';
-import { listKeys } from './textedit.js';
+import { listKeys, applyFormat } from './textedit.js';
+import { TEXT_COLORS, HL_COLORS } from '../core/format.js';
+import { keysFor, shortcutById } from '../core/keys.js';
+import { titleFromText as taskTitleFrom } from '../core/markdown.js';
+import { taskVisible } from '../core/filters.js';
 import { detach } from './stickies.js';
 import { render } from './views.js';
 import { sheetGone } from '../core/guards.js';
@@ -34,6 +38,7 @@ const getProj = id => store.get().projects.find(p => p.id === id);
 
 export function openSheet(s) {
   lastFocus = focusKey(document.activeElement);
+  s.opened = now();
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.locked) s.base = { title: n.title, body: n.body }; }
   ui.sheet = s;
   renderSheet();
@@ -55,11 +60,39 @@ export function closeSheet() {
   clearVault(s);
   // Une note/tâche laissée vide est supprimée silencieusement.
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.title.trim() && !n.body.trim()) store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); }
-  if (s.type === 'task') { const t = getTask(s.id); if (t && !t.title.trim()) store.mutate(st => { st.tasks = st.tasks.filter(x => x !== t); }); }
+  let hidden = false;
+  if (s.type === 'task') {
+    const t = getTask(s.id);
+    if (t && !t.title.trim()) {
+      // Sans titre : la première ligne de la description en tient lieu (avant : tâche supprimée, description perdue).
+      const line = taskTitleFrom(t.desc);
+      if (line) store.mutate(() => { t.title = line; t.updated = now(); });
+      else if (!t.files?.length && !t.contact) store.mutate(st => { st.tasks = st.tasks.filter(x => x !== t); });
+    }
+    const kept = getTask(s.id);
+    hidden = !!kept && kept.created >= (s.opened || 0) && !taskVisible(kept, ui);
+  }
   ui.sheet = null;
   renderSheet();
   render(store.get()); // rendu immédiat pour pouvoir rendre le focus à l'élément d'origine
   if (lastFocus) $(lastFocus)?.focus();
+  // Nouvelle tâche cachée par le filtre en cours (« Aujourd'hui » sans échéance…) : elle est bien enregistrée, on le dit.
+  if (hidden) toast.show('Tâche enregistrée, masquée par le filtre en cours', { actions: [['show-task', 'Afficher']] });
+}
+
+/** Bouton « Enregistrer » (et Ctrl+Entrée) : ferme la fiche ; un élément vide est signalé au lieu d'être jeté sans un mot. */
+export function saveSheet() {
+  const s = ui.sheet;
+  if (!s) return false;
+  if (s.type === 'task') {
+    const t = getTask(s.id);
+    if (t && !t.title.trim() && !taskTitleFrom(t.desc)) { toast.show('Donne un titre à la tâche pour l’enregistrer'); $('#sheet .s-title')?.focus(); return true; }
+  } else if (s.type === 'note') {
+    const n = getNote(s.id);
+    if (n && !n.locked && !n.title.trim() && !n.body.trim()) { toast.show('La note est vide : écris un titre ou du texte'); $('#sheet .s-title')?.focus(); return true; }
+  } else if (s.type === 'project') return saveProject();
+  closeSheet();
+  return true;
 }
 
 export function renderSheet() {
@@ -94,11 +127,22 @@ export function trapTab(e) {
 
 /* ---------- gabarits ---------- */
 const dots = cur => COLORS.map(c => `<button class="dot d-${c}${c === cur ? ' on' : ''}" data-color="${c}" title="Couleur : ${c}" aria-pressed="${c === cur}"></button>`).join('');
+const keyHint = id => { const k = keysFor(shortcutById(id), store.get().settings.keymap); return k.length ? ` (${k[0]})` : ''; };
+const fmtBtn = (kind, label, glyph) => `<button class="ib fmt" data-fmt="${kind}" title="${label}${keyHint(`fmt-${kind}`)}" aria-label="${label}">${glyph}</button>`;
+const COLOR_NAMES = { rouge: 'Rouge', orange: 'Orange', vert: 'Vert', bleu: 'Bleu', violet: 'Violet', gris: 'Gris', jaune: 'Jaune', rose: 'Rose' };
+const swatches = (kind, colors, label) => `<div class="s-swatches" data-pal="${kind}" role="group" aria-label="${label}" hidden>${colors.map(c => `<button class="sw ${kind === 'color' ? 'tc' : 'hl'}-${c}" data-fmt="${kind}" data-c="${c}" title="${COLOR_NAMES[c]}" aria-label="${label} : ${COLOR_NAMES[c].toLowerCase()}">${kind === 'color' ? 'A' : ''}</button>`).join('')}${kind === 'color' ? '<button class="sw none" data-fmt="color" data-c="" title="Couleur normale" aria-label="Retirer la couleur">✕</button>' : ''}</div>`;
 const tools = () => `<div class="s-tools" role="toolbar" aria-label="Mise en forme">
+  ${fmtBtn('bold', 'Gras', '<b>B</b>')}${fmtBtn('italic', 'Italique', '<i>I</i>')}${fmtBtn('underline', 'Souligné', '<u>U</u>')}${fmtBtn('strike', 'Barré', '<s>S</s>')}
+  <span class="split"><button class="ib fmt" data-fmt="highlight" title="Surligner${keyHint('fmt-highlight')}" aria-label="Surligner"><span class="hlg">ab</span></button><button class="ib caret" data-pal-open="highlight" title="Couleur du surlignage" aria-label="Couleur du surlignage" aria-expanded="false">▾</button></span>
+  <button class="ib fmt" data-pal-open="color" title="Couleur du texte" aria-label="Couleur du texte" aria-expanded="false"><span class="tcg">A</span></button>
+  <span class="sep" aria-hidden="true"></span>
   <button class="ib" data-ins="check" title="Case à cocher">${ico('checksq')}</button>
   <button class="ib" data-ins="bullet" title="Puce">${ico('bullet')}</button>
   <button class="ib" data-ins="head" title="Titre">${ico('head')}</button>
-  <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button></div>`;
+  <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button></div>
+  ${swatches('highlight', HL_COLORS, 'Surligner')}${swatches('color', TEXT_COLORS, 'Couleur du texte')}`;
+/** Pied de fiche : l'enregistrement est automatique, le bouton ferme en vérifiant qu'il y a de quoi garder. */
+const saveRow = () => `<div class="row s-save"><span class="note-line grow">Enregistré automatiquement</span><button class="btn primary" data-sa="save" title="Enregistrer et fermer${keyHint('close-save')}">Enregistrer</button></div>`;
 
 const contactHtml = o => (o && o.contact
   ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="Retirer le contact" aria-label="Retirer le contact">${ico('x')}</button></div>`
@@ -240,7 +284,8 @@ function noteSheet(n, s = {}) {
   ${remindRow(n)}
   ${linksSection(n, vaulted ? s.plain : n.body)}
   ${contactSection(n)}
-  ${attachSection(n)}</div>`;
+  ${attachSection(n)}
+  ${saveRow()}</div>`;
 }
 
 function taskSheet(st, t) {
@@ -254,7 +299,7 @@ function taskSheet(st, t) {
   <input class="s-title" placeholder="Titre de la tâche" maxlength="300" value="${esc(t.title)}" aria-label="Titre">
   <div class="lbl">Statut</div>${seg('status', STATUS_LABELS, t.status)}
   <div class="lbl">Priorité</div>${seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio)}
-  <div class="lbl">Échéance</div>
+  <div class="lbl">Échéance <small class="opt">facultative</small></div>
   <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="Échéance">
     <div class="segb"><button data-due="0">Auj.</button><button data-due="1">Dem.</button><button data-due="7">+7j</button><button data-due="x" title="Retirer l’échéance">✕</button></div></div>
   <div class="lbl">Rappel</div>
@@ -265,10 +310,11 @@ function taskSheet(st, t) {
   <select id="sProj" aria-label="Projet"><option value="">Boîte de réception</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
   <div class="lbl">Description / sous-tâches</div>
   ${tools()}
-  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches)">${esc(t.desc)}</textarea>
+  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches) · facultatif">${esc(t.desc)}</textarea>
   <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags">
   ${contactSection(t)}
-  ${attachSection(t)}</div>`;
+  ${attachSection(t)}
+  ${saveRow()}</div>`;
 }
 
 const REPEATS = [['', 'Jamais'], ['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'An']];
@@ -359,6 +405,10 @@ function wire() {
   if (isNote && getNote(s.id).locked) ta.oninput = () => { s.plain = ta.value; s.dirty = true; clearTimeout(s.t); s.t = setTimeout(() => persistVault(s), 1200); };
   else ta.oninput = () => edit(o => { o[field] = ta.value; });
   ta.onkeydown = e => listKeys(e, ta);
+  // Échap dans une rangée de couleurs : la referme (la fiche reste ouverte) et rend le focus au texte.
+  $('.sheet', el).addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $$('[data-pal]', el).some(p => !p.hidden)) { e.stopPropagation(); togglePalette(null); ta.focus(); }
+  });
   $('.s-tags', el).oninput = e => edit(o => { o.tags = parseTags(e.target.value); });
   wireContact($('#cBox', el), find, edit);
   if (!(isNote && getNote(s.id).locked)) wireAttach($('#aBox', el), find, edit, () => { $('#aBox', el).innerHTML = attachHtml(find()); hydrateThumbs(el); });
@@ -401,6 +451,25 @@ function wireContact(box, find, edit) {
       catch (err) { if (my === seq) { results = []; list(q, [], cleanErr(err)); } }
     }, 250);
   });
+}
+
+let lastHl = 'jaune'; // couleur du dernier surlignage choisi (bouton « ab » et Ctrl+Maj+H)
+/** Ouvre une rangée de couleurs (une seule à la fois) ; null : tout fermer. */
+function togglePalette(kind) {
+  for (const p of $$('#sheet [data-pal]')) {
+    const open = p.dataset.pal === kind && p.hidden;
+    p.hidden = !open;
+    const btn = $(`#sheet [data-pal-open="${p.dataset.pal}"]`);
+    if (btn) btn.setAttribute('aria-expanded', String(open));
+    if (open) p.querySelector('button')?.focus();
+  }
+}
+/** Raccourci de mise en forme dans le texte de la fiche (main.js). */
+export function formatKey(e, kind) {
+  const ta = e.target;
+  if (!ui.sheet || !ta?.matches?.('#sheet .s-body')) return false;
+  applyFormat(ta, kind, kind === 'highlight' ? lastHl : null);
+  return true;
 }
 
 function insertTool(kind) {
@@ -465,6 +534,19 @@ export function sheetClick(e) {
   }
   const ins = e.target.closest('[data-ins]');
   if (ins) { insertTool(ins.dataset.ins); return true; }
+  const fb = e.target.closest('[data-fmt]');
+  if (fb) {
+    const pal = fb.closest('[data-pal]');
+    if (fb.dataset.fmt === 'highlight' && !pal) applyFormat($('#sheet .s-body'), 'highlight', lastHl);
+    else {
+      if (fb.dataset.fmt === 'highlight') lastHl = fb.dataset.c;
+      applyFormat($('#sheet .s-body'), fb.dataset.fmt, 'c' in fb.dataset ? fb.dataset.c || null : null);
+    }
+    if (pal) togglePalette(null);
+    return true;
+  }
+  const po = e.target.closest('[data-pal-open]');
+  if (po) { togglePalette(po.dataset.palOpen); return true; }
   const set = e.target.closest('[data-set]');
   if (set && s.type === 'task') {
     const [k, v] = set.dataset.set.split(':');
@@ -530,6 +612,7 @@ function handleAction(act) {
   const s = ui.sheet;
   if (act === 'close') return closeSheet();
   if (act === 'psave') return saveProject();
+  if (act === 'save') return saveSheet();
   if (act === 'undo' || act === 'redo') return; // traités par main.js (Ctrl+Z / Ctrl+Maj+Z / bouton du toast)
   if (!s) return;
   if (s.type === 'history') { if (act === 'hist-back') openSheet({ type: 'note', id: s.id }); return; }

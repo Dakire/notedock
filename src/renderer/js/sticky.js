@@ -1,7 +1,8 @@
 // Post-it : une note détachée dans sa propre fenêtre. Aucune donnée n'est stockée ici : la page principale
 // envoie le contenu (sticky:note) et reçoit chaque modification (sticky:edit). Elle seule écrit sur le disque.
 import { ico } from './ui/icons.js';
-import { listKeys } from './ui/textedit.js';
+import { listKeys, applyFormat } from './ui/textedit.js';
+import { formatFor } from './core/keys.js';
 
 const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 const SEND_MS = 250;
@@ -54,7 +55,11 @@ if (!api) {
 
   title.addEventListener('input', queue);
   body.addEventListener('input', queue);
-  body.addEventListener('keydown', e => listKeys(e, body));
+  body.addEventListener('keydown', e => {
+    const kind = formatFor(e); // Ctrl+B, Ctrl+I… : combinaisons par défaut (le post-it ne reçoit pas les réglages)
+    if (kind) { e.preventDefault(); applyFormat(body, kind, kind === 'highlight' ? 'jaune' : null); return; }
+    listKeys(e, body);
+  });
   title.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); body.focus(); } });
 
   $('#bPin').onclick = () => api.setTop(!top);

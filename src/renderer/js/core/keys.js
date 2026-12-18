@@ -23,7 +23,12 @@ export const SHORTCUTS = [
   { id: 'move-down', keys: ['Alt+↓'], label: 'Descendre la carte', where: 'card' },
   { id: 'archive', keys: ['E'], label: 'Archiver / désarchiver la carte (ou la sélection)', where: 'card' },
   { id: 'select', keys: ['X'], label: 'Sélectionner / désélectionner la carte (Ctrl+clic, Maj+clic : plage)', where: 'card' },
-  { id: 'close-save', keys: ['Ctrl+Entrée'], label: 'Fermer l’éditeur', where: 'sheet' },
+  { id: 'close-save', keys: ['Ctrl+Entrée'], label: 'Enregistrer et fermer la fiche', where: 'sheet' },
+  { id: 'fmt-bold', keys: ['Ctrl+B'], label: 'Gras (dans le texte)', where: 'sheet' },
+  { id: 'fmt-italic', keys: ['Ctrl+I'], label: 'Italique (dans le texte)', where: 'sheet' },
+  { id: 'fmt-underline', keys: ['Ctrl+U'], label: 'Souligné (dans le texte)', where: 'sheet' },
+  { id: 'fmt-strike', keys: ['Ctrl+Maj+X'], label: 'Barré (dans le texte)', where: 'sheet' },
+  { id: 'fmt-highlight', keys: ['Ctrl+Maj+H'], label: 'Surligner (dans le texte)', where: 'sheet' },
   { id: 'close', keys: ['Échap'], label: 'Fermer / effacer la recherche', where: 'app' }
 ];
 export const WHERE_LABELS = { global: 'Partout (système)', app: 'Dans le panneau', card: 'Sur une carte sélectionnée', sheet: 'Dans une fiche' };
@@ -51,6 +56,12 @@ export function comboMatches(e, combo) {
   // Lettre : celle du clavier ; touche physique seulement si le clavier ne donne pas de lettre (Ctrl+Alt = AltGr : « € »).
   if (/^[a-z]$/.test(c.key) && !/^[a-z]$/.test(key)) return e.code === `Key${c.key.toUpperCase()}`;
   return key === c.key;
+}
+
+/** Mise en forme correspondant à l'événement ('bold', 'italic'…), ou null. Utilisé aussi par les post-it. */
+export function formatFor(e, keymap = null) {
+  for (const s of SHORTCUTS) if (s.id.startsWith('fmt-') && keysFor(s, keymap).some(k => comboMatches(e, k))) return s.id.slice(4);
+  return null;
 }
 
 /* ---------- Raccourcis du panneau personnalisables (réglage `keymap` : { id: combinaison | '' }) ---------- */

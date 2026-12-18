@@ -21,10 +21,13 @@ Tous les raccourcis ci-dessous, sauf `Entrée` / `Espace` / `Échap`, se modifie
 | glisser une carte sur la puce « Archive » / « Archivées » | l'archiver (sur « Notes » / « Actives » : la désarchiver) |
 | `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
 | glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
-| `Échap` · `Ctrl+Entrée` | fermer l'éditeur |
+| `Échap` · `Ctrl+Entrée` | fermer l'éditeur (`Ctrl+Entrée` = bouton « Enregistrer ») |
+| `Ctrl+B` · `Ctrl+I` · `Ctrl+U` | gras / italique / souligné dans le texte (aussi dans un post-it) |
+| `Ctrl+Maj+X` · `Ctrl+Maj+H` | barré / surligné dans le texte |
 
 Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches), ```` ``` ```` code, `##` titres, liens.
+Texte enrichi (boutons de la fiche ou raccourcis) : `**gras**`, `*italique*`, `++souligné++`, `~~barré~~`, `==surligné==` (`=={vert}…==` : vert, bleu, rose), `{rouge}couleur{/}` (rouge, orange, vert, bleu, violet, gris). Le texte reste lisible tel quel (Drive, Keep, export Markdown) et la mise en forme s'affiche sur les cartes.
 
 ## Fonctions détaillées
 - **Recherche** sans accents, avec opérateurs : `"phrase exacte"`, `-mot`, `tag:x` / `#x`, `is:archivée` · `is:terminée` · `is:ouverte` · `is:épinglée` (et `-is:…`), `due:<7j` · `due:>3j` · `due:auj` · `due:demain` · `due:retard` · `due:aucune` · `due:AAAA-MM-JJ`. `is:archivée` / `is:terminée` / `is:ouverte` passent outre la vue en cours. Mots trouvés surlignés. **Palette** `Ctrl+K` : commandes et ouverture d'une note ou d'une tâche par son titre.

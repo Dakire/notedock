@@ -86,8 +86,9 @@ function harness(initial, native, { platform = 'win32', now = Date.now, frame = 
   wm.create();
   // `external(b)` : Windows déplace la fenêtre lui-même (Win+flèches, réarrangement après changement de zone de travail).
   const external = b => { bounds.push(b); handlers.move(); };
-  const manual = b => { handlers['will-move'](); bounds.push(b); handlers.move(); };
-  return { wm, bounds, native, patches, external, manual, tops, hooks, hide: () => handlers.hide(), show: () => { visible = true; handlers.show(); } };
+  // Geste à la souris complet : will-move, déplacement, puis « moved » (souris relâchée).
+  const manual = b => { handlers['will-move'](); bounds.push(b); handlers.move(); handlers.moved(); };
+  return { wm, bounds, native, patches, external, manual, tops, hooks, handlers, hide: () => handlers.hide(), show: () => { visible = true; handlers.show(); } };
 }
 
 test('fenêtre: réservation activée -> bornes issues de l\'AppBar ; désactivée -> recouvrement et retrait', () => {
@@ -149,6 +150,30 @@ test('fenêtre: redimensionnement à la souris (will-move) -> la largeur est rep
   h.manual({ x: 0, y: 0, width: 520, height: 690 });
   await wait(300);
   assert.equal(h.wm.settings.width, 520);
+  h.wm.dispose();
+});
+
+test('fenêtre: espace réservé, redimensionnement en cours -> rien n\'est recollé ni réservé avant la fin du geste', async () => {
+  const native = fakeNative();
+  const h = harness({ dock: 'left', width: 400, reserveSpace: true }, native);
+  h.wm.layout();
+  await wait(350);
+  const sets = () => native.calls.filter(c => c[0] === 'set').length, n = sets(), nb = h.bounds.length;
+  for (const w of [450, 500, 560, 620]) { // la souris tire le bord, avec des pauses plus longues que l'anti-rebond
+    h.handlers['will-resize']();
+    h.bounds.push({ x: 0, y: 0, width: w, height: 690 });
+    h.handlers.resize();
+    await wait(260);
+    h.wm.layout(); // ABN_POSCHANGED / changement d'affichage en plein geste
+  }
+  assert.equal(sets(), n, 'aucun ABM_SETPOS pendant le geste');
+  assert.equal(h.bounds.length, nb + 4, 'la fenêtre n\'est pas repositionnée pendant le geste');
+  h.handlers.resized(); // souris relâchée
+  await wait(300);
+  assert.equal(h.wm.settings.width, 620);
+  assert.equal(sets(), n + 1, 'une seule réservation, avec la largeur finale');
+  assert.equal(h.wm.settings.dock, 'left');
+  assert.equal(h.wm.settings.reserveSpace, true);
   h.wm.dispose();
 });
 
