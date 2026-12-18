@@ -48,6 +48,8 @@ test('tâches au clavier (X) : tags en masse, suppression groupée vers la corbe
     await page.click('.tab[data-tab=tasks]');
     await expectCount(page, '#list .task', 3);
     await page.focus('.task[data-id=t1]'); await page.keyboard.press('x');
+    // attendre le nouveau rendu : sinon la carte t3 focalisée peut être remplacée avant le second X (CI Linux)
+    await page.locator('#selbar', { hasText: '1 tâche sélectionnée' }).waitFor();
     await page.focus('.task[data-id=t3]'); await page.keyboard.press('x');
     await page.locator('#selbar', { hasText: '2 tâches sélectionnées' }).waitFor();
     await page.click('#selbar [data-bulk=tags]');

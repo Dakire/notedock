@@ -48,9 +48,9 @@ test('texte enrichi : Ctrl+B / Ctrl+I, boutons couleur et surlignage, rendu sur 
     assert.equal(await card.locator('.tc-rouge').textContent(), 'un');
     assert.equal(await card.locator('b').textContent(), 'mot');
     assert.equal(await card.locator('mark.hl-vert').textContent(), 'ici');
-    // couleur lisible : différente de la couleur normale du texte
-    const [red, normal] = await card.evaluate(b => [getComputedStyle(b.querySelector('.tc-rouge')).color, getComputedStyle(b).color]);
-    assert.notEqual(red, normal);
+    // couleur définie par la feuille de style (getComputedStyle est vide sous Xvfb : on vérifie la règle elle-même)
+    const rule = await page.evaluate(() => [...document.styleSheets].flatMap(s => [...s.cssRules]).some(r => r.selectorText === '.tc-rouge' && /var\(--tc-rouge\)/.test(r.style.color)));
+    assert.ok(rule, 'règle .tc-rouge présente');
   } finally { await closeApp(app); }
 });
 
