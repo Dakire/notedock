@@ -11,7 +11,7 @@ import { HOTKEY_DEFAULTS, validHotkey, cleanKeymap } from './keys.js';
  * - Les données plus récentes que l'app sont refusées (mode lecture seule) pour ne jamais
  *   écraser un fichier écrit par une version future.
  */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -60,7 +60,9 @@ const MIGRATIONS = {
   // v10 -> v11 : rappels à heure précise sur les notes (`remindAt`, `remindFired`) : ajoutés par `sanitize`.
   10: data => ({ ...data, v: 11 }),
   // v11 -> v12 : raccourcis du panneau personnalisables (réglage `keymap`) : ajouté par `sanitize`.
-  11: data => ({ ...data, v: 12 })
+  11: data => ({ ...data, v: 12 }),
+  // v12 -> v13 : tâches épinglées (`pinned`) : ajouté par `sanitize`.
+  12: data => ({ ...data, v: 13 })
 };
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -168,7 +170,7 @@ export function sanitize(raw, inner = false) {
       due: isYmd(t.due) ? t.due : null, tags: cleanTags(t.tags), order: ord(t.order, i),
       created: ts(t.created, t0), updated: ts(t.updated, t0),
       completedAt: status === 'done' ? ts(t.completedAt, t0) : null,
-      contact: cont(t.contact), archived: bool(t.archived, false), repeat: cleanRepeat(t.repeat),
+      contact: cont(t.contact), archived: bool(t.archived, false), pinned: bool(t.pinned, false), repeat: cleanRepeat(t.repeat),
       remindAt: Number.isFinite(t.remindAt) && t.remindAt > 0 ? t.remindAt : null, remindFired: bool(t.remindFired, false), files: files(t.files),
       calId: gid(t.calId), calHash: typeof t.calHash === 'string' ? t.calHash.slice(0, 600) : null,
       ...gfields(t)
@@ -240,7 +242,7 @@ export function createSeed(today = new Date()) {
     gknown: [], trash: [], templates: [], history: {}, cknown: [],
     tasks: [{
       id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
+      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, pinned: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
     }]
   };
 }

@@ -72,9 +72,18 @@ function inline(s) {
   return out + fmt(s.slice(last));
 }
 
+const OL = /^(\s*)(\d{1,4})[.)] (.*)$/; // 1. ou 1) : liste numérotée (numéro écrit, gardé tel quel)
+const QUOTE = /^> ?(.*)$/;             // > citation
+// Date d'une sous-tâche (« @2026-12-19 », core/subtasks.js) : affichée en court, sans rien de relatif au jour
+// (les cartes sont mises en cache d'un jour à l'autre).
+const SUBDATE = /(^|\s)@(\d{4})-(\d{2})-(\d{2})(?=\s|<|$)/g;
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const subDate = h => (h.includes('@') ? h.replace(SUBDATE, (m, a, y, mo, d) => (Number(mo) >= 1 && Number(mo) <= 12
+  ? `${a}<span class="sdue" title="Échéance : ${d}/${mo}/${y}">📅 ${Number(d)} ${MONTHS[Number(mo) - 1]}</span>` : m)) : h);
+
 export function renderBody(text) {
   const out = [];
-  let code = null;
+  let code = null, n;
   String(text || '').split('\n').forEach((ln, i) => {
     if (/^```/.test(ln)) {
       if (code === null) code = [];
@@ -85,9 +94,11 @@ export function renderBody(text) {
     const m = ln.match(CHECKBOX);
     if (m) {
       const done = m[2] !== ' ';
-      out.push(`<label class="ck${done ? ' done' : ''}" data-line="${i}"><input type="checkbox" tabindex="-1" ${done ? 'checked' : ''}><span>${inline(m[3])}</span></label>`);
+      out.push(`<label class="ck${done ? ' done' : ''}" data-line="${i}"><input type="checkbox" tabindex="-1" ${done ? 'checked' : ''}><span>${subDate(inline(m[3]))}</span></label>`);
     } else if (/^#{1,3} /.test(ln)) out.push(`<div class="h">${inline(ln.replace(/^#{1,3} /, ''))}</div>`);
     else if (/^\s*[-*] /.test(ln)) out.push(`<div class="li">• ${inline(ln.replace(/^\s*[-*] /, ''))}</div>`);
+    else if ((n = ln.match(OL))) out.push(`<div class="li ol${n[1] ? ' sub' : ''}"><span class="num">${n[2]}.</span> ${inline(n[3])}</div>`);
+    else if ((n = ln.match(QUOTE))) out.push(`<div class="quote">${n[1].trim() ? inline(n[1]) : '&nbsp;'}</div>`);
     else out.push(`<div>${ln.trim() ? inline(ln) : '&nbsp;'}</div>`);
   });
   if (code !== null) out.push(`<pre>${esc(code.join('\n'))}</pre>`);

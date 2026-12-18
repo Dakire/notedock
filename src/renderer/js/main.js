@@ -9,9 +9,9 @@ import * as store from './store.js';
 import { $, $$, labelize } from './ui/dom.js';
 import { ico } from './ui/icons.js';
 import { ui } from './ui/ui.js';
-import { render } from './ui/views.js';
+import { render, NEXT_VIEW } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
-import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault, saveSheet, formatKey } from './ui/sheet.js';
+import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault, saveSheet, formatKey, togglePreview } from './ui/sheet.js';
 import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel } from './ui/settings.js';
 import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel, comboFromEvent, shortcutConflict, shortcutById, setKeymap } from './core/keys.js';
 import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
@@ -550,7 +550,7 @@ document.addEventListener('click', async e => {
     case 'more-tasks': ui.limit.tasks += 200; store.emit(); break;
     case 'expand-note': e.stopPropagation(); if (!ui.expanded.delete(id)) ui.expanded.add(id); store.emit(); break;
     case 'expand-tasks': ui.allExpanded = !ui.allExpanded; store.emit(); break;
-    case 'view': ui.view = ui.view === 'list' ? 'board' : 'list'; store.emit(); break;
+    case 'view': ui.view = NEXT_VIEW[ui.view] || 'list'; store.emit(); break;
     case 'smart': ui.smart = v; store.emit(); break;
     case 'project': ui.project = v; store.emit(); break;
     case 'project-new': openSheet({ type: 'project' }); break;
@@ -609,7 +609,9 @@ const KEY_ACTIONS = {
   open: e => (e.target.matches?.('.note, .task') ? e.target.click() : false),
   archive: e => archiveCard(e.target),
   palette: () => { if (ui.hkRec) return false; openPalette(); },
-  select: e => (e.target.matches?.('#list .note, #list .task') && !ui.sheet ? toggleCard(e.target) : false)
+  select: e => (e.target.matches?.('#list .note, #list .task') && !ui.sheet ? toggleCard(e.target) : false),
+  pin: e => pinCard(e.target),
+  preview: () => (ui.sheet ? togglePreview() : false)
 };
 /** Touche E sur une carte : archive (ou désarchive dans l'archive) ; le focus passe à la carte voisine. */
 let focusAfter = null;
@@ -622,6 +624,17 @@ function archiveCard(card) {
   const cards = $$(`#list .${kind}`), i = cards.indexOf(card), next = cards[i + 1] || cards[i - 1];
   focusAfter = next ? `#list .${kind}[data-id="${next.dataset.id}"]` : null;
   archiveItems(kind, [id], !item.archived);
+}
+/** Touche P sur une carte : épingle / désépingle la note ou la tâche (annulable). */
+function pinCard(card) {
+  if (!card.matches?.('#list .note, #list .task') || ui.sheet) return false;
+  const kind = card.dataset.kind, item = store.get()[kind === 'note' ? 'notes' : 'tasks'].find(x => x.id === card.dataset.id);
+  if (!item) return false;
+  const on = !item.pinned, key = `#list .${kind}[data-id="${item.id}"]`;
+  const e = store.record(on ? 'Épingler' : 'Désépingler', st => { const x = st[kind === 'note' ? 'notes' : 'tasks'].find(y => y.id === item.id); if (x) { x.pinned = on; x.updated = now(); } });
+  if (!e) return true;
+  focusAfter = key; // le focus reste sur la carte après le nouveau rendu
+  toast.show(on ? 'Épinglée en haut de la liste' : 'Désépinglée', { undo: e });
 }
 function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
@@ -649,6 +662,7 @@ const COMMAND_ACTIONS = {
   'tasks-archive': () => showView({ tab: 'tasks', view: 'list', smart: 'archived' }),
   'tasks-today': () => showView({ tab: 'tasks', view: 'list', smart: 'today' }),
   board: () => showView({ tab: 'tasks', view: ui.tab === 'tasks' && ui.view === 'board' ? 'list' : 'board' }),
+  agenda: () => showView({ tab: 'tasks', view: ui.tab === 'tasks' && ui.view === 'agenda' ? 'list' : 'agenda' }),
   undo: () => undoAction(), redo: () => redoAction(),
   trash: () => { if (ui.sheet) closeSheet(); openSheet({ type: 'trash' }); },
   templates: () => { if (ui.sheet) closeSheet(); openSheet({ type: 'templates' }); },

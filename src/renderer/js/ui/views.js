@@ -4,8 +4,12 @@ import { esc } from '../core/util.js';
 import { ymd } from '../core/dates.js';
 import { dueInfo } from '../core/dates.js';
 import { renderBody, progress, plainText } from '../core/markdown.js';
-import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeNoteCount } from '../core/filters.js';
+import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeNoteCount, taskVisible, matchQuery } from '../core/filters.js';
+import { nextSubtask } from '../core/subtasks.js';
+import { buildAgenda } from '../core/agenda.js';
 const ALL_TASK_LIMIT = 8;
+export const NEXT_VIEW = { list: 'board', board: 'agenda', agenda: 'list' };
+const VIEW_ICONS = { list: 'list', board: 'board', agenda: 'cal' }, VIEW_NAMES = { list: 'liste', board: 'Kanban', agenda: 'Agenda (7 jours)' };
 const NOTE_PAGE = 100, TASK_PAGE = 200; // rendu par tranches : DOM, mémoire et temps de rendu restent bornés
 import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
@@ -40,8 +44,10 @@ function draw(state) {
   $('#quickType').hidden = ui.tab !== 'all';
   $('#quickType').textContent = ui.quickType === 'task' ? '☑ Tâche' : '▤ Note';
   $('#quickType').title = 'Type créé par la saisie rapide (préfixes : t: tâche · n: note · l: liste)';
-  $('#btnView').innerHTML = ico(ui.view === 'list' ? 'board' : 'list');
-  $('#btnView').title = ui.view === 'list' ? 'Passer en vue Kanban' : 'Passer en vue liste';
+  // Bascule Liste -> Kanban -> Agenda -> Liste : l'icône montre la vue suivante.
+  const nextView = NEXT_VIEW[ui.view] || 'list';
+  $('#btnView').innerHTML = ico(VIEW_ICONS[nextView]);
+  $('#btnView').title = `Passer en vue ${VIEW_NAMES[nextView]} (vue actuelle : ${VIEW_NAMES[ui.view] || 'liste'})`;
   $('#btnView').setAttribute('aria-label', $('#btnView').title);
   const kind = ui.tab === 'all' ? ui.quickType : ui.tab === 'notes' ? 'note' : 'task';
   $('#quick').placeholder = (kind === 'note' ? 'Nouvelle note…  #tag' : 'Nouvelle tâche…  #tag !1-3 @auj @dem @+3') + (ui.tab === 'all' ? '  ·  t: n: l:' : '');
@@ -178,15 +184,18 @@ function tasksFilters(state) {
 
 const taskCard = (state, t) => {
   const p0 = state.projects.find(x => x.id === t.project);
-  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.prio, t.repeat && t.repeat.every + t.repeat.n, (t.files || []).length, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
+  const sig = [t.updated, t.status, t.title, t.desc.length, t.due, t.pinned, t.prio, t.repeat && t.repeat.every + t.repeat.n, (t.files || []).length, t.tags.join(), t.contact && t.contact.name, p0 ? p0.name + p0.color : '', ui.project === 'all', ymd(new Date())].join('|');
   return cached(taskCache, t.id, sig, () => buildTask(state, t));
 };
 function buildTask(state, t) {
   const p = state.projects.find(x => x.id === t.project), di = dueInfo(t.due), pr = progress(t.desc);
+  const sub = t.status !== 'done' ? nextSubtask(t.desc) : null, si = sub && (!t.due || sub.due < t.due) ? dueInfo(sub.due) : null;
   const badges = [
+    t.pinned ? `<span class="badge pinb" title="Épinglée">${ico('pin')}</span>` : '',
     p && ui.project === 'all' ? `<span class="badge"><span class="pd d-${p.color}"></span>${esc(p.name)}</span>` : '',
     t.contact ? `<span class="badge" title="${esc(t.contact.email || 'Contact')}">👤 ${esc(t.contact.name)}</span>` : '',
     di ? `<span class="badge ${di.cls}">${ico('cal')}${di.label}</span>` : '',
+    si ? `<span class="badge ${si.cls}" title="Prochaine sous-tâche : ${esc(plainText(sub.text))}">↳ ${si.label}</span>` : '',
     (t.files || []).length ? `<span class="badge" title="Pièces jointes">📎 ${t.files.length}</span>` : '',
     t.repeat ? `<span class="badge" title="${esc(repeatLabel(t.repeat))}">↻</span>` : '',
     t.prio ? `<span class="badge p${t.prio}">${ico('flag')}${PRIO_LABELS[t.prio]}</span>` : '',
@@ -199,7 +208,23 @@ function buildTask(state, t) {
     ${t.status === 'todo' ? `<button class="ib go" data-act="start-task" data-id="${t.id}" title="Démarrer">${ico('play')}</button>` : ''}</div>`;
 }
 
+/** Vue Agenda : retard + 7 jours ; filtres de projet, tag et recherche appliqués. */
+function renderAgenda(state) {
+  const base = { ...ui, smart: 'open', view: 'list' };
+  const groups = buildAgenda(state, { taskOk: t => taskVisible(t, base), noteOk: n => !ui.tag && !n.locked ? matchQuery(n, ui.q) : !ui.tag && !ui.q });
+  if (!groups.length) return '<div class="empty"><b>Rien de prévu sur 7 jours</b><span>Les tâches datées, les sous-tâches datées (<code>- [ ] … @dem</code>) et les rappels apparaissent ici.</span></div>';
+  const time = ms => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const item = x => {
+    if (x.type === 'task') return taskCard(state, x.task).replace('draggable="true"', 'draggable="false"'); // pas de tri manuel ici
+    if (x.type === 'sub') return `<button class="agi" data-act="open-task" data-id="${x.task.id}"><span class="agk">↳</span><span class="agt">${esc(plainText(x.sub.text) || 'Sous-tâche')}</span><small>${esc(x.task.title || 'Tâche sans titre')}</small></button>`;
+    const title = x.item.title || (x.kind === 'note' && !x.item.locked ? plainText(x.item.body).split('\n')[0].slice(0, 80) : '') || (x.kind === 'note' ? 'Note' : 'Tâche');
+    return `<button class="agi" data-act="open-${x.kind}" data-id="${x.item.id}"><span class="agk">⏰ ${time(x.at)}</span><span class="agt">${esc(title)}</span><small>${x.kind === 'note' ? 'Rappel · note' : 'Rappel · tâche'}</small></button>`;
+  };
+  return groups.map(g => `<div class="grp${g.late ? ' late' : ''}">${esc(g.label)} <b>${g.items.length}</b></div><div class="agday">${g.items.map(item).join('')}</div>`).join('');
+}
+
 function renderTasks(state) {
+  if (ui.view === 'agenda') return renderAgenda(state);
   const all = visibleTasks(state, ui);
   if (ui.view === 'board') {
     return `<div class="board">${STATUS_LABELS.map(([k, l]) => {

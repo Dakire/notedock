@@ -85,9 +85,9 @@ test('réglage keymap : nettoyage, retour à l’origine, rétablir la catégori
   assert.deepEqual(resetPatch({ ...DEFAULT_SETTINGS, keymap: { palette: 'Ctrl+J' } }, 'shortcuts'), { keymap: {} });
   assert.deepEqual(resetPatch({ ...DEFAULT_SETTINGS, keymap: {} }, 'shortcuts'), {});
   assert.equal(defaultLabel('keymap'), 'raccourcis d’origine');
-  assert.equal(SCHEMA_VERSION, 12);
+  assert.ok(SCHEMA_VERSION >= 12);
   const r = loadState(JSON.stringify({ v: 11, settings: { theme: 'dark', hotkeyQuick: '' }, notes: [{ id: 'n', title: 't', body: '', remindAt: 5 }], tasks: [], projects: [] }));
-  assert.equal(r.state.v, 12);
+  assert.equal(r.state.v, SCHEMA_VERSION);
   assert.deepEqual(r.state.settings.keymap, {});
   assert.equal(r.state.settings.theme, 'dark'); assert.equal(r.state.settings.hotkeyQuick, '');
   assert.equal(r.state.notes[0].remindAt, 5);

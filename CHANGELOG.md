@@ -5,6 +5,18 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.16
+Aperçu, listes, sous-tâches datées, Agenda, tâches épinglées.
+- **Aperçu mis en forme** dans la fiche (bouton œil, `Ctrl+E`) : le texte s'affiche comme sur la carte, sans les marqueurs. Les cases se cochent depuis l'aperçu ; un clic ailleurs (ou `Entrée`) revient à l'édition. L'aperçu reste actif tant que la fiche est ouverte ; les boutons de mise en forme sont grisés pendant ce temps.
+- **Listes numérotées** (`1.` ou `1)`, numéro gardé tel quel, retrait pour une sous-liste) et **citations** (`> `) rendues sur les cartes. Boutons « Liste numérotée » et « Citation » dans la fiche (le numéro suit la ligne précédente) ; `Entrée` prolonge une citation comme une liste.
+- **Sous-tâches datées** dans la description d'une tâche : `- [ ] relancer le support @dem` (aussi `@auj`, `@+3`, `@2026-12-24`). Les dates relatives sont figées à la fermeture de la fiche (sinon « @dem » glisserait chaque jour). Une adresse comme `nom@dem.fr` n'est pas touchée.
+  - Badge « ↳ Demain » sur la carte quand une sous-tâche non cochée arrive avant l'échéance de la tâche (rouge si en retard) ; date affichée « 📅 24 déc. » dans le texte.
+  - « Aujourd'hui » et « 7 jours » tiennent compte de la prochaine sous-tâche datée.
+- **Vue Agenda** (onglet Tâches, bouton de vue : Liste → Kanban → Agenda ; aussi dans la palette `Ctrl+K`) : « En retard » puis chaque jour des 7 prochains jours, avec les tâches datées, les sous-tâches datées et les rappels à heure précise (tâches et notes). Projet, tag et recherche appliqués ; un clic ouvre l'élément. Pas de tri manuel dans cette vue.
+- **Tâches épinglées** : bouton épingle dans la fiche d'une tâche ou touche **`P`** sur une carte (note ou tâche, annulable ; modifiable dans les raccourcis). Les tâches épinglées passent en tête, dans les deux tris et dans le Kanban, avec un badge.
+- **Format de données v13** : `pinned` sur les tâches, migration automatique depuis la v12. Une version précédente ouvrira un fichier v13 en lecture seule. L'épingle reste locale (non envoyée à Google Tasks).
+- Tests : 211 unitaires, 63 e2e.
+
 ## 0.2.15
 Texte enrichi, enregistrement des tâches, espace réservé.
 - **Mise en forme du texte** des notes et des tâches : **gras** (`Ctrl+B`), *italique* (`Ctrl+I`), souligné (`Ctrl+U`), barré (`Ctrl+Maj+X`), **surligné** (`Ctrl+Maj+H` ; jaune, vert, bleu, rose) et **couleur du texte** (rouge, orange, vert, bleu, violet, gris). Boutons dans la fiche, au-dessus du texte ; les mêmes raccourcis marchent dans un post-it.

@@ -28,7 +28,7 @@ test('raccourcis : Palette passe à Ctrl+Maj+P ; conflit refusé ; désactiver p
     await page.keyboard.press('Control+Shift+P');
     await page.locator('#toast', { hasText: 'Raccourci enregistré : Ctrl+Maj+P' }).waitFor();
     await waitFor(() => readData(dir).settings.keymap?.palette === 'Ctrl+Maj+P');
-    assert.equal(readData(dir).v, 12);
+    assert.ok(readData(dir).v >= 12); // v12 ou plus récent
     assert.match(await page.locator('[data-hk="kb:palette"]').textContent(), /Ctrl\+Maj\+P/);
     assert.ok(await page.locator('[data-kbreset="palette"]').isVisible());
     await page.keyboard.press('Escape'); // ferme les paramètres

@@ -30,7 +30,7 @@ export function applyFormat(ta, kind, color = null) {
 export function listKeys(e, ta) {
   if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && ta.selectionStart === ta.selectionEnd) {
     const pos = ta.selectionStart, start = ta.value.lastIndexOf('\n', pos - 1) + 1, line = ta.value.slice(start, pos);
-    const m = line.match(/^(\s*)(- \[[ xX]\] |- |\* |\d+\. )(.*)$/);
+    const m = line.match(/^(\s*)(- \[[ xX]\] |- |\* |\d+\. |> )(.*)$/);
     if (m) {
       e.preventDefault();
       if (!m[3].trim()) ta.setRangeText('', start, pos, 'end'); // ligne vide : on sort de la liste

@@ -18,7 +18,8 @@ import { toast } from './toast.js';
 import { listKeys, applyFormat } from './textedit.js';
 import { TEXT_COLORS, HL_COLORS } from '../core/format.js';
 import { keysFor, shortcutById } from '../core/keys.js';
-import { titleFromText as taskTitleFrom } from '../core/markdown.js';
+import { titleFromText as taskTitleFrom, renderBody, toggleLine } from '../core/markdown.js';
+import { resolveSubDates } from '../core/subtasks.js';
 import { taskVisible } from '../core/filters.js';
 import { detach } from './stickies.js';
 import { render } from './views.js';
@@ -63,6 +64,8 @@ export function closeSheet() {
   let hidden = false;
   if (s.type === 'task') {
     const t = getTask(s.id);
+    // Sous-tâches « @dem », « @+3 » : date figée maintenant (sinon elle glisserait chaque jour).
+    if (t) { const d = resolveSubDates(t.desc); if (d !== t.desc) store.mutate(() => { t.desc = d; t.updated = now(); }); }
     if (t && !t.title.trim()) {
       // Sans titre : la première ligne de la description en tient lieu (avant : tâche supprimée, description perdue).
       const line = taskTitleFrom(t.desc);
@@ -111,6 +114,7 @@ export function renderSheet() {
   el.hidden = false;
   labelize(el);
   wire();
+  if (s.preview && $('.s-preview', el)) { paintPreview(); return; } // aperçu gardé après un nouveau rendu de la fiche
   const first = $('.s-title', el) || $('#pName', el);
   if (first && !first.value) first.focus(); else $('.sheet', el).focus();
 }
@@ -139,9 +143,15 @@ const tools = () => `<div class="s-tools" role="toolbar" aria-label="Mise en for
   <button class="ib" data-ins="check" title="Case à cocher">${ico('checksq')}</button>
   <button class="ib" data-ins="bullet" title="Puce">${ico('bullet')}</button>
   <button class="ib" data-ins="head" title="Titre">${ico('head')}</button>
-  <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button></div>
+  <button class="ib" data-ins="num" title="Liste numérotée">${ico('olist')}</button>
+  <button class="ib" data-ins="quote" title="Citation">${ico('quote')}</button>
+  <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button>
+  <span class="grow"></span>
+  <button class="ib pvbtn" data-sa="preview" title="Aperçu mis en forme${keyHint('preview')}" aria-label="Aperçu mis en forme" aria-pressed="false">${ico('eye')}</button></div>
   ${swatches('highlight', HL_COLORS, 'Surligner')}${swatches('color', TEXT_COLORS, 'Couleur du texte')}`;
 /** Pied de fiche : l'enregistrement est automatique, le bouton ferme en vérifiant qu'il y a de quoi garder. */
+/** Aperçu mis en forme du texte (bouton œil, Ctrl+E) : cases cochables ; un clic ailleurs revient à l'édition. */
+const PREVIEW = '<div class="s-preview body" role="region" aria-label="Aperçu (cliquer pour modifier)" tabindex="0" hidden></div>';
 const saveRow = () => `<div class="row s-save"><span class="note-line grow">Enregistré automatiquement</span><button class="btn primary" data-sa="save" title="Enregistrer et fermer${keyHint('close-save')}">Enregistrer</button></div>`;
 
 const contactHtml = o => (o && o.contact
@@ -279,6 +289,7 @@ function noteSheet(n, s = {}) {
   <input class="s-title" placeholder="Titre" maxlength="300" value="${esc(n.title)}" aria-label="Titre">
   ${tools()}
   <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(vaulted ? s.plain : n.body)}</textarea>
+  ${PREVIEW}
   <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
   <div class="lbl">Rappel</div>
   ${remindRow(n)}
@@ -292,6 +303,7 @@ function taskSheet(st, t) {
   const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
   return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Édition de la tâche" tabindex="-1">
   <div class="s-top"><span class="grow"></span>
+    <button class="ib${t.pinned ? ' on' : ''}" data-sa="pin" title="Épingler en haut de la liste" aria-pressed="${!!t.pinned}">${ico('pin')}</button>
     <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>
     <button class="ib" data-sa="archive" title="${t.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
     <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
@@ -310,7 +322,8 @@ function taskSheet(st, t) {
   <select id="sProj" aria-label="Projet"><option value="">Boîte de réception</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
   <div class="lbl">Description / sous-tâches</div>
   ${tools()}
-  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] pour des sous-tâches) · facultatif">${esc(t.desc)}</textarea>
+  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] sous-tâche, @dem ou @2026-12-24 pour la dater) · facultatif">${esc(t.desc)}</textarea>
+  ${PREVIEW}
   <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags">
   ${contactSection(t)}
   ${attachSection(t)}
@@ -405,6 +418,8 @@ function wire() {
   if (isNote && getNote(s.id).locked) ta.oninput = () => { s.plain = ta.value; s.dirty = true; clearTimeout(s.t); s.t = setTimeout(() => persistVault(s), 1200); };
   else ta.oninput = () => edit(o => { o[field] = ta.value; });
   ta.onkeydown = e => listKeys(e, ta);
+  const pv = $('.s-preview', el);
+  if (pv) pv.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); togglePreview(false); } };
   // Échap dans une rangée de couleurs : la referme (la fiche reste ouverte) et rend le focus au texte.
   $('.sheet', el).addEventListener('keydown', e => {
     if (e.key === 'Escape' && $$('[data-pal]', el).some(p => !p.hidden)) { e.stopPropagation(); togglePalette(null); ta.focus(); }
@@ -453,6 +468,43 @@ function wireContact(box, find, edit) {
   });
 }
 
+/** Aperçu mis en forme ⇄ édition (le texte n'est pas touché ; le mode est gardé tant que la fiche reste ouverte). */
+export function togglePreview(on) {
+  const s = ui.sheet, ta = $('#sheet .s-body'), pv = $('#sheet .s-preview');
+  if (!s || !ta || !pv) return false;
+  s.preview = on ?? !s.preview;
+  paintPreview();
+  (s.preview ? pv : ta).focus();
+  return true;
+}
+function paintPreview() {
+  const s = ui.sheet, ta = $('#sheet .s-body'), pv = $('#sheet .s-preview');
+  if (!s || !ta || !pv) return;
+  const on = !!s.preview;
+  if (on) pv.innerHTML = ta.value.trim() ? renderBody(ta.value) : '<p class="note-line">Rien à afficher : cliquer pour écrire.</p>';
+  ta.hidden = on; pv.hidden = !on;
+  const b = $('#sheet [data-sa=preview]'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  for (const x of $$('#sheet [data-fmt], #sheet [data-ins], #sheet [data-pal-open]')) x.disabled = on; // pas de mise en forme sans le texte
+  if (on) togglePalette(null);
+}
+/** Clic dans l'aperçu : case -> cochée dans le texte ; lien -> laissé à main.js ; ailleurs -> retour à l'édition. */
+function previewClick(e) {
+  const pv = e.target.closest('.s-preview');
+  if (!pv) return false;
+  if (e.target.closest('a, .wlink')) return false;
+  const ck = e.target.closest('.ck[data-line]');
+  const ta = $('#sheet .s-body');
+  if (ck) {
+    e.preventDefault();
+    ta.value = toggleLine(ta.value, Number(ck.dataset.line));
+    ta.dispatchEvent(new Event('input'));
+    paintPreview();
+    return true;
+  }
+  togglePreview(false);
+  return true;
+}
+
 let lastHl = 'jaune'; // couleur du dernier surlignage choisi (bouton « ab » et Ctrl+Maj+H)
 /** Ouvre une rangée de couleurs (une seule à la fois) ; null : tout fermer. */
 function togglePalette(kind) {
@@ -480,8 +532,9 @@ function insertTool(kind) {
     ta.setRangeText(`${pre}\`\`\`\n${sel}\n\`\`\`\n`, a, b, 'end');
     const p = a + pre.length + 4; ta.setSelectionRange(p, p + sel.length);
   } else {
-    const prefix = { check: '- [ ] ', bullet: '- ', head: '## ' }[kind];
     const start = v.lastIndexOf('\n', a - 1) + 1;
+    const prev = v.slice(v.lastIndexOf('\n', start - 2) + 1, Math.max(0, start - 1)).match(/^\s*(\d+)[.)] /); // numéro suivant
+    const prefix = { check: '- [ ] ', bullet: '- ', head: '## ', quote: '> ', num: `${prev && start > 0 ? Number(prev[1]) + 1 : 1}. ` }[kind];
     ta.setRangeText(prefix, start, start, 'end');
     ta.setSelectionRange(a + prefix.length, b + prefix.length);
   }
@@ -532,6 +585,7 @@ export function sheetClick(e) {
       return true;
     }
   }
+  if (previewClick(e)) return true;
   const ins = e.target.closest('[data-ins]');
   if (ins) { insertTool(ins.dataset.ins); return true; }
   const fb = e.target.closest('[data-fmt]');
@@ -613,6 +667,7 @@ function handleAction(act) {
   if (act === 'close') return closeSheet();
   if (act === 'psave') return saveProject();
   if (act === 'save') return saveSheet();
+  if (act === 'preview') return togglePreview();
   if (act === 'undo' || act === 'redo') return; // traités par main.js (Ctrl+Z / Ctrl+Maj+Z / bouton du toast)
   if (!s) return;
   if (s.type === 'history') { if (act === 'hist-back') openSheet({ type: 'note', id: s.id }); return; }
@@ -645,6 +700,10 @@ function handleAction(act) {
     }
     if (act === 'hist') { commitHistory(s); ui.sheet = { type: 'history', id: s.id }; renderSheet(); }
     if (act === 'del') { commitHistory(s); if (s.pw) persistVault(s); clearVault(s); finish('Note mise à la corbeille', store.record('Supprimer la note', st => { toTrash(st, 'note', n); })); }
+  } else if (s.type === 'task' && act === 'pin') {
+    const t = getTask(s.id);
+    store.record(t.pinned ? 'Désépingler' : 'Épingler', () => { t.pinned = !t.pinned; t.updated = now(); });
+    const b = $('#sheet [data-sa=pin]'); b.classList.toggle('on', !!t.pinned); b.setAttribute('aria-pressed', String(!!t.pinned));
   } else if (s.type === 'task' && act === 'tpl') {
     saveTemplate(fromTask(getTask(s.id)));
   } else if (s.type === 'task' && act === 'archive') {

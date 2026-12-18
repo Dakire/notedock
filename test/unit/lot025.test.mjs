@@ -51,6 +51,6 @@ test('touche E : archiver la carte (sans modificateur, pas avec Maj ni Ctrl)', (
   const ev = (key, o = {}) => ({ key, code: 'KeyE', ctrlKey: !!o.ctrl, altKey: !!o.alt, shiftKey: !!o.shift, metaKey: false });
   assert.equal(shortcutFor(ev('e')), 'archive');
   assert.equal(shortcutFor(ev('E', { shift: true })), null);
-  assert.equal(shortcutFor(ev('e', { ctrl: true })), null);
+  assert.notEqual(shortcutFor(ev('e', { ctrl: true })), 'archive'); // Ctrl+E : aperçu de la fiche (0.2.16), jamais archiver
   assert.equal(SHORTCUTS.find(s => s.id === 'archive').where, 'card');
 });

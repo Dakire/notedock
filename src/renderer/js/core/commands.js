@@ -16,6 +16,7 @@ export const COMMANDS = [
   { id: 'tasks-archive', label: 'Afficher : tâches archivées', words: 'archive' },
   { id: 'tasks-today', label: 'Afficher : tâches d’aujourd’hui', words: 'échéance jour' },
   { id: 'board', label: 'Basculer la vue Kanban / liste', words: 'tableau colonnes' },
+  { id: 'agenda', label: 'Agenda des 7 prochains jours', words: 'semaine calendrier planning prévu échéances rappels' },
   { id: 'undo', label: 'Annuler la dernière action', words: 'défaire', keys: keysOf('undo') },
   { id: 'redo', label: 'Rétablir', words: 'refaire', keys: keysOf('redo') },
   { id: 'trash', label: 'Ouvrir la corbeille', words: 'supprimées restaurer' },

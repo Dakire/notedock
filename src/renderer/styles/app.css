@@ -115,6 +115,28 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 [data-theme=light]{--tc-rouge:#b42318;--tc-orange:#9a4400;--tc-vert:#1b6a2e;--tc-bleu:#164f8a;--tc-violet:#5631c0;--tc-gris:#4a515c;
   --hl-jaune:#ffd43b;--hl-vert:#8ce99a;--hl-bleu:#74c0fc;--hl-rose:#faa2c1}
 .body u{text-underline-offset:2px}
+.body .ol{padding-left:22px;text-indent:-18px}
+.body .ol.sub{margin-left:14px}
+.body .num{display:inline-block;min-width:14px;text-indent:0;font-variant-numeric:tabular-nums;opacity:.85}
+.body .quote{border-left:3px solid rgba(127,127,127,.55);padding-left:8px;font-style:italic;opacity:.9}
+.sdue{display:inline-block;font-size:11px;font-style:normal;padding:0 6px;margin-left:2px;border-radius:99px;background:rgba(127,127,127,.22);white-space:nowrap}
+/* aperçu dans la fiche */
+.s-preview{flex:1;min-height:200px;overflow:auto;padding:9px 10px;border-radius:10px;border:1px dashed rgba(127,127,127,.45);cursor:text;user-select:text}
+.s-body.compact~.s-preview{min-height:110px}
+.s-preview:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.s-preview[hidden]{display:none}
+.s-tools .pvbtn.on{background:var(--accent);color:var(--accent-text)}
+.s-tools button:disabled{opacity:.35;cursor:default}
+/* tâches épinglées, agenda */
+.badge.pinb svg{width:12px;height:12px}
+.grp.late{color:var(--danger,#e5534b)}
+.agday{display:flex;flex-direction:column;gap:var(--gap);margin-bottom:var(--gap)}
+.agday .task{margin-bottom:0}
+.agi{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;padding:7px var(--pad);border-radius:10px;background:var(--panel);border:1px dashed var(--border);color:var(--text)}
+.agi:hover,.agi:focus-visible{border-color:var(--muted)}
+.agi .agk{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.agi .agt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agi small{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .tc-rouge{color:var(--tc-rouge)}.tc-orange{color:var(--tc-orange)}.tc-vert{color:var(--tc-vert)}.tc-bleu{color:var(--tc-bleu)}.tc-violet{color:var(--tc-violet)}.tc-gris{color:var(--tc-gris)}
 mark.hl{color:#1a1a1a;border-radius:3px;padding:0 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 mark.hl .tc-rouge,mark.hl .tc-orange,mark.hl .tc-vert,mark.hl .tc-bleu,mark.hl .tc-violet,mark.hl .tc-gris{color:inherit}
