@@ -86,3 +86,34 @@ test('lot0219 liens : renommer une note réécrit les [[liens]] qui la visent (n
   // crochets / retours à la ligne du nouveau titre neutralisés
   assert.equal(retitleLinks(st, 'a', 'Réunion lundi', 'Bilan [final]\n')[0].text, 'Voir [[Bilan  final]] et [[Autre]] ; encore [[Bilan  final]].');
 });
+
+test('lot0219 ménage des pièces jointes : celles que citent les sauvegardes gardées ne sont pas effacées', async () => {
+  const { createStorage } = require('../../src/main/storage.js');
+  const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nd219g-'));
+  const dir = tmp(), rendererDir = path.join(tmp(), 'renderer');
+  const storage = createStorage(dir, { logger: { warn() {}, error() {}, info() {} } });
+  const attachments = createAttachments({ dir, nativeImage: {}, shell: {}, logger: null });
+  const handlers = {}, mainWin = { webContents: { id: 1 }, isDestroyed: () => false };
+  registerIpc({
+    ipcMain: { on() {}, handle: (ch, fn) => { handlers[ch] = fn; } }, rendererDir, logger: { warn() {}, error() {}, info() {} },
+    wm: {}, updater: {}, app: {}, shell: {}, Notification: {}, dialog: {}, getWindow: () => mainWin, attachments, storage
+  });
+  const ev = { sender: mainWin.webContents, senderFrame: { url: pathToFileURL(path.join(rendererDir, 'index.html')).href } };
+  const inBackup = attachments.add('ancienne.txt', Buffer.from('dans une sauvegarde'));
+  const orphan = attachments.add('orpheline.txt', Buffer.from('citée nulle part'));
+  const current = attachments.add('actuelle.txt', Buffer.from('citée maintenant'));
+  // sauvegarde quotidienne (compacte) et copie « avant restauration » (indentée) qui citent `inBackup`
+  fs.mkdirSync(path.join(dir, 'backups'), { recursive: true });
+  const st = { v: 13, notes: [{ id: 'n1', files: [{ id: inBackup.id, name: 'ancienne.txt' }] }], tasks: [] };
+  fs.writeFileSync(path.join(dir, 'backups', 'data-2026-12-01.json'), JSON.stringify(st));
+  fs.writeFileSync(path.join(dir, 'backups', 'avant-restauration-20261201-100000.json'), JSON.stringify(st, null, 2));
+  assert.deepEqual(await storage.attachmentsInBackups(), [inBackup.id]);
+  // vieillir les fichiers au-delà de la période de grâce
+  const old = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+  for (const f of fs.readdirSync(path.join(dir, 'attachments'))) fs.utimesSync(path.join(dir, 'attachments', f), old, old);
+  assert.equal(await handlers['attach:gc'](ev, [current.id]), 1);
+  const left = fs.readdirSync(path.join(dir, 'attachments')).map(f => f.split('.')[0]).sort();
+  assert.deepEqual(left, [inBackup.id, current.id].sort());
+  assert.ok(!left.includes(orphan.id));
+  assert.equal(await handlers['attach:gc'](ev, 'pas une liste'), 0);
+});

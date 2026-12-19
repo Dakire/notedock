@@ -89,7 +89,12 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('attach:image', (_e, id) => attachments.image(id));
   handle('attach:open', (_e, id) => attachments.open(id));
   handle('attach:reveal', (_e, id) => attachments.reveal(id));
-  handle('attach:gc', (_e, ids) => attachments.gc(ids));
+  // Ménage : ce que la page cite, plus ce que citent les sauvegardes gardées (restaurables avec leurs pièces jointes).
+  handle('attach:gc', async (_e, ids) => {
+    if (!Array.isArray(ids)) return 0;
+    const kept = storage.attachmentsInBackups ? await storage.attachmentsInBackups() : [];
+    return attachments.gc([...ids, ...kept]);
+  });
   handle('vault:encrypt', (_e, pw, text) => heavy(() => vault.encrypt(pw, text)));
   handle('vault:decrypt', (_e, pw, blob) => heavy(() => vault.decrypt(pw, blob)));
 

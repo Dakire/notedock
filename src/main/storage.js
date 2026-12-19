@@ -69,6 +69,24 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     return { file, size: main ? main.size : 0, saved: main ? main.mtime : 0, items };
   }
 
+  /**
+   * Pièces jointes citées par les sauvegardes gardées (quotidiennes, .bak, avant restauration / migration) : le ménage
+   * des orphelins ne doit pas effacer ce qu'une restauration ferait réapparaître. Une pièce jointe a pour identifiant
+   * son empreinte SHA-256 (64 hexadécimaux) ; les autres identifiants (notes, tâches) n'ont jamais cette forme.
+   */
+  async function attachmentsInBackups() {
+    const ids = new Set();
+    const paths = [...backupFiles(), ...preFiles(), ...migFiles()].map(f => path.join(backups, f)).concat(bak);
+    for (const p of paths) {
+      try {
+        const s = await statOf(p);
+        if (!s || s.size > MAX_BYTES) continue;
+        for (const m of (await fsp.readFile(p, 'utf8')).matchAll(/"id"\s*:\s*"([0-9a-f]{64})"/g)) ids.add(m[1]);
+      } catch { /* sauvegarde illisible : ignorée */ }
+    }
+    return [...ids];
+  }
+
   /** Chemin d'une sauvegarde à partir de son NOM seul (motifs stricts : jamais un chemin arbitraire). */
   const backupPath = name => {
     if (typeof name !== 'string') return null;
@@ -209,7 +227,7 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     return run;
   }
 
-  return { file, dir, load, save, isValid, info, readBackup, MAX_BYTES };
+  return { file, dir, load, save, isValid, info, readBackup, attachmentsInBackups, MAX_BYTES };
 }
 
 module.exports = { createStorage, MAX_BYTES };
