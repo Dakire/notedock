@@ -157,7 +157,7 @@ function createGoogleAuth({ dir, fetch = globalThis.fetch, safeStorage, openExte
     const rt = secrets.refreshToken;
     secrets.refreshToken = ''; secrets.email = ''; secrets.scope = ''; access = null;
     persist();
-    if (rt) { try { await fetch(`${U.revoke}?token=${encodeURIComponent(rt)}`, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) }); } catch (e) { logger.warn('révocation Google', e); } }
+    if (rt) { try { await fetch(U.revoke, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: rt }).toString() }); /* jeton dans le corps : jamais dans une URL (journaux de proxy) */ } catch (e) { logger.warn('révocation Google', e); } }
     return status();
   }
 

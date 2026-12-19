@@ -20,7 +20,7 @@ const safeStorage = { isEncryptionAvailable: () => true, encryptString: s => Buf
 const CID = 'abc123456789.apps.googleusercontent.com', SECRET = 'GOCSPX-secretsecret';
 
 async function fakeOAuth({ refreshFails = false } = {}) {
-  const seen = { token: [], revoked: 0 };
+  const seen = { token: [], revoked: 0, revokeUrls: [], revokeBodies: [] };
   const server = await listen(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/token') {
@@ -29,7 +29,7 @@ async function fakeOAuth({ refreshFails = false } = {}) {
       const idt = `x.${Buffer.from(JSON.stringify({ email: 'moi@example.com' })).toString('base64')}.y`;
       return json(res, 200, { access_token: `at-${seen.token.length}`, expires_in: 3600, id_token: idt, scope: 'openid email https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/contacts.readonly', ...(p.get('grant_type') === 'authorization_code' ? { refresh_token: 'rt-secret-value' } : {}) });
     }
-    if (u.pathname === '/revoke') { seen.revoked++; return json(res, 200, {}); }
+    if (u.pathname === '/revoke') { seen.revoked++; seen.revokeUrls.push(req.url); seen.revokeBodies.push(await readBody(req)); return json(res, 200, {}); }
     res.writeHead(404).end();
   });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -71,6 +71,9 @@ test('oauth : flux complet PKCE, jetons chiffrés au repos, reconnexion au redé
   assert.equal(await again.getAccessToken(), 'at-3');       // expiré -> rafraîchi
   assert.equal((await again.disconnect()).connected, false);
   assert.equal(g.seen.revoked, 1);
+  // jeton de rafraîchissement dans le corps du POST, jamais dans l'URL
+  assert.ok(!g.seen.revokeUrls[0].includes('rt-secret-value'));
+  assert.equal(new URLSearchParams(g.seen.revokeBodies[0]).get('token'), 'rt-secret-value');
   stop(g.server);
 });
 

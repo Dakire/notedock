@@ -1,11 +1,13 @@
 'use strict';
 const { pathToFileURL } = require('url');
 
-/** N'autorise que http(s) vers l'extérieur (jamais file:, javascript:, smb:, etc.). */
+/** N'autorise que http(s) et mailto: vers l'extérieur (jamais file:, javascript:, smb:, etc.). */
 function isSafeExternalUrl(url) {
   if (typeof url !== 'string' || url.length > 2048) return false;
   try {
     const u = new URL(url);
+    // mailto: ouvre seulement la messagerie ; une adresse sans « : » ni barre oblique (pas de mailto://hôte/…)
+    if (u.protocol === 'mailto:') return /^[^\s:/\\]+@[^\s:/\\]+$/.test(decodeURIComponent(u.pathname));
     return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password;
   } catch { return false; }
 }

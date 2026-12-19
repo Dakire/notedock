@@ -22,6 +22,8 @@ const STYLES = [
 // Fin d'adresse : ponctuation laissée dehors, et un marqueur de mise en forme seulement s'il a été ouvert avant
 // l'adresse sur la ligne (« **https://a.fr** » ; mais « https://a.fr/?t=ab== » garde ses « == »).
 const URL_RE = /https?:\/\/[^\s<]+/g;
+// entourée d'espace, de ponctuation, de marqueurs de mise en forme ou de < > (déjà échappés en &lt; &gt;)
+const MAIL_RE = /(^|[\s(*~=+};])([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})(?=$|[\s),.;:!?*~=+{&])/g;
 const URL_TAIL = /([.,;:!?)]|\*{1,3}|~~|==|\+\+|\{\/\})$/;
 function urlEnd(u, before) {
   let m;
@@ -40,6 +42,8 @@ function fmt(s) {
     const u = urlEnd(m, all.slice(0, at));
     return (u.length > 8 ? keep(`<a href="${u}" data-url="${u}">${u}</a>`) : u) + m.slice(u.length);
   });
+  // adresse e-mail -> lien mailto: (ouvert par le processus principal, qui revérifie l'adresse)
+  h = h.replace(MAIL_RE, (_m, pre, addr) => pre + keep(`<a href="mailto:${addr}" data-url="mailto:${addr}">${addr}</a>`));
   for (const [re, to] of STYLES) h = h.replace(re, to);
   return h.replace(/\uE000(\d+)\uE000/g, (_m, i) => kept[i]);
 }
