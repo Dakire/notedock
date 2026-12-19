@@ -36,3 +36,16 @@ test('panneau à 300 px : bouton + visible dans Tout et Notes, molette sur la ba
     await closeApp(app);
   }
 });
+
+test('contraste élevé Windows : l’onglet sélectionné garde un contour visible', async () => {
+  const dir = tmpDir();
+  const { app, page } = await launch(dir);
+  try {
+    const outline = () => page.locator('.tab.on').evaluate(el => getComputedStyle(el).outlineStyle);
+    assert.equal(await outline(), 'none'); // apparence normale inchangée
+    await page.emulateMedia({ forcedColors: 'active' });
+    assert.equal(await outline(), 'solid');
+  } finally {
+    await closeApp(app);
+  }
+});
