@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.18. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.19. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -13,20 +13,29 @@ Dernière mise à jour : 0.2.18. Les cases cochées sont faites ; le reste atten
 - [x] En attendant : expliquer le contournement SmartScreen dans le README (« Informations complémentaires » → « Exécuter quand même »).
 
 ## Réputation et diffusion (prérequis d'une future candidature)
-- [ ] Captures d'écran / GIF dans le README.
-- [ ] Description et sujets du dépôt GitHub (`sticky-notes`, `electron`, `tasks`, `notes`, `productivity`).
-- [ ] Présenter le projet : Reddit (r/selfhosted, r/opensource, r/electronjs), Show HN, communautés francophones.
+- [x] Captures d'écran dans le README (0.2.19 : clair, sombre, agenda ; un GIF reste possible).
+- [ ] **(à faire par toi, action publique)** Description et sujets du dépôt GitHub (`sticky-notes`, `electron`, `tasks`, `notes`, `productivity`).
+- [ ] **(à faire par toi, action publique)** Présenter le projet : Reddit (r/selfhosted, r/opensource, r/electronjs), Show HN, communautés francophones.
 - [ ] Citer les chiffres de téléchargement des releases GitHub dans la candidature.
 
 ## Documentation
-- [ ] Section « Confidentialité » du README (aucune télémétrie ; seules sortent de la machine les synchronisations Google activées et la vérification des mises à jour GitHub).
+- [x] Section « Confidentialité » du README (0.2.19).
 - [ ] Section « Signature du code » du README, une fois la signature en place.
-- [ ] Choisir le nom à mettre dans `LICENSE` (actuellement « Dakire »).
+- [ ] **(décision à prendre par toi)** Choisir le nom à mettre dans `LICENSE` (actuellement « Dakire »).
 
 ## À valider en conditions réelles (testé seulement avec des simulations)
 - [ ] **Google** (Tasks, Drive, Contacts, Agenda) : première connexion réelle avec son propre projet Google Cloud (voir `docs/google-setup.md` : activer les 4 API, mettre l'écran de consentement « In production » pour éviter l'expiration du jeton au bout de 7 jours). Vérifier en particulier l'effacement d'une échéance côté Tasks (`due: null`).
 - [ ] **Windows réel** : réservation d'espace écran (AppBar), installation, mise à jour automatique.
-  - [ ] **0.2.18, en premier** : panneau ancré + « Réserver l'espace » + « Toujours au premier plan » **désactivé**, réduire la largeur à la souris (curseur ↔ juste au-delà du bord intérieur) puis l'agrandir, au bord **gauche** puis **droit**, à **100, 125 et 175 %** ; puis sur deux écrans (le panneau sur l'écran secondaire). Attendu : la largeur suit la souris dans les deux sens, elle est gardée après relâchement et après redémarrage, la fenêtre ne reste pas au premier plan une fois relâchée, les autres fenêtres se recalent. Vérifié en vrai seulement à 175 % sur un écran ; 100/125 % et deux écrans sont simulés.
+  - [ ] **0.2.19, en premier** :
+    - poignée visible (bord intérieur, curseur ↔) à **100 et 125 %**, à gauche puis à droite, avec et sans « Réserver l'espace » ; la largeur suit, est gardée après redémarrage ; vérifié en vrai seulement à 175 % sur un écran ;
+    - après un changement de largeur avec « Réserver l'espace », le panneau ne saute plus (0.2.18 : petit saut ≈ 170 ms) ; Win+← / Win+→ changent toujours de bord ;
+    - panneau à 240 px : barre du haut et boutons visibles ;
+    - **deux écrans** : « Écran suivant » (menu de l'icône de notification, `Ctrl+K`) garde bord et largeur, la bande réservée suit ; quitter puis relancer : le panneau revient sur cet écran ; débrancher l'écran puis relancer : écran principal ;
+    - Google Agenda réel : tâche avec un rappel le jour de l'échéance → événement de 30 min à l'heure du rappel, dans le bon fuseau ; retirer le rappel → journée entière ;
+    - autocomplétion `[[` avec NVDA (liste annoncée, option active lue) ; renommer une note liée puis « Annuler » dans le toast ;
+    - importer une sauvegarde `.zip` avec pièces jointes et refuser : rien ne reste dans `attachments/` ;
+    - lien `mailto:` dans une note : ouvre le client de messagerie.
+  - [ ] **0.2.18** : panneau ancré + « Réserver l'espace » + « Toujours au premier plan » **désactivé**, réduire la largeur à la souris (curseur ↔ juste au-delà du bord intérieur) puis l'agrandir, au bord **gauche** puis **droit**, à **100, 125 et 175 %** ; puis sur deux écrans (le panneau sur l'écran secondaire). Attendu : la largeur suit la souris dans les deux sens, elle est gardée après relâchement et après redémarrage, la fenêtre ne reste pas au premier plan une fois relâchée, les autres fenêtres se recalent. Vérifié en vrai seulement à 175 % sur un écran ; 100/125 % et deux écrans sont simulés.
   - [ ] 0.2.18 : même geste sans « Réserver l'espace », en flottant et sur un post-it (aucune régression attendue) ; un simple clic sur le bord sans glisser ne laisse pas le panneau au premier plan.
   - [ ] 0.2.18 : data.json verrouillé au démarrage (ouvrir le fichier dans un éditeur qui le verrouille, ou dossier en cours de synchronisation) : bandeau « Fichier de données inaccessible », lecture seule, rien d'écrasé ; relancer une fois le verrou levé.
   - [ ] 0.2.18 : premier lancement sur un profil vierge : note « Bienvenue » compréhensible, tâche « Découvrir NoteDock » ; panneau à 300 px (bouton + visible, puces défilables à la molette) ; contraste élevé Windows (onglet et puce sélectionnés entourés).
@@ -57,31 +66,40 @@ Dernière mise à jour : 0.2.18. Les cases cochées sont faites ; le reste atten
 - [ ] **Linux** : AppImage / deb selon les environnements de bureau.
 
 ## Limites connues
-- Pièces jointes locales : non synchronisées (Drive/Tasks), absentes des sauvegardes automatiques `data.json` (export `.zip` depuis 0.2.4, ou copier `attachments/`).
-- Import d'une sauvegarde `.zip` : les pièces jointes sont copiées avant la confirmation ; si l'import est refusé, elles restent orphelines puis sont effacées par le nettoyage habituel (7 jours).
-- Liens `[[Titre]]` : renommer une note ne met pas à jour les liens qui la visent (ils deviennent « à créer ») ; pas d'autocomplétion du titre en tapant `[[`.
-- Raccourci global : une combinaison déjà tenue par une autre application n'est détectée qu'au moment de l'enregistrement (Windows ne dit pas laquelle).
-- Note verrouillée : titre et tags en clair ; impossible avec des pièces jointes ; mot de passe oublié = note perdue .
-- Agenda : sens unique ; un événement supprimé dans Agenda n'est recréé que si la tâche est modifiée.
-- Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock.
-- Alertes `npm audit --omit=dev` (0.2.18) : 2 modérées, `semver` (ReDoS) via `electron-updater`, qui fige `semver ~7.7.3`. Non exploitable par un tiers (seules les métadonnées de nos releases GitHub y passent).
-- Fuse `GrantFileProtocolExtraPrivileges` laissé activé : le désactiver empêche la page (`file://`) de se charger.
-- Google : une création (POST) interrompue par une coupure réseau n'est pas renvoyée automatiquement ; depuis 0.2.1 elle est **reliée** au passage suivant (Tasks : même contenu dans la même liste ; Agenda : propriété privée `nd` ; Drive : `appProperties.nd`) au lieu d'être dupliquée.
-- Glisser une carte puis appuyer sur Échap avec le curseur **hors** du panneau ouvre un post-it (Chromium ne transmet pas la touche pendant un glisser système ; on ne distingue pas « annulé » de « lâché hors du panneau »).
-- Un push rapide sur `main` annule la CI du précédent : pousser une version à la fois pour que chacune soit publiée (0.1.2 à 0.1.4 n'ont pas de release propre).
+Ce qui ne marche pas, ou pas complètement, en 0.2.19. Ce qui a été corrigé est sorti de cette liste (voir le CHANGELOG).
 
-## Reporté à après la 0.2.18 (P2 de l'audit de mise en production)
-- [ ] `npm audit` : forcer `semver >= 7.8.6` via `overrides` (ou attendre un `electron-updater` qui l'accepte), puis vérifier la mise à jour automatique de bout en bout.
-- [ ] Réserver l'espace : après chaque changement de largeur, Windows repousse le panneau dans la zone de travail pendant ≈ 170 ms avant qu'il ne revienne (petit saut visible, présent depuis les versions précédentes). Piste : appliquer les bornes définitives dans `WM_WINDOWPOSCHANGING` au lieu d'attendre `display-metrics-changed`.
-- [ ] Bord de redimensionnement du panneau ancré : la zone ↔ est hors de la partie visible (bordure invisible de Windows, 10 px physiques à 175 %). Proposition à valider (changement visuel) : une poignée visible de 4 à 6 px côté intérieur.
-- [ ] Largeur minimale 240 px (actuellement 300) : non tentée, la mise en page n'a été vérifiée qu'à 300 et 900 px.
-- [ ] Google : la révocation du jeton passe le jeton dans l'URL (`?token=`) ; le passer dans le corps du POST (évite qu'il finisse dans un journal de proxy).
-- [ ] `openExternal` : `mailto:` refusé (seuls http et https sont ouverts) ; à autoriser si un lien de contact est ajouté.
-- [ ] Performances : mesurer démarrage à froid, recherche et mémoire au repos sur une base de plusieurs milliers d'éléments (aucune mesure faite pour la 0.2.18) ; envisager le rendu par fenêtre glissante de la liste si besoin.
+**Données**
+- Pièces jointes : stockées sur ce PC seulement (dossier `attachments/`), sans synchronisation Google. Les sauvegardes quotidiennes ne contiennent que les références : depuis la 0.2.19, une pièce jointe citée par une sauvegarde conservée n'est plus effacée, donc restaurer la sauvegarde la retrouve, tant que le dossier lui-même n'a pas été perdu. Pour une vraie copie : export `.zip` (Paramètres → Données) ou copie du dossier.
+- Note verrouillée : titre et tags restent en clair ; pas de pièce jointe ; mot de passe oublié = contenu perdu (aucune récupération possible, c'est voulu).
+
+**Google**
+- Agenda : synchronisation dans un seul sens (NoteDock → Agenda). Un événement supprimé ou modifié dans Agenda n'est rétabli qu'à la prochaine modification de la tâche.
+- Événement à heure précise seulement si le rappel tombe le jour de l'échéance (durée fixe : 30 min) ; sinon, journée entière.
+- Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock (voulu : NoteDock n'a pas accès au reste du Drive).
+- Création interrompue par une coupure réseau : pas renvoyée tout de suite ; elle est reliée au passage suivant au lieu d'être dupliquée (Tasks : même contenu dans la même liste ; Agenda : propriété privée `nd` ; Drive : `appProperties.nd`).
+
+**Windows**
+- Raccourci global déjà pris par une autre application : détecté seulement à l'enregistrement, et Windows ne dit pas laquelle.
+- Glisser une carte puis appuyer sur Échap avec le curseur **hors** du panneau ouvre un post-it : Chromium ne transmet pas la touche pendant un glisser système, donc « annulé » et « lâché dehors » se confondent.
+- Application non signée : SmartScreen avertit au premier lancement (voir « Signature du code »).
+
+**Technique**
+- Fuse `GrantFileProtocolExtraPrivileges` laissé activé : le désactiver empêche la page (`file://`) de se charger.
+- Publication : un push rapide sur `main` annule la CI du précédent ; pousser une version à la fois (0.1.2 à 0.1.4 n'ont pas de release propre).
+
+## P2 de l'audit de mise en production (reportés de la 0.2.18, faits en 0.2.19)
+- [x] `npm audit` : forcer `semver >= 7.8.6` via `overrides` (ou attendre un `electron-updater` qui l'accepte), puis vérifier la mise à jour automatique de bout en bout. → 0.2.19 : `overrides` limité à `electron-updater`, 0 alerte ; la mise à jour de bout en bout reste à vérifier avec la prochaine release.
+- [x] Réserver l'espace : après chaque changement de largeur, Windows repousse le panneau dans la zone de travail pendant ≈ 170 ms avant qu'il ne revienne (petit saut visible, présent depuis les versions précédentes). Piste : appliquer les bornes définitives dans `WM_WINDOWPOSCHANGING` au lieu d'attendre `display-metrics-changed`. → 0.2.19 : fait (hook `WM_WINDOWPOSCHANGING`), vérifié en vrai à 175 %.
+- [x] Bord de redimensionnement du panneau ancré : la zone ↔ est hors de la partie visible (bordure invisible de Windows, 10 px physiques à 175 %). Proposition à valider (changement visuel) : une poignée visible de 4 à 6 px côté intérieur. → 0.2.19 : poignée de 5 px (pastille, couleur d'accent au survol).
+- [x] Largeur minimale 240 px (actuellement 300) : non tentée, la mise en page n'a été vérifiée qu'à 300 et 900 px. → 0.2.19 : 240 px, rien ne déborde (nom de l'app masqué sous 280 px).
+- [x] Google : la révocation du jeton passe le jeton dans l'URL (`?token=`) ; le passer dans le corps du POST (évite qu'il finisse dans un journal de proxy). → 0.2.19 : fait.
+- [x] `openExternal` : `mailto:` refusé (seuls http et https sont ouverts) ; à autoriser si un lien de contact est ajouté. → 0.2.19 : `mailto:` strict autorisé, adresses cliquables dans les notes.
+- [x] Performances : mesurer démarrage à froid, recherche et mémoire au repos sur une base de plusieurs milliers d'éléments (aucune mesure faite pour la 0.2.18) ; envisager le rendu par fenêtre glissante de la liste si besoin. → 0.2.19, 10 000 éléments : prêt en ≈ 650 ms, recherche 150 à 210 ms, ≈ 515 Mo pour l'ensemble des processus (176 Mo pour la page) ; pas d'optimisation nécessaire.
 
 ## Idées de fonctionnalités
-- [ ] Synchronisation des pièces jointes (Drive).
-- [ ] Widgets.
-- [ ] Multi-fenêtres / multi-écrans : améliorations du dock.
-- [ ] Événements Agenda à heure précise (aujourd'hui : « journée entière »).
-- [ ] Migration éventuelle vers Tauri pour réduire la mémoire (Electron ≈ 150 à 300 Mo à vide) : à envisager seulement si la RAM devient un vrai problème.
+- [ ] **Synchronisation des pièces jointes (Drive)** : non faite, il faut d'abord une conception. Risque de perte : une version plus ancienne qui synchronise réécrit le fichier `.md` sans la liste des pièces jointes. Autres limites : taille de `appProperties`, quota. Prérequis : format versionné côté Drive et refus d'écrire par les anciennes versions.
+- [ ] **Widgets** : non faits, il faut définir le produit (quoi afficher, où). Le tableau Widgets de Windows 11 exige une application empaquetée (MSIX) avec un fournisseur dédié, donc pas réalisable avec l'installateur actuel.
+- [x] Multi-écrans : écran retenu au démarrage, « Écran suivant » (0.2.19). Multi-fenêtres (plusieurs panneaux) : non prévu, les post-it couvrent ce besoin.
+- [x] Événements Agenda à heure précise : rappel le jour de l'échéance → 30 min à cette heure (0.2.19).
+- [x] Liens `[[Titre]]` : autocomplétion et mise à jour au renommage (0.2.19).
+- [ ] Migration éventuelle vers Tauri pour réduire la mémoire : non retenue. Mesuré en 0.2.19 : ≈ 515 Mo avec 10 000 éléments, dont ≈ 180 Mo de GPU. Réécriture trop risquée pour le gain ; à reconsidérer seulement si la RAM devient un vrai problème signalé par des utilisateurs.

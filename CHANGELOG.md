@@ -5,6 +5,29 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.19
+Suite de la mise en production : P2 de l'audit, limites connues, idées de fonctionnalités.
+- **Panneau ancré** :
+  - **poignée visible** sur le bord intérieur (curseur ↔) : la largeur suit la souris, sans dépendre de la bordure invisible de Windows ;
+  - avec « Réserver l'espace », le panneau **ne saute plus** après un changement de largeur (Windows le repoussait ≈ 170 ms dans la zone de travail) ;
+  - largeur minimale **240 px** (300 avant).
+- **Multi-écrans** : le panneau **revient sur son écran** au démarrage (s'il est débranché : écran principal). **« Écran suivant »** dans le menu de l'icône de notification (avec plusieurs écrans) et dans `Ctrl+K` : le bord et la largeur sont gardés, la bande réservée suit.
+- **Liens `[[Titre]]`** :
+  - **autocomplétion** après `[[` (↑/↓, Entrée ou Tab, Échap) ;
+  - renommer une note **met à jour les liens** qui la visent (notes et tâches, annulable). Rien n'est changé si une autre note porte encore l'ancien titre.
+- **Google Agenda** : une tâche avec un rappel le jour de son échéance devient un **événement de 30 min** à l'heure du rappel (sinon, journée entière comme avant).
+- **Pièces jointes** :
+  - un import `.zip` refusé retire tout de suite les pièces jointes qu'il venait d'ajouter ;
+  - le ménage garde celles que citent les sauvegardes conservées, donc restaurer une sauvegarde quotidienne retrouve ses pièces jointes.
+- **Sécurité** :
+  - la révocation Google envoie le jeton dans le corps de la requête, plus dans l'URL ;
+  - `npm audit` (dépendances livrées) : 0 alerte (`semver` forcé à 7.8.6 pour `electron-updater` seulement) ;
+  - liens `mailto:` stricts autorisés, et adresses e-mail cliquables dans les notes.
+- **Documentation** : captures d'écran et section « Confidentialité » dans le README ; « Limites connues » de la TODO réécrite.
+- **Performances mesurées** (10 000 éléments) : prêt en ≈ 650 ms, recherche 150 à 210 ms. Aucune optimisation nécessaire.
+- Format des données inchangé (v13). Le réglage `displayAt` vaut `null` par défaut pour les fichiers existants.
+- Tests : 250 unitaires, 68 e2e.
+
 ## 0.2.18
 Préparation de la mise en production publique : redimensionnement du panneau, données, premier lancement.
 - **Panneau ancré avec « Réserver l'espace »** : on peut de nouveau le **rétrécir** à la souris (seul l'agrandissement marchait). Cause : sans « Toujours au premier plan », Windows bloquait le bord intérieur pendant le geste. Le panneau passe au premier plan le temps du redimensionnement, puis revient à son réglage. Deux défauts voisins corrigés : la largeur choisie pouvait être remplacée par l'ancienne juste après le relâchement, et la largeur maximale était calculée sur l'espace restant au lieu de l'écran.
