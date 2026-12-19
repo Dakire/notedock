@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderBody } from '../../src/renderer/js/core/markdown.js';
+import { sanitizeSettings } from '../../src/renderer/js/core/schema.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -153,4 +154,10 @@ test('lot0219 agenda : rappel le jour de l’échéance -> événement de 30 min
   await mergeCalendar({ tasks: [{ ...r.work.tasks[0], remindAt: null }], cknown: r.work.cknown }, fake);
   assert.deepEqual(calls.slice(4), ['remove', 'insert']);
   assert.deepEqual([...events.values()][0].start, { date: '2026-12-24' });
+});
+
+test('lot0219 réglage displayAt : point plausible arrondi, sinon null (anciens fichiers : null)', () => {
+  assert.equal(sanitizeSettings({}).displayAt, null);
+  assert.deepEqual(sanitizeSettings({ displayAt: { x: 2240.4, y: 540 } }).displayAt, { x: 2240, y: 540 });
+  for (const bad of [{ x: 'a', y: 1 }, { x: 1 }, [1, 2], 5, { x: Infinity, y: 0 }, { x: 1e9, y: 0 }]) assert.equal(sanitizeSettings({ displayAt: bad }).displayAt, null);
 });

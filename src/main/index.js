@@ -61,7 +61,7 @@ function boot() {
   const wm = createWindowManager({
     BrowserWindow, screen, logger,
     paths: { html: path.join(rendererDir, 'index.html'), preload: path.join(__dirname, '..', 'preload', 'index.js'), icon: iconPath },
-    initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide, reserveSpace: saved.reserveSpace === true },
+    initial: { dock: saved.dock, width: saved.width, alwaysOnTop: saved.alwaysOnTop, autoHide: saved.autoHide, reserveSpace: saved.reserveSpace === true, displayAt: saved.displayAt || null },
     appBar: createAppBar({ native: loadNative(logger), screen, logger }),
     devTools,
     onFullscreenApp: on => stickies.setSuspended(on),
@@ -125,7 +125,9 @@ function boot() {
     const flushNow = why => { logger.info('écriture demandée :', why); send('app:flush'); };
     for (const ev of ['query-session-end', 'session-end']) win.on(ev, () => flushNow(ev));
     for (const ev of ['suspend', 'lock-screen', 'shutdown']) { try { powerMonitor.on(ev, () => flushNow(ev)); } catch { /* événement absent sur cette plateforme */ } }
-    try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit: requestQuit, onQuick: quick, getHotkeys: () => hotkeys.active() }); } catch (e) { logger.warn('zone de notification indisponible', e); }
+    try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, screen, onQuit: requestQuit, onQuick: quick, getHotkeys: () => hotkeys.active() }); } catch (e) { logger.warn('zone de notification indisponible', e); }
+    // « Écran suivant » n'apparaît dans le menu qu'avec plusieurs écrans
+    for (const ev of ['display-added', 'display-removed']) screen.on(ev, () => { if (trayCtl) trayCtl.refresh(); });
     hotkeys.apply(hotkeys.fromSettings(saved)); // réglages lus au démarrage ; la page les change par 'shortcuts:set'
     logger.info(`NoteDock ${app.getVersion()} démarré (electron ${process.versions.electron}, ${process.platform})`);
   });

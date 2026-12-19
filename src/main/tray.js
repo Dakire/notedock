@@ -5,7 +5,7 @@
  * `onQuick(kind)` : 'note' ou 'task' (nouvel élément), null (capture rapide : champ d'ajout).
  * `getHotkeys()` : raccourcis globaux actifs { show, quick } (accélérateurs Electron), affichés à droite des entrées.
  */
-function createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit, onQuick = () => {}, getHotkeys = () => ({}) }) {
+function createTray({ Tray, Menu, nativeImage, iconPath, wm, screen = null, onQuit, onQuick = () => {}, getHotkeys = () => ({}) }) {
   const img = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
   const tray = new Tray(img);
   tray.setToolTip('NoteDock');
@@ -26,6 +26,8 @@ function createTray({ Tray, Menu, nativeImage, iconPath, wm, onQuit, onQuick = (
       radio('Docker à gauche', 'left'),
       radio('Docker à droite', 'right'),
       radio('Fenêtre flottante', 'float'),
+      // plusieurs écrans seulement (le menu est reconstruit à chaque refresh et à chaque branchement d'écran)
+      ...(screen && screen.getAllDisplays().length > 1 ? [{ label: 'Écran suivant', click: () => wm.nextDisplay() }] : []),
       { type: 'separator' },
       { label: 'Quitter NoteDock', click: onQuit }
     ]));

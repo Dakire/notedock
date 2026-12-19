@@ -47,6 +47,17 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   const isManual = () => !tracksManual || now() - lastManual < MANUAL_MS;
 
   const area = b => screen.getDisplayMatching(b || win.getBounds()).workArea;
+  const allDisplays = () => (typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : []);
+  const centre = r => ({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) });
+  const contains = (r, p) => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
+  /** Plusieurs écrans : retient celui du panneau (centre, DIP) pour le retrouver au prochain démarrage. */
+  function rememberDisplay() {
+    if (!win || win.isDestroyed() || allDisplays().length < 2) return;
+    const c = centre(screen.getDisplayMatching(win.getBounds()).bounds), was = st.displayAt;
+    if (was && was.x === c.x && was.y === c.y) return;
+    st.displayAt = c;
+    onPatch({ displayAt: c });
+  }
   // Bande que NOUS réservons (DIP) et l'écran qui la porte. La zone de travail l'exclut déjà : pour borner la largeur
   // du panneau ou choisir son bord, il faut la lui rendre. Sinon, sur un petit écran (1366 px à 125 %, 1920 px à
   // 175 %…), un panneau large était ramené à la largeur RESTANTE, puis réservé plus étroit, la zone s'élargissait, et
@@ -143,6 +154,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   function commitGeometry() {
     if (programmatic || collapsed || dragging || !win || win.isDestroyed()) return;
     const b = win.getBounds();
+    rememberDisplay();
     if (st.dock === 'float') { floatBounds = b; return; }
     // Déplacement non manuel (Win+flèches, Windows qui réarrange après un changement de zone de travail…) :
     // on peut changer de bord, mais on ne reprend jamais la largeur imposée (demi-écran, etc.).
@@ -187,6 +199,31 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     setBounds(dockGeo.dockBounds({ dock: st.dock, width: w, area: a }));
   }
 
+  /**
+   * Envoie le panneau sur l'écran suivant (de gauche à droite, puis on revient au premier) en gardant son bord et sa
+   * largeur. Renvoie false s'il n'y a qu'un écran.
+   */
+  function nextDisplay() {
+    if (!win || win.isDestroyed()) return false;
+    const all = allDisplays().slice().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+    if (all.length < 2) return false;
+    const cur = screen.getDisplayMatching(win.getBounds());
+    const i = all.findIndex(d => d.bounds.x === cur.bounds.x && d.bounds.y === cur.bounds.y);
+    const to = all[(i + 1) % all.length], wa = to.workArea;
+    releaseBar(); // la bande de l'ancien écran est rendue avant de partir
+    collapsed = false;
+    if (st.dock === 'float') {
+      const b = floatBounds || win.getBounds(), from = cur.workArea;
+      floatBounds = dockGeo.ensureVisible({ ...b, x: wa.x + (b.x - from.x), y: wa.y + (b.y - from.y) }, wa);
+      setBounds(floatBounds); // layout() lit l'écran de la fenêtre : elle doit déjà être sur le nouveau
+    } else {
+      setBounds(dockGeo.dockBounds({ dock: st.dock, width: dockGeo.clampWidth(st.width, wa), area: wa }));
+    }
+    layout();
+    rememberDisplay();
+    return true;
+  }
+
   /** Changement demandé par le renderer (réglages). Valide tout. */
   function apply(s) {
     if (!s || typeof s !== 'object') return;
@@ -213,8 +250,12 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   }
 
   function create() {
+    // Écran retenu encore branché : la fenêtre y naît (le premier layout la colle ensuite au bon bord de CET écran).
+    const at = st.displayAt && typeof st.displayAt === 'object' && Number.isFinite(st.displayAt.x) && Number.isFinite(st.displayAt.y) ? st.displayAt : null;
+    const home = at && allDisplays().find(d => contains(d.bounds, at));
+    const place = home ? { x: Math.round(home.workArea.x + (home.workArea.width - 400) / 2), y: Math.round(home.workArea.y + Math.max(0, (home.workArea.height - 700) / 2)) } : {};
     win = new BrowserWindow({
-      width: 400, height: 700, minWidth: dockGeo.MIN_WIDTH, minHeight: dockGeo.MIN_HEIGHT,
+      width: 400, height: 700, ...place, minWidth: dockGeo.MIN_WIDTH, minHeight: dockGeo.MIN_HEIGHT,
       frame: false, show: false, maximizable: false, fullscreenable: false, backgroundColor: '#16181d', title: 'NoteDock', icon: paths.icon,
       webPreferences: {
         preload: paths.preload, contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -311,7 +352,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   }
 
   return {
-    create, show, toggle, apply, patch, layout, checkFullscreen, grip,
+    create, show, toggle, apply, patch, layout, checkFullscreen, grip, nextDisplay,
     get win() { return win; },
     get settings() { return { ...st }; },
     get collapsed() { return collapsed; },

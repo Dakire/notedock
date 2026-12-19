@@ -49,6 +49,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   }));
   on('win:apply', (_e, s) => wm.apply(s));
   on('win:grip', (_e, phase) => wm.grip(phase));
+  handle('win:next-display', () => wm.nextDisplay());
   on('win:hide', () => { const w = getWindow(); if (w) w.hide(); });
   on('app:quit', () => requestQuit());
   on('app:flushed', () => onFlushed());

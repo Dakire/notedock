@@ -121,3 +121,61 @@ test('lot0219 saut après SETPOS : geste de l’utilisateur et déplacement tard
   h.wm.win.setBounds({ x: 700, y: 0, width: 380, height: 700 });
   assert.equal(h.bounds.x, 700);
 });
+
+/* ---- Multi-écrans : écran retenu au démarrage, « Écran suivant » ---- */
+const onDisplay = (sys, b) => sys.displays.findIndex(d => b.x >= d.x && b.x < d.x + d.width);
+
+test('lot0219 multi-écrans : le panneau redémarre sur l’écran retenu (et sur le principal s’il est débranché)', async () => {
+  const sys = fakeWindows(TWO(1, 1.25));
+  const d2 = sys.displays[1], at = { x: d2.x + Math.round(d2.width / 2), y: Math.round(d2.height / 2) };
+  const h = harness(sys, { dock: 'right', width: 380, reserveSpace: true, displayAt: at });
+  await settle(h);
+  assert.equal(onDisplay(sys, h.bounds), 1, 'second écran');
+  assert.equal(h.bounds.x + h.bounds.width, d2.x + d2.width, 'collé au bord droit du second écran');
+  assert.equal(sys.native.sets.at(-1).rc.left >= Math.round(d2.x * d2.scale), true, 'bande réservée sur le second écran');
+  // écran retenu absent (débranché) : écran principal, et le réglage n'est pas effacé (il resservira au rebranchement)
+  const one = fakeWindows(TWO(1, 1.25).slice(0, 1));
+  const h1 = harness(one, { dock: 'left', width: 380, displayAt: at });
+  await settle(h1);
+  assert.equal(h1.bounds.x, 0);
+  assert.deepEqual(h1.wm.settings.displayAt, at);
+  assert.equal(h1.patches.some(p => 'displayAt' in p), false);
+});
+
+test('lot0219 multi-écrans : « Écran suivant » garde bord et largeur, déplace la bande, retient l’écran, puis revient au premier', async () => {
+  const sys = fakeWindows(TWO(1, 1.75)); // (le faux Windows donne à chaque écran son origine en px : échelle croissante)
+  const h = harness(sys, { dock: 'left', width: 360, reserveSpace: true });
+  await settle(h);
+  assert.equal(onDisplay(sys, h.bounds), 0);
+  assert.equal(h.wm.nextDisplay(), true);
+  await wait(450);
+  const d2 = sys.displays[1];
+  assert.equal(onDisplay(sys, h.bounds), 1);
+  assert.equal(h.bounds.x, d2.x, 'bord gauche du second écran');
+  assert.equal(h.wm.settings.width, 360);
+  assert.equal(h.wm.settings.dock, 'left');
+  assert.equal(sys.work(sys.displays[0]).x, 0, 'plus aucune bande sur le premier écran');
+  assert.deepEqual(h.patches.filter(p => 'displayAt' in p).at(-1), { displayAt: { x: Math.round(d2.x + d2.width / 2), y: Math.round(d2.height / 2) } });
+  h.wm.nextDisplay();
+  await wait(450);
+  assert.equal(onDisplay(sys, h.bounds), 0, 'retour au premier écran');
+  assert.equal(h.bounds.x, 0);
+  // un seul écran : rien ne bouge
+  const one = fakeWindows(ONE(1));
+  const h1 = harness(one, { dock: 'right', width: 400 });
+  await settle(h1);
+  const before = h1.bounds;
+  assert.equal(h1.wm.nextDisplay(), false);
+  assert.deepEqual(h1.bounds, before);
+});
+
+test('lot0219 multi-écrans : panneau flottant envoyé sur l’écran suivant, gardé visible', async () => {
+  const sys = fakeWindows(TWO(1, 1));
+  const h = harness(sys, { dock: 'float', width: 400 });
+  h.wm.win.setBounds({ x: 1500, y: 100, width: 400, height: 600 });
+  h.handlers.move(); await wait(300); // position flottante mémorisée
+  h.wm.nextDisplay();
+  assert.equal(onDisplay(sys, h.bounds), 1);
+  assert.equal(h.bounds.x, sys.displays[1].x + 1500);
+  assert.equal(h.bounds.y, 100);
+});

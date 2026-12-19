@@ -698,6 +698,7 @@ const COMMAND_ACTIONS = {
   templates: () => { if (ui.sheet) closeSheet(); openSheet({ type: 'templates' }); },
   'theme-light': () => setSetting('theme', 'light'), 'theme-dark': () => setSetting('theme', 'dark'), 'theme-system': () => setSetting('theme', 'system'),
   'dock-left': () => setSetting('dock', 'left'), 'dock-right': () => setSetting('dock', 'right'), 'dock-float': () => setSetting('dock', 'float'),
+  'next-display': async () => { if (!api.nextDisplay || !(await api.nextDisplay())) toast.show('Un seul écran détecté'); },
   'on-top': () => { const on = !store.get().settings.alwaysOnTop; setSetting('alwaysOnTop', on); toast.show(on ? 'Toujours au premier plan' : 'Premier plan désactivé'); },
   sync: () => { if (!gStatus.connected) return toast.show('Google n’est pas connecté : Paramètres → Google'); toast.show('Synchronisation…'); syncNow(); },
   export: () => openSettingsAt('data'),

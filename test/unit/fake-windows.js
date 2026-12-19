@@ -38,7 +38,8 @@ function fakeWindows(displays, { posHook = false } = {}) {
     dipToScreenRect: (w, r) => { const d = matching(w.getBounds()); return { x: px(d, r.x), y: px(d, r.y), width: px(d, r.width), height: px(d, r.height) }; },
     screenToDipRect: (w, r) => { const d = matching(w.getBounds()); return { x: dip(d, r.x), y: dip(d, r.y), width: dip(d, r.width), height: dip(d, r.height) }; },
     on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
-    getCursorScreenPoint: () => ({ ...cursor })
+    getCursorScreenPoint: () => ({ ...cursor }),
+    getAllDisplays: () => displays.map(shape)
   };
   const emitScreen = ev => (listeners[ev] || []).forEach(fn => fn({}, {}, ['workArea']));
   let afterSet = () => {};
@@ -72,7 +73,7 @@ function harness(sys, initial) {
   const handlers = {}, hooks = {}, tops = [], pushes = [];
   let bounds = { x: 0, y: 0, width: 400, height: 700 }, topmost = false, sizing = null;
   class FakeBW {
-    constructor() { this.webContents = { on() {}, send() {} }; }
+    constructor(o = {}) { this.webContents = { on() {}, send() {} }; if (Number.isFinite(o.x)) bounds = { x: o.x, y: o.y, width: o.width, height: o.height }; }
     setMenuBarVisibility() {} loadFile() {} setMinimumSize() {} once() {} focus() {} show() {} hide() {}
     setAlwaysOnTop(v) { topmost = !!v; tops.push(!!v); }
     isAlwaysOnTop() { return topmost; }

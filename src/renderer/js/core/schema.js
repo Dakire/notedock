@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
   autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false,
   ...HOTKEY_DEFAULTS, // raccourcis globaux : « Ctrl+Alt+N », '' = désactivé
+  displayAt: null, // écran du panneau (centre de l'écran, DIP) : retrouvé au démarrage s'il est encore branché
   keymap: Object.freeze({}), // raccourcis du panneau personnalisés : { id: « Ctrl+Maj+K » | '' (désactivé) }
   stickies: Object.freeze([]) // post-it ouverts (propres à cette machine) : [{ id, x, y, w, h, top }]
 });
@@ -98,6 +99,9 @@ const gfields = o => ({
   ghash: typeof o.ghash === 'string' ? o.ghash.slice(0, 200) : null
 });
 
+/** Point d'écran (DIP) plausible, ou null. */
+const cleanPoint = p => (isObj(p) && [p.x, p.y].every(v => Number.isFinite(v) && Math.abs(v) <= 100000) ? { x: Math.round(p.x), y: Math.round(p.y) } : null);
+
 export function sanitizeSettings(raw) {
   const s = isObj(raw) ? raw : {};
   const d = DEFAULT_SETTINGS;
@@ -124,6 +128,7 @@ export function sanitizeSettings(raw) {
     trashDays: s.trashDays === 0 || [7, 30, 90].includes(s.trashDays) ? s.trashDays : d.trashDays,
     hotkeyShow: validHotkey(s.hotkeyShow) ? s.hotkeyShow : d.hotkeyShow,
     hotkeyQuick: validHotkey(s.hotkeyQuick) ? s.hotkeyQuick : d.hotkeyQuick,
+    displayAt: cleanPoint(s.displayAt),
     keymap: cleanKeymap(s.keymap),
     stickies: stickies(s.stickies)
   };

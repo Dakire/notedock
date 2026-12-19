@@ -27,6 +27,7 @@ export const COMMANDS = [
   { id: 'dock-left', label: 'Ancrer à gauche', words: 'fenêtre position bord' },
   { id: 'dock-right', label: 'Ancrer à droite', words: 'fenêtre position bord' },
   { id: 'dock-float', label: 'Fenêtre flottante', words: 'fenêtre position libre' },
+  { id: 'next-display', label: 'Envoyer le panneau sur l’écran suivant', words: 'fenêtre moniteur écran déplacer multi' },
   { id: 'on-top', label: 'Toujours au premier plan (activer / désactiver)', words: 'épingler fenêtre dessus' },
   { id: 'sync', label: 'Synchroniser Google maintenant', words: 'tasks drive agenda' },
   { id: 'export', label: 'Exporter les données', words: 'sauvegarde json zip' },
