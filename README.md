@@ -123,4 +123,8 @@ Le dépôt est public : le client lit les Releases sans jeton.
 Attention : un nouveau push sur `main` annule la CI du push précédent encore en cours ; si deux versions sont poussées coup sur coup, seule la dernière est publiée.
 
 ## Licence
-[MIT](LICENSE)
+Copyright (C) 2026 Dakire
+
+NoteDock est un logiciel libre, sous licence **[GNU GPL v3](LICENSE)** (GPL-3.0-only). Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer. Toute version redistribuée, modifiée ou non, doit rester sous cette même licence, avec son code source. Le logiciel est fourni **sans aucune garantie** (articles 15 et 16 de la licence).
+
+Les versions publiées jusqu'à la 0.2.17 restent disponibles sous licence MIT ; la GPL v3 s'applique à partir de la 0.2.18.

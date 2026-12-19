@@ -21,7 +21,7 @@ Dernière mise à jour : 0.2.19. Les cases cochées sont faites ; le reste atten
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).
 - [ ] Section « Signature du code » du README, une fois la signature en place.
-- [ ] **(décision à prendre par toi)** Choisir le nom à mettre dans `LICENSE` (actuellement « Dakire »).
+- [x] Licence : GNU GPL v3 (GPL-3.0-only) depuis la 0.2.18, à la place de MIT. Titulaire des droits : « Dakire » (section Licence du README) ; versions jusqu'à 0.2.17 restées sous MIT.
 
 ## À valider en conditions réelles (testé seulement avec des simulations)
 - [ ] **Google** (Tasks, Drive, Contacts, Agenda) : première connexion réelle avec son propre projet Google Cloud (voir `docs/google-setup.md` : activer les 4 API, mettre l'écran de consentement « In production » pour éviter l'expiration du jeton au bout de 7 jours). Vérifier en particulier l'effacement d'une échéance côté Tasks (`due: null`).
