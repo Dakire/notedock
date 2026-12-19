@@ -23,7 +23,7 @@ export const DENSITIES = ['comfortable', 'compact'];
 export const FONT_SIZES = ['sm', 'md', 'lg'];
 export const LOCKED_MAX = 300000; // un corps chiffré (base64 + sel/IV/tag) dépasse le texte clair d'environ 35 %
 export const LIMITS = { title: 300, text: 100000, tag: 40, tags: 20, name: 80, items: 50000 };
-export const WIDTH = { min: 300, max: 900, def: 400 };
+export const WIDTH = { min: 240, max: 900, def: 400 };
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',

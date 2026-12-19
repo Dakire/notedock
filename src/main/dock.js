@@ -1,7 +1,7 @@
 'use strict';
 
 // Géométrie pure du panneau docké (aucune dépendance Electron -> testable).
-const MIN_WIDTH = 300;
+const MIN_WIDTH = 240;
 const MAX_WIDTH = 900;
 const MIN_HEIGHT = 300;
 const EDGE = 6; // largeur de la languette en masquage auto

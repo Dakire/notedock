@@ -93,7 +93,7 @@ const area = { x: 0, y: 0, width: 1920, height: 1040 };
 test('dock: collé à gauche / droite, pleine hauteur, largeur bornée', () => {
   assert.deepEqual(dock.dockBounds({ dock: 'left', width: 400, area }), { x: 0, y: 0, width: 400, height: 1040 });
   assert.deepEqual(dock.dockBounds({ dock: 'right', width: 400, area }), { x: 1520, y: 0, width: 400, height: 1040 });
-  assert.equal(dock.dockBounds({ dock: 'left', width: 50, area }).width, 300);
+  assert.equal(dock.dockBounds({ dock: 'left', width: 50, area }).width, 240);
   assert.equal(dock.dockBounds({ dock: 'left', width: 5000, area }).width, 900);
   assert.equal(dock.dockBounds({ dock: 'left', width: NaN, area }).width, 400);
 });

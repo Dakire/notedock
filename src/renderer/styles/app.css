@@ -45,6 +45,8 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #bar button,#bar .seg{-webkit-app-region:no-drag}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.2px}
 .logo{width:14px;height:14px;border-radius:4px;background:var(--accent);box-shadow:inset 4px 0 0 rgba(0,0,0,.18)}
+/* panneau très étroit (240 à 279 px) : le nom laisse sa place aux boutons de la barre (le bouton masquer sortait du cadre) */
+@media (max-width:279px){.brand{font-size:0;gap:0}#bar{padding-left:10px}}
 .ib{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--muted);transition:background .12s,color .12s}
 .ib:hover{background:var(--panel2);color:var(--text)}
 .ib.on{color:var(--accent)}
@@ -328,7 +330,7 @@ kbd{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.16)
 .hkbtn.rec{box-shadow:0 0 0 2px var(--accent);animation:hkpulse 1.2s ease-in-out infinite}
 @keyframes hkpulse{50%{box-shadow:0 0 0 2px transparent}}
 @media (prefers-reduced-motion:reduce){.hkbtn.rec{animation:none}}
-/* panneau étroit (largeur par défaut 400 px, minimale 300 px) : catégories en bande d'onglets horizontale défilante */
+/* panneau étroit (largeur par défaut 400 px, minimale 240 px) : catégories en bande d'onglets horizontale défilante */
 @media (max-width:559px){
   .sbody{flex-direction:column}
   .snav{width:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px 8px;border-right:0;border-bottom:1px solid var(--border);scrollbar-width:none}
