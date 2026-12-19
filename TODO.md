@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.17. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.18. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -10,7 +10,7 @@ Dernière mise à jour : 0.2.17. Les cases cochées sont faites ; le reste atten
 - [ ] **macOS** : compte Apple Developer (99 $/an), certificat « Developer ID Application », notarisation, secrets GitHub (`CSC_LINK`, identifiants Apple). Sans cela : Gatekeeper bloque l'app et la mise à jour automatique ne fonctionne pas.
 - [ ] **macOS Intel (x64)** : le build actuel est arm64 uniquement.
 - [ ] Alternatives si SignPath reste refusé : Microsoft Store (compte ≈ 19 €, paquet MSIX), Trusted Signing (Azure, selon éligibilité), certificat payant OV/EV.
-- [ ] En attendant : expliquer le contournement SmartScreen dans le README (« Informations complémentaires » → « Exécuter quand même »).
+- [x] En attendant : expliquer le contournement SmartScreen dans le README (« Informations complémentaires » → « Exécuter quand même »).
 
 ## Réputation et diffusion (prérequis d'une future candidature)
 - [ ] Captures d'écran / GIF dans le README.
@@ -26,6 +26,10 @@ Dernière mise à jour : 0.2.17. Les cases cochées sont faites ; le reste atten
 ## À valider en conditions réelles (testé seulement avec des simulations)
 - [ ] **Google** (Tasks, Drive, Contacts, Agenda) : première connexion réelle avec son propre projet Google Cloud (voir `docs/google-setup.md` : activer les 4 API, mettre l'écran de consentement « In production » pour éviter l'expiration du jeton au bout de 7 jours). Vérifier en particulier l'effacement d'une échéance côté Tasks (`due: null`).
 - [ ] **Windows réel** : réservation d'espace écran (AppBar), installation, mise à jour automatique.
+  - [ ] **0.2.18, en premier** : panneau ancré + « Réserver l'espace » + « Toujours au premier plan » **désactivé**, réduire la largeur à la souris (curseur ↔ juste au-delà du bord intérieur) puis l'agrandir, au bord **gauche** puis **droit**, à **100, 125 et 175 %** ; puis sur deux écrans (le panneau sur l'écran secondaire). Attendu : la largeur suit la souris dans les deux sens, elle est gardée après relâchement et après redémarrage, la fenêtre ne reste pas au premier plan une fois relâchée, les autres fenêtres se recalent. Vérifié en vrai seulement à 175 % sur un écran ; 100/125 % et deux écrans sont simulés.
+  - [ ] 0.2.18 : même geste sans « Réserver l'espace », en flottant et sur un post-it (aucune régression attendue) ; un simple clic sur le bord sans glisser ne laisse pas le panneau au premier plan.
+  - [ ] 0.2.18 : data.json verrouillé au démarrage (ouvrir le fichier dans un éditeur qui le verrouille, ou dossier en cours de synchronisation) : bandeau « Fichier de données inaccessible », lecture seule, rien d'écrasé ; relancer une fois le verrou levé.
+  - [ ] 0.2.18 : premier lancement sur un profil vierge : note « Bienvenue » compréhensible, tâche « Découvrir NoteDock » ; panneau à 300 px (bouton + visible, puces défilables à la molette) ; contraste élevé Windows (onglet et puce sélectionnés entourés).
   - [ ] 0.1.7 : panneau ancré + « Réserver l'espace » : Win+← / Win+→ depuis chaque bord, Win+↑ ; redimensionner et changer de bord à la souris ; vérifier que le panneau ne bouge plus seul.
   - [ ] 0.1.7 : vidéo YouTube en plein écran (F11) et un jeu : le panneau passe derrière, puis revient au-dessus.
   - [x] 0.1.7 : build installé démarre avec le fuse d'intégrité asar (vérifié ; un asar modifié est refusé).
@@ -60,11 +64,20 @@ Dernière mise à jour : 0.2.17. Les cases cochées sont faites ; le reste atten
 - Note verrouillée : titre et tags en clair ; impossible avec des pièces jointes ; mot de passe oublié = note perdue .
 - Agenda : sens unique ; un événement supprimé dans Agenda n'est recréé que si la tâche est modifiée.
 - Drive : le droit `drive.file` ne voit que les fichiers créés par NoteDock.
-- Alertes `npm audit` : aucune en production (`npm audit --omit=dev`).
+- Alertes `npm audit --omit=dev` (0.2.18) : 2 modérées, `semver` (ReDoS) via `electron-updater`, qui fige `semver ~7.7.3`. Non exploitable par un tiers (seules les métadonnées de nos releases GitHub y passent).
 - Fuse `GrantFileProtocolExtraPrivileges` laissé activé : le désactiver empêche la page (`file://`) de se charger.
 - Google : une création (POST) interrompue par une coupure réseau n'est pas renvoyée automatiquement ; depuis 0.2.1 elle est **reliée** au passage suivant (Tasks : même contenu dans la même liste ; Agenda : propriété privée `nd` ; Drive : `appProperties.nd`) au lieu d'être dupliquée.
 - Glisser une carte puis appuyer sur Échap avec le curseur **hors** du panneau ouvre un post-it (Chromium ne transmet pas la touche pendant un glisser système ; on ne distingue pas « annulé » de « lâché hors du panneau »).
 - Un push rapide sur `main` annule la CI du précédent : pousser une version à la fois pour que chacune soit publiée (0.1.2 à 0.1.4 n'ont pas de release propre).
+
+## Reporté à après la 0.2.18 (P2 de l'audit de mise en production)
+- [ ] `npm audit` : forcer `semver >= 7.8.6` via `overrides` (ou attendre un `electron-updater` qui l'accepte), puis vérifier la mise à jour automatique de bout en bout.
+- [ ] Réserver l'espace : après chaque changement de largeur, Windows repousse le panneau dans la zone de travail pendant ≈ 170 ms avant qu'il ne revienne (petit saut visible, présent depuis les versions précédentes). Piste : appliquer les bornes définitives dans `WM_WINDOWPOSCHANGING` au lieu d'attendre `display-metrics-changed`.
+- [ ] Bord de redimensionnement du panneau ancré : la zone ↔ est hors de la partie visible (bordure invisible de Windows, 10 px physiques à 175 %). Proposition à valider (changement visuel) : une poignée visible de 4 à 6 px côté intérieur.
+- [ ] Largeur minimale 240 px (actuellement 300) : non tentée, la mise en page n'a été vérifiée qu'à 300 et 900 px.
+- [ ] Google : la révocation du jeton passe le jeton dans l'URL (`?token=`) ; le passer dans le corps du POST (évite qu'il finisse dans un journal de proxy).
+- [ ] `openExternal` : `mailto:` refusé (seuls http et https sont ouverts) ; à autoriser si un lien de contact est ajouté.
+- [ ] Performances : mesurer démarrage à froid, recherche et mémoire au repos sur une base de plusieurs milliers d'éléments (aucune mesure faite pour la 0.2.18) ; envisager le rendu par fenêtre glissante de la liste si besoin.
 
 ## Idées de fonctionnalités
 - [ ] Synchronisation des pièces jointes (Drive).

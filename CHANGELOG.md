@@ -5,6 +5,18 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.18
+Préparation de la mise en production publique : redimensionnement du panneau, données, premier lancement.
+- **Panneau ancré avec « Réserver l'espace »** : on peut de nouveau le **rétrécir** à la souris (seul l'agrandissement marchait). Cause : sans « Toujours au premier plan », Windows bloquait le bord intérieur pendant le geste. Le panneau passe au premier plan le temps du redimensionnement, puis revient à son réglage. Deux défauts voisins corrigés : la largeur choisie pouvait être remplacée par l'ancienne juste après le relâchement, et la largeur maximale était calculée sur l'espace restant au lieu de l'écran.
+- **Données** :
+  - Un `data.json` momentanément verrouillé au démarrage (antivirus, synchronisation) est relu plusieurs fois. S'il reste inaccessible : bandeau, lecture seule, et le fichier n'est **jamais** mis de côté ni remplacé par les données d'exemple (ce qui pouvait arriver avant, avec en prime le nettoyage des pièces jointes).
+  - Fichier corrompu qu'on ne peut pas renommer : il est copié à côté ; si même la copie échoue, lecture seule plutôt que d'écrire par-dessus.
+  - **Copie automatique avant migration du format** (`avant-migration-vN-<date>.json`, 3 gardées), visible et restaurable dans Paramètres → Données.
+- **Sécurité** : les identifiants d'un fichier importé (sauvegarde, `.zip`) contenant des guillemets ou des balises sont remplacés (ils finissent dans des attributs HTML).
+- **Premier lancement** : note « Bienvenue » réécrite pour un débutant (raccourcis essentiels, « Premiers pas » à cocher), tâche « Découvrir NoteDock » dans un projet « Personnel ».
+- **Panneau étroit et accessibilité** : à 300 px, le bouton **+** du bas n'est plus coupé ; les bandes de puces et les onglets des paramètres défilent à la molette ; en contraste élevé Windows, l'onglet, la puce et la catégorie sélectionnés restent entourés.
+- Tests : 229 unitaires, 65 e2e.
+
 ## 0.2.17
 Correctif.
 - Le toast « Tâche enregistrée, masquée par le filtre en cours » (0.2.15) ne s'affichait que par hasard : la tâche nouvelle était reconnue en comparant deux instants à la milliseconde près. Elle est maintenant marquée à la création (bouton +, `Ctrl+N`, modèle). Rouvrir une tâche existante n'affiche toujours rien.

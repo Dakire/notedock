@@ -97,6 +97,8 @@ Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support
 `electron-updater` lit les **Releases GitHub** (vérification au démarrage puis toutes les 6 h, téléchargement en arrière-plan, installation à la fermeture ou via « Redémarrer et installer »). Actif uniquement pour la version **installée** (pas portable, pas en dev).
 Le dépôt est public : le client lit les Releases sans jeton.
 ⚠️ Les binaires ne sont pas signés (SmartScreen / Gatekeeper afficheront un avertissement). macOS exige une signature pour la mise à jour automatique.
+- **Windows** : à la première installation, « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**. Téléchargez uniquement depuis la page Releases du dépôt.
+- **macOS** : l'application n'est pas notarisée ; Gatekeeper la bloque à l'ouverture (clic droit → **Ouvrir**, ou Réglages Système → Confidentialité et sécurité → **Ouvrir quand même**) et la mise à jour automatique ne fonctionne pas.
 
 ## Publier une version
 1. `package.json` → `version`, mettre à jour `CHANGELOG.md`, commit et push sur `main`.
