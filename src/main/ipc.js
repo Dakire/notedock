@@ -155,8 +155,13 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   });
   // Import d'une sauvegarde : .json, ou .zip produit par l'export complet (data.json + pièces jointes).
   // Les pièces jointes passent par attachments.add (mêmes contrôles qu'un ajout : type, taille, empreinte) ;
-  // si l'import est ensuite refusé, les fichiers non référencés sont nettoyés par le ramasse-miettes habituel.
+  // si l'import est ensuite refusé, la page appelle attach:import-refused et les fichiers NOUVEAUX de cet import (ni
+  // présents avant, ni cités par les données actuelles) sont retirés tout de suite ; accepté : attach:import-kept.
+  let importFresh = [];
+  handle('attach:import-refused', (_e, referenced) => { const ids = importFresh; importFresh = []; return attachments.discard(ids, Array.isArray(referenced) ? referenced : []); });
+  handle('attach:import-kept', () => { importFresh = []; return true; });
   handle('file:import', async () => {
+    importFresh = [];
     const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json', 'zip'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
     const f = r.filePaths[0], { size } = await fs.promises.stat(f);
@@ -171,7 +176,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   });
   // Archive DÉPOSÉE sur le panneau : la page envoie les octets (jamais un chemin). Sauvegarde NoteDock (data.json +
   // pièces jointes) ou export Google Keep ; la page décide ensuite, avec confirmation pour une sauvegarde.
-  handle('file:drop-zip', (_e, bytes) => {
+  handle('file:drop-zip', (_e, bytes) => { // pas de remise à zéro : plusieurs archives d'un même dépôt s'additionnent
     if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > DROP_ZIP_MAX) throw new Error('Archive trop volumineuse (200 Mo maximum) : utilisez Paramètres → Importer');
     return unpackZip(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length));
   });
@@ -186,7 +191,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     let files = 0, failed = 0;
     for (const e of entries) {
       if (!ATTACH_ENTRY.test(e.name)) continue;
-      try { attachments.add(path.basename(e.name), e.data); files++; } catch { failed++; }
+      try { const a = attachments.add(path.basename(e.name), e.data); files++; if (a.created) importFresh.push(a.id); } catch { failed++; }
     }
     return { data: data.data.toString('utf8'), keep: [], files, failed };
   }

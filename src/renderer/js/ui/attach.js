@@ -36,6 +36,15 @@ export function attachHtml(o) {
 export const lockedAttachNote = '<p class="note-line">Les pièces jointes ne sont pas disponibles sur une note chiffrée (elles ne seraient pas protégées).</p>';
 
 /** Identifiants référencés par l'état (pour le ménage des fichiers orphelins). */
+/**
+ * Fin d'un import de sauvegarde .zip : refusé (ou illisible) -> le processus principal retire tout de suite les pièces
+ * jointes que l'import vient d'ajouter, sauf celles que `current` (état actuel) cite ; accepté -> rien à retirer.
+ */
+export function importDone(kept, current) {
+  const a = api();
+  if (!a || !a.importKept) return;
+  (kept ? a.importKept() : a.importRefused(current ? referencedIds(current) : [])).catch(() => {});
+}
 export const referencedIds = st => [...new Set([...st.notes, ...st.tasks, ...st.trash.map(e => e.item)].flatMap(o => (o.files || []).map(f => f.id)))];
 
 export function wireAttach(box, find, edit, repaint) {

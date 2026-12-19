@@ -25,7 +25,7 @@ import { importKeep } from './core/keep.js';
 import { setTaskStatus } from './core/repeat.js';
 import { dueAllReminders, snoozeAt, setReminder } from './core/remindat.js';
 import { purgeExpired } from './core/trash.js';
-import { referencedIds } from './ui/attach.js';
+import { referencedIds, importDone as attachImportDone } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
 import { initFileDrop, pickFiles } from './ui/filedrop.js';
 import { initPalette, openPalette, closePalette, paletteOpen, paletteKey } from './ui/palette.js';
@@ -444,12 +444,13 @@ const SETTINGS_ACTIONS = {
     const extra = f.files || f.failed ? ` · ${f.files} pièce${f.files > 1 ? 's' : ''} jointe${f.files > 1 ? 's' : ''} restaurée${f.files > 1 ? 's' : ''}${f.failed ? `, ${f.failed} refusée${f.failed > 1 ? 's' : ''}` : ''}` : '';
     try {
       const r = loadState(f.text);
-      if (r.newer) return toast.show('Fichier créé par une version plus récente de NoteDock');
-      if (!window.confirm(`Remplacer vos données actuelles par ${r.state.notes.length} notes, ${r.state.tasks.length} tâches et ${r.state.projects.length} projets ?\n(Vous pourrez annuler juste après.)`)) return;
+      if (r.newer) { attachImportDone(false, store.get()); return toast.show('Fichier créé par une version plus récente de NoteDock'); }
+      if (!window.confirm(`Remplacer vos données actuelles par ${r.state.notes.length} notes, ${r.state.tasks.length} tâches et ${r.state.projects.length} projets ?\n(Vous pourrez annuler juste après.)`)) return attachImportDone(false, store.get());
+      attachImportDone(true);
       const e = store.replaceContent(r.state, 'Import de sauvegarde');
       closeSheet();
       toast.show(`Import terminé${extra}`, { undo: e });
-    } catch { toast.show('Fichier invalide : import annulé'); }
+    } catch { attachImportDone(false, store.get()); toast.show('Fichier invalide : import annulé'); }
   }
 };
 

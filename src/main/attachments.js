@@ -52,12 +52,14 @@ function createAttachments({ dir, nativeImage, shell, logger }) {
       const id = crypto.createHash('sha256').update(buf).digest('hex');
       fs.mkdirSync(root, { recursive: true });
       const target = path.join(root, `${id}.${ext === 'jpeg' ? 'jpg' : ext}`);
-      if (!fs.existsSync(target)) {
+      const created = !fs.existsSync(target);
+      if (created) {
         if (totalSize() + buf.length > MAX_TOTAL) throw new Error('Espace des pièces jointes plein (1 Go)');
         const tmp = `${target}.tmp`;
         fs.writeFileSync(tmp, buf, { mode: 0o600 }); fs.renameSync(tmp, target);
       }
-      return { id, name: clean, size: buf.length, ext: ext === 'jpeg' ? 'jpg' : ext };
+      // created : le fichier n'existait pas avant (un import refusé peut alors le retirer, voir discard)
+      return { id, name: clean, size: buf.length, ext: ext === 'jpeg' ? 'jpg' : ext, created };
     },
     /** Vignette d'une image (data URL PNG, 160 px max). */
     thumb(id) {
@@ -95,6 +97,20 @@ function createAttachments({ dir, nativeImage, shell, logger }) {
         files.push({ name: f, data: await fs.promises.readFile(path.join(root, f)) });
       }
       return { files, missing: want.size };
+    },
+    /** Supprime tout de suite les fichiers `ids` (identifiants valides) que `referenced` ne cite pas ; jamais d'erreur. */
+    discard(ids, referenced = []) {
+      if (!Array.isArray(ids) || !Array.isArray(referenced)) return 0;
+      const drop = new Set(ids.filter(x => typeof x === 'string' && ID.test(x)));
+      for (const x of referenced) drop.delete(x);
+      if (!drop.size) return 0;
+      let removed = 0, names = [];
+      try { names = fs.readdirSync(root); } catch { return 0; }
+      for (const f of names) {
+        if (!drop.has(f.split('.')[0]) || f.endsWith('.tmp')) continue;
+        try { fs.unlinkSync(path.join(root, f)); removed++; } catch (e) { if (logger) logger.warn('retrait pièce jointe', e); }
+      }
+      return removed;
     },
     /** Supprime les fichiers non référencés et plus vieux que `graceMs` (le temps qu'une référence soit enregistrée). */
     gc(referenced, graceMs = 7 * 24 * 3600 * 1000, now = Date.now()) {

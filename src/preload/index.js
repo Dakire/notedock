@@ -24,7 +24,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   attach: Object.freeze({
     add: (name, bytes) => ipcRenderer.invoke('attach:add', name, bytes), pick: () => ipcRenderer.invoke('attach:pick'),
     thumb: id => ipcRenderer.invoke('attach:thumb', id), image: id => ipcRenderer.invoke('attach:image', id),
-    open: id => ipcRenderer.invoke('attach:open', id), reveal: id => ipcRenderer.invoke('attach:reveal', id), gc: ids => ipcRenderer.invoke('attach:gc', ids)
+    open: id => ipcRenderer.invoke('attach:open', id), reveal: id => ipcRenderer.invoke('attach:reveal', id), gc: ids => ipcRenderer.invoke('attach:gc', ids),
+    importRefused: referenced => ipcRenderer.invoke('attach:import-refused', referenced), importKept: () => ipcRenderer.invoke('attach:import-kept')
   }),
   sticky: Object.freeze({
     open: (id, opts) => ipcRenderer.send('stickies:open', id, opts),

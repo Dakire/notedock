@@ -8,6 +8,7 @@ import { DRAG_TYPE } from './reorder.js';
 import { ui } from './ui.js';
 import { $ } from './dom.js';
 import { toast } from './toast.js';
+import { importDone } from './attach.js';
 
 /*
  * Fichiers déposés sur le panneau (ou choisis par « Importer des fichiers… », équivalent clavier) :
@@ -93,12 +94,13 @@ export async function importFiles(api, files) {
 
 function importBackup(b, others) {
   let r;
-  try { r = loadState(b.text); } catch { return toast.show(`« ${b.name} » : sauvegarde illisible`); }
-  if (r.newer) return toast.show('Sauvegarde créée par une version plus récente de NoteDock');
+  try { r = loadState(b.text); } catch { importDone(false, store.get()); return toast.show(`« ${b.name} » : sauvegarde illisible`); }
+  if (r.newer) { importDone(false, store.get()); return toast.show('Sauvegarde créée par une version plus récente de NoteDock'); }
   const s = r.state;
   const extra = b.files ? `\n${b.files} pièce${b.files > 1 ? 's' : ''} jointe${b.files > 1 ? 's' : ''} incluse${b.files > 1 ? 's' : ''}.` : '';
   const ignored = others > 0 ? `\n(${others} autre${others > 1 ? 's' : ''} fichier${others > 1 ? 's' : ''} ignoré${others > 1 ? 's' : ''} : une sauvegarde s’importe seule.)` : '';
-  if (!window.confirm(`Importer la sauvegarde « ${b.name} » ?\n${s.notes.length} notes, ${s.tasks.length} tâches, ${s.projects.length} projets.${extra}\nElle remplace le contenu actuel (vos réglages sont gardés) ; vous pourrez annuler juste après.${ignored}`)) return;
+  if (!window.confirm(`Importer la sauvegarde « ${b.name} » ?\n${s.notes.length} notes, ${s.tasks.length} tâches, ${s.projects.length} projets.${extra}\nElle remplace le contenu actuel (vos réglages sont gardés) ; vous pourrez annuler juste après.${ignored}`)) return importDone(false, store.get());
+  importDone(true);
   const e = store.replaceContent(s, 'Import de sauvegarde');
   toast.show(`Sauvegarde importée : ${s.notes.length} notes, ${s.tasks.length} tâches${b.failed ? ` · ${b.failed} pièce(s) jointe(s) refusée(s)` : ''}`, { undo: e });
 }
