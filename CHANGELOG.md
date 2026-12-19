@@ -7,6 +7,7 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 
 ## 0.2.18
 Préparation de la mise en production publique : redimensionnement du panneau, données, premier lancement.
+- **Licence : GNU GPL v3** (GPL-3.0-only) à partir de cette version, à la place de MIT. Toute version redistribuée doit rester libre, avec son code source. Les versions jusqu'à la 0.2.17 restent sous MIT.
 - **Panneau ancré avec « Réserver l'espace »** : on peut de nouveau le **rétrécir** à la souris (seul l'agrandissement marchait). Cause : sans « Toujours au premier plan », Windows bloquait le bord intérieur pendant le geste. Le panneau passe au premier plan le temps du redimensionnement, puis revient à son réglage. Deux défauts voisins corrigés : la largeur choisie pouvait être remplacée par l'ancienne juste après le relâchement, et la largeur maximale était calculée sur l'espace restant au lieu de l'écran.
 - **Données** :
   - Un `data.json` momentanément verrouillé au démarrage (antivirus, synchronisation) est relu plusieurs fois. S'il reste inaccessible : bandeau, lecture seule, et le fichier n'est **jamais** mis de côté ni remplacé par les données d'exemple (ce qui pouvait arriver avant, avec en prime le nettoyage des pièces jointes).
