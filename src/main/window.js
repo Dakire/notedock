@@ -10,7 +10,11 @@ const LOOP_MS = 3000;    // …au-delà : boucle avec Windows, on coupe la rése
 const FULLSCREEN_POLL_MS = 2000; // détection d'une application plein écran quand Windows ne nous la signale pas
 const DRAG_MAX_MS = 5000; // geste à la souris sans fin signalée (resized / moved) : considéré terminé au bout de ce délai
 // Messages Win32 de la boucle de redimensionnement ; bordures qui changent la largeur (HTLEFT, HTRIGHT et les 4 coins).
-const WM_NCLBUTTONDOWN = 0x00A1, WM_EXITSIZEMOVE = 0x0232;
+const WM_NCLBUTTONDOWN = 0x00A1, WM_EXITSIZEMOVE = 0x0232, WM_ENTERSIZEMOVE = 0x0231, WM_WINDOWPOSCHANGING = 0x0046;
+const SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2;
+// Après chaque ABM_SETPOS, Windows 11 sort la fenêtre de la bande réservée (≈ 100 ms plus tard) avant qu'on ne la
+// recolle : petit saut visible. Un déplacement qui n'est pas le nôtre dans ce délai est ramené à notre position.
+const PUSH_MS = 500;
 const SIZE_EDGES = new Set([10, 11, 13, 14, 16, 17]);
 
 // Tolérance : sous Windows à mise à l'échelle fractionnaire (175 %…), getBounds() d'une fenêtre sans cadre rend
@@ -36,6 +40,7 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   // allers-retours (puis le coupe-circuit anti-boucle coupe la réservation).
   let dragging = false, dragTimer = null;
   let sizingTop = false; // passé « au-dessus » le temps d'un redimensionnement (voir WM_NCLBUTTONDOWN)
+  let ownMove = false, ownPos = null, inSizeMove = false; // setBounds en cours ; dernière WINDOWPOS laissée passer (px) ; boucle souris
   const crashes = [], barMoves = [];
   // Windows / macOS signalent les déplacements faits à la souris (will-move / will-resize) ; pas Linux.
   const tracksManual = platform === 'win32' || platform === 'darwin';
@@ -59,7 +64,8 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   function setBounds(b) {
     if (sameBounds(win.getBounds(), b)) return false;
     programmatic = true;
-    win.setBounds(b);
+    ownMove = true; // le WM_WINDOWPOSCHANGING envoyé pendant cet appel est le nôtre (voir hook)
+    try { win.setBounds(b); } finally { ownMove = false; }
     clearTimeout(progTimer);
     progTimer = setTimeout(() => { programmatic = false; }, 300);
     return true;
@@ -266,7 +272,21 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
           sizingTop = true;
           win.setAlwaysOnTop(true, 'floating');
         });
-        win.hookWindowMessage(WM_EXITSIZEMOVE, () => { if (sizingTop) { sizingTop = false; if (!win.isDestroyed()) applyTopmost(); } });
+        win.hookWindowMessage(WM_ENTERSIZEMOVE, () => { inSizeMove = true; });
+        win.hookWindowMessage(WM_EXITSIZEMOVE, () => { inSizeMove = false; if (sizingTop) { sizingTop = false; if (!win.isDestroyed()) applyTopmost(); } });
+        win.hookWindowMessage(WM_WINDOWPOSCHANGING, (_w, l) => {
+          const p = appBar.readPos(l);
+          if (!p || (p.flags & (SWP_NOSIZE | SWP_NOMOVE)) === (SWP_NOSIZE | SWP_NOMOVE)) return;
+          // Position demandée (les champs ignorés par Windows, NOMOVE / NOSIZE, gardent la valeur connue).
+          const keepXY = p.flags & SWP_NOMOVE, keepWH = p.flags & SWP_NOSIZE;
+          const next = { x: keepXY ? ownPos?.x : p.x, y: keepXY ? ownPos?.y : p.y, cx: keepWH ? ownPos?.cx : p.cx, cy: keepWH ? ownPos?.cy : p.cy };
+          const pushed = !ownMove && ownPos && band && !inSizeMove && !dragging && st.dock !== 'float' && Date.now() - appBar.lastSetAt <= PUSH_MS
+            && (next.x !== ownPos.x || next.y !== ownPos.y || next.cx !== ownPos.cx || next.cy !== ownPos.cy);
+          // Poussée de Windows juste après un SETPOS, hors geste de l'utilisateur : ramenée à la dernière position.
+          if (pushed) { appBar.writePos(l, ownPos); return; }
+          // Tout déplacement laissé passer (le nôtre, la souris, Win+flèche…) devient la position de référence.
+          if ([next.x, next.y, next.cx, next.cy].every(Number.isFinite)) ownPos = next;
+        });
       } catch (e) { logger.warn('appbar : hook de message', e); }
       fsTimer = setInterval(checkFullscreen, FULLSCREEN_POLL_MS);
       if (fsTimer.unref) fsTimer.unref();

@@ -13,7 +13,11 @@ const u32 = n => { const b = Buffer.alloc(8); b.writeUInt32LE(n); return b; };
  * Faux Windows : écrans (DIP + échelle), réservation AppBar en pixels physiques, fenêtre unique.
  * `displays` : [{ x, y, width, height, scale, taskbar }] en DIP ; `taskbar` = hauteur de barre des tâches en bas.
  */
-function fakeWindows(displays) {
+/**
+ * `posHook` : simule aussi WM_WINDOWPOSCHANGING (0.2.19) : chaque déplacement passe par le hook de la fenêtre, qui
+ * peut le réécrire (readPos / writePos sur un objet { x, y, cx, cy, flags } en DIP, la comparaison seule compte).
+ */
+function fakeWindows(displays, { posHook = false } = {}) {
   const listeners = {};
   let bar = null; // { display, edge, rect (px) }
   const cursor = { x: 0, y: 0 }; // position du pointeur (DIP), réglable par les tests
@@ -43,6 +47,7 @@ function fakeWindows(displays) {
     register: () => true,
     unregister: () => { bar = null; },
     notificationState: () => 5,
+    ...(posHook ? { readPos: lp => ({ ...lp }), writePos: (lp, r) => Object.assign(lp, { x: r.x, y: r.y, cx: r.cx, cy: r.cy }) } : {}),
     queryPos: (_h, _e, rc) => ({ ...rc, bottom: rc.bottom }),
     setPos: (_h, edge, rc) => {
       native.sets.push({ edge, rc });
@@ -52,18 +57,26 @@ function fakeWindows(displays) {
       return { ...rc };
     }
   };
-  return { screen, native, work, displays, emitScreen, cursor, onSet: fn => { afterSet = fn; } };
+  return { screen, native, work, displays, emitScreen, cursor, posHook, onSet: fn => { afterSet = fn; } };
 }
 
 function harness(sys, initial) {
-  const handlers = {}, hooks = {}, tops = [];
+  const WM_WINDOWPOSCHANGING = 0x46;
+  /** Déplacement soumis au hook WM_WINDOWPOSCHANGING (si simulé) : renvoie les bornes réellement appliquées. */
+  const viaHook = b => {
+    if (!sys.posHook || !hooks[WM_WINDOWPOSCHANGING]) return { ...b };
+    const lp = { x: b.x, y: b.y, cx: b.width, cy: b.height, flags: 0 };
+    hooks[WM_WINDOWPOSCHANGING](u32(0), lp);
+    return { x: lp.x, y: lp.y, width: lp.cx, height: lp.cy };
+  };
+  const handlers = {}, hooks = {}, tops = [], pushes = [];
   let bounds = { x: 0, y: 0, width: 400, height: 700 }, topmost = false, sizing = null;
   class FakeBW {
     constructor() { this.webContents = { on() {}, send() {} }; }
     setMenuBarVisibility() {} loadFile() {} setMinimumSize() {} once() {} focus() {} show() {} hide() {}
     setAlwaysOnTop(v) { topmost = !!v; tops.push(!!v); }
     isAlwaysOnTop() { return topmost; }
-    setBounds(b) { bounds = { ...b }; }
+    setBounds(b) { bounds = viaHook(b); } // SetWindowPos : WM_WINDOWPOSCHANGING envoyé pendant l'appel
     getBounds() { return { ...bounds }; }
     isVisible() { return true; } isDestroyed() { return false; } isFocused() { return true; }
     on(ev, fn) { handlers[ev] = fn; } hookWindowMessage(msg, fn) { hooks[msg] = fn; }
@@ -79,7 +92,7 @@ function harness(sys, initial) {
     setTimeout(() => {
       const wa = sys.screen.getDisplayMatching(bounds).workArea;
       const inBand = bounds.x < wa.x || bounds.x + bounds.width > wa.x + wa.width;
-      if (inBand && !sizing) { bounds = { ...bounds, x: bounds.x < wa.x ? wa.x + 6 : wa.x + wa.width - bounds.width - 6 }; handlers.move(); handlers.resize(); }
+      if (inBand && !sizing) { const nb = viaHook({ ...bounds, x: bounds.x < wa.x ? wa.x + 6 : wa.x + wa.width - bounds.width - 6 }); pushes.push(nb); const moved = nb.x !== bounds.x; bounds = nb; if (moved) { handlers.move(); handlers.resize(); } }
       setTimeout(() => sys.emitScreen('display-metrics-changed'), 30);
     }, 20);
   });
@@ -89,6 +102,7 @@ function harness(sys, initial) {
     const st = wm.settings;
     const ht = edge || (st.dock === 'left' ? HTRIGHT : HTLEFT);
     if (hooks[WM_NCLBUTTONDOWN]) hooks[WM_NCLBUTTONDOWN](u32(ht), u32(0));
+    if (hooks[0x0231]) hooks[0x0231](u32(0), u32(0)); // WM_ENTERSIZEMOVE
     const start = { ...bounds };
     sizing = { start, blocked: !topmost }; // Windows fige la contrainte au DÉBUT de la boucle
     for (let i = 1; i <= steps; i++) {
@@ -96,7 +110,7 @@ function harness(sys, initial) {
       // Bord droit d'un panneau à gauche (ou bord gauche d'un panneau à droite) : la largeur suit la souris…
       let width = start.width + Math.round(dw * i / steps);
       if (sizing.blocked && width < start.width) width = start.width; // …sauf réduction bloquée par Windows
-      bounds = st.dock === 'left' ? { ...start, width } : { ...start, x: start.x + start.width - width, width };
+      bounds = viaHook(st.dock === 'left' ? { ...start, width } : { ...start, x: start.x + start.width - width, width });
       handlers.resize();
       await wait(pause);
     }
@@ -104,7 +118,7 @@ function harness(sys, initial) {
     if (hooks[WM_EXITSIZEMOVE]) hooks[WM_EXITSIZEMOVE](u32(0), u32(0));
     handlers.resized();
   }
-  return { wm, hooks, handlers, tops, patches, drag, get bounds() { return { ...bounds }; }, get topmost() { return topmost; } };
+  return { wm, hooks, handlers, tops, patches, drag, pushes, get bounds() { return { ...bounds }; }, get topmost() { return topmost; } };
 }
 
 const ONE = scale => [{ x: 0, y: 0, width: Math.round(1920 / scale), height: Math.round(1080 / scale), scale, taskbar: 30 }];

@@ -10,6 +10,7 @@
  *   queryPos(hwnd, edge, rect) -> rect|null  ABM_QUERYPOS  (rect en pixels physiques {left,top,right,bottom})
  *   setPos(hwnd, edge, rect) -> rect|null    ABM_SETPOS
  *   notificationState() -> number            SHQueryUserNotificationState (facultatif)
+ *   readPos(lParam) / writePos(lParam, rect)  WINDOWPOS d'un WM_WINDOWPOSCHANGING (facultatif, px physiques)
  * Toute erreur -> `reserve()` renvoie null et l'appelant retombe sur le simple recouvrement.
  */
 const ABE = { left: 0, right: 2 };
@@ -36,8 +37,9 @@ const fromRect = r => ({ x: r.left, y: r.top, width: r.right - r.left, height: r
 
 const sameRect = (a, b) => !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
 
-function createAppBar({ native, screen, logger }) {
+function createAppBar({ native, screen, logger, now = Date.now }) {
   let hwnd = null;
+  let lastSetAt = -Infinity; // instant du dernier ABM_SETPOS envoyé
   let last = null; // dernière position appliquée { edge, rect } (pixels physiques)
   const supported = !!native;
 
@@ -72,6 +74,7 @@ function createAppBar({ native, screen, logger }) {
       if (last && last.edge === edge && sameRect(last.wanted, wanted)) return screen.screenToDipRect(win, fromRect(last.rect));
       const set = native.setPos(hwnd, edge, wanted);
       if (!set) throw new Error('ABM_SETPOS a échoué');
+      lastSetAt = now();
       last = { edge, wanted, rect: { ...set } };
       return screen.screenToDipRect(win, fromRect(set));
     } catch (e) {
@@ -87,7 +90,16 @@ function createAppBar({ native, screen, logger }) {
     try { return FULLSCREEN_STATES.has(native.notificationState()); } catch { return false; }
   }
 
-  return { reserve, release, fullscreenBusy, get supported() { return supported; }, get active() { return hwnd !== null; } };
+  /** WINDOWPOS d'un WM_WINDOWPOSCHANGING (null si indisponible ou illisible). */
+  function readPos(lp) {
+    if (!supported || typeof native.readPos !== 'function' || !lp) return null;
+    try { return native.readPos(lp); } catch (e) { logger.warn('appbar : lecture WINDOWPOS', e); return null; }
+  }
+  function writePos(lp, r) {
+    try { native.writePos(lp, r); return true; } catch (e) { logger.warn('appbar : écriture WINDOWPOS', e); return false; }
+  }
+
+  return { reserve, release, fullscreenBusy, readPos, writePos, get lastSetAt() { return lastSetAt; }, get supported() { return supported; }, get active() { return hwnd !== null; } };
 }
 
 module.exports = { createAppBar, edgeRect, fitWidth, ABE, CALLBACK_MSG, ABN_POSCHANGED, ABN_FULLSCREENAPP };

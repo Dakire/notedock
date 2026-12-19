@@ -76,3 +76,48 @@ test('lot0219 poignée : messages hors d’ordre ou panneau flottant -> ignorés
   h.wm.grip('start'); h.wm.grip('move'); h.wm.grip('end');
   assert.deepEqual(h.bounds, fb);
 });
+
+/** Relevé des bornes toutes les 5 ms pendant `ms` (le saut réel durait ≈ 170 ms). */
+async function sample(h, ms) {
+  const seen = [];
+  for (let t = 0; t < ms; t += 5) { seen.push(h.bounds.x); await wait(5); }
+  return seen;
+}
+
+for (const dock of ['left', 'right']) {
+  test(`lot0219 saut après SETPOS (${dock}) : la poussée de Windows est annulée, le panneau ne quitte jamais le bord`, async () => {
+    const sys = fakeWindows(ONE(1.75), { posHook: true });
+    const h = harness(sys, { dock, width: 500, reserveSpace: true, alwaysOnTop: false });
+    await settle(h);
+    const edgeX = () => (dock === 'left' ? 0 : sys.displays[0].width - h.wm.settings.width);
+    h.wm.apply({ width: 350 }); // curseur des paramètres
+    const xs = await sample(h, 400);
+    assert.ok(h.pushes.length > 0, 'Windows a bien tenté de pousser la fenêtre');
+    assert.deepEqual([...new Set(xs)], [edgeX()], `x pendant le recalage : ${[...new Set(xs)]}`);
+    assert.equal(h.bounds.width, 350);
+  });
+}
+
+test('lot0219 saut après SETPOS : témoin sans le hook (ancien comportement) -> la fenêtre sort du bord', async () => {
+  const sys = fakeWindows(ONE(1.75)); // pas de readPos / writePos
+  const h = harness(sys, { dock: 'left', width: 500, reserveSpace: true, alwaysOnTop: false });
+  await settle(h);
+  h.wm.apply({ width: 350 });
+  const xs = await sample(h, 400);
+  assert.ok(xs.some(x => x > 0), 'le témoin doit montrer le saut');
+});
+
+test('lot0219 saut après SETPOS : geste de l’utilisateur et déplacement tardif jamais bloqués', async () => {
+  const sys = fakeWindows(ONE(1), { posHook: true });
+  const h = harness(sys, { dock: 'left', width: 500, reserveSpace: true, alwaysOnTop: false });
+  await settle(h);
+  // redimensionnement à la souris juste après un SETPOS : suit la souris
+  h.wm.apply({ width: 480 });
+  await h.drag(-100);
+  await wait(450);
+  assert.equal(h.wm.settings.width, 380);
+  // longtemps après le dernier SETPOS (Win+flèche, autre outil) : laissé passer
+  await wait(600);
+  h.wm.win.setBounds({ x: 700, y: 0, width: 380, height: 700 });
+  assert.equal(h.bounds.x, 700);
+});

@@ -13,6 +13,10 @@ function loadNative(logger) {
     const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32_t dwMessage, _Inout_ APPBARDATA *pData)');
     const SHQueryUserNotificationState = shell32.func('int32 __stdcall SHQueryUserNotificationState(_Out_ int32 *pquns)');
     const ABM = { NEW: 0, REMOVE: 1, QUERYPOS: 2, SETPOS: 3 };
+    const WINDOWPOS = koffi.struct('WINDOWPOS', { hwnd: 'uintptr_t', after: 'uintptr_t', x: 'int32', y: 'int32', cx: 'int32', cy: 'int32', flags: 'uint32' });
+    // lParam d'un WM_WINDOWPOSCHANGING (tampon de hookWindowMessage) : adresse d'une WINDOWPOS que Windows lira APRÈS
+    // le message ; la modifier change le déplacement appliqué.
+    const posPtr = lp => koffi.decode(lp, 'void *');
     // Un HWND ne dépasse jamais 32 bits significatifs : un Number suffit (uintptr_t <-> Number côté koffi).
     const handle = buf => (buf.length >= 8 ? Number(buf.readBigUInt64LE(0)) : buf.readUInt32LE(0));
     const data = (hwnd, edge = 0, rc = { left: 0, top: 0, right: 0, bottom: 0 }, msg = 0) =>
@@ -23,6 +27,8 @@ function loadNative(logger) {
       unregister: hwnd => { SHAppBarMessage(ABM.REMOVE, data(hwnd)); },
       queryPos: (hwnd, edge, rc) => call(ABM.QUERYPOS, data(hwnd, edge, rc)).rc,
       setPos: (hwnd, edge, rc) => call(ABM.SETPOS, data(hwnd, edge, rc)).rc,
+      readPos: lp => { const p = koffi.decode(posPtr(lp), WINDOWPOS); return { x: p.x, y: p.y, cx: p.cx, cy: p.cy, flags: p.flags }; },
+      writePos: (lp, r) => { const ptr = posPtr(lp); for (const k of ['x', 'y', 'cx', 'cy']) koffi.encode(ptr, koffi.offsetof(WINDOWPOS, k), 'int32', r[k]); },
       /** État QUERY_USER_NOTIFICATION_STATE (0 si l'appel échoue). */
       notificationState: () => { const out = [0]; return SHQueryUserNotificationState(out) === 0 ? out[0] : 0; }
     };
