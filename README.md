@@ -2,6 +2,12 @@
 
 Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (gauche/droite) ou flottant. Local, rapide, sans compte obligatoire.
 
+<p>
+  <img src="docs/images/panneau-clair.png" alt="Panneau NoteDock en thème clair : tâches du jour et notes de couleur" width="230">
+  <img src="docs/images/panneau-sombre.png" alt="Le même panneau en thème sombre" width="230">
+  <img src="docs/images/agenda.png" alt="Vue Agenda des tâches : en retard, aujourd'hui, demain et jours suivants" width="230">
+</p>
+
 **Fonctions** : page unifiée (tâches + notes), **post-it** (glisser une note hors du panneau), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON / `.zip` (avec pièces jointes) / Markdown · restauration d'une sauvegarde automatique · réservation d'espace écran sous Windows (option) · mises à jour automatiques · thèmes clair/sombre/système.
 
 ## Utilisation
@@ -92,6 +98,16 @@ Données : Windows `%APPDATA%\NoteDock\` · macOS `~/Library/Application Support
 
 ## Sécurité
 `contextIsolation`, `sandbox`, pas de Node dans la page, CSP stricte (`default-src 'none'`, pas de `unsafe-*`), requêtes réseau des pages bloquées (tout passe par le processus principal), toutes permissions web refusées, secrets Google chiffrés par le trousseau de l'OS (jamais dans `data.json`), notes verrouillées chiffrées en AES-256-GCM (chiffrement dans le processus principal, mot de passe jamais stocké), pièces jointes limitées à des types sûrs (jamais d'exécutable) et vérifiées par leurs octets, navigation / fenêtres / webviews bloqués, IPC limité à notre page et, pour la page principale, à sa fenêtre (les post-it ont un préchargement minimal et ne visent que leur propre note), URLs externes http(s) uniquement, entrée HTML toujours échappée, fuses Electron (`RunAsNode`, `--inspect` désactivés, asar seul).
+
+## Confidentialité
+- **Aucune télémétrie** : pas de statistiques d'usage, pas de rapport de plantage envoyé, pas de compte NoteDock.
+- Vos notes, tâches, pièces jointes et sauvegardes restent dans le dossier de données de **cet ordinateur** (voir plus haut).
+- Ne sortent de la machine que :
+  - les synchronisations **Google** que vous activez (Tasks, Drive, Agenda, Contacts en lecture), directement entre NoteDock et Google, avec vos propres identifiants OAuth ; « Se déconnecter » révoque l'accès ;
+  - la **vérification des mises à jour** (version installée seulement) : lecture des Releases GitHub du projet, sans identifiant ni donnée personnelle ;
+  - les liens que vous ouvrez vous-même (navigateur, messagerie).
+- La page de l'application n'a aucun accès réseau : toute requête passe par le processus principal, qui n'appelle que les adresses ci-dessus.
+- Les journaux (`logs/`) restent locaux ; ils ne reprennent pas le texte des notes, et les titres cités dans les erreurs de synchronisation y sont masqués (« … »).
 
 ## Mises à jour automatiques
 `electron-updater` lit les **Releases GitHub** (vérification au démarrage puis toutes les 6 h, téléchargement en arrière-plan, installation à la fermeture ou via « Redémarrer et installer »). Actif uniquement pour la version **installée** (pas portable, pas en dev).
