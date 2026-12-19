@@ -9,6 +9,9 @@ const LOOP_MAX = 10;     // repositionnements réels tolérés pendant LOOP_MS a
 const LOOP_MS = 3000;    // …au-delà : boucle avec Windows, on coupe la réservation
 const FULLSCREEN_POLL_MS = 2000; // détection d'une application plein écran quand Windows ne nous la signale pas
 const DRAG_MAX_MS = 5000; // geste à la souris sans fin signalée (resized / moved) : considéré terminé au bout de ce délai
+// Messages Win32 de la boucle de redimensionnement ; bordures qui changent la largeur (HTLEFT, HTRIGHT et les 4 coins).
+const WM_NCLBUTTONDOWN = 0x00A1, WM_EXITSIZEMOVE = 0x0232;
+const SIZE_EDGES = new Set([10, 11, 13, 14, 16, 17]);
 
 // Tolérance : sous Windows à mise à l'échelle fractionnaire (175 %…), getBounds() d'une fenêtre sans cadre rend
 // 1 à 2 px de plus que les bornes demandées. Une égalité stricte ne serait jamais vraie : chaque relayout
@@ -32,12 +35,25 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   // geste fait réarranger les fenêtres par Windows pendant qu'il applique encore la souris : la fenêtre fait des
   // allers-retours (puis le coupe-circuit anti-boucle coupe la réservation).
   let dragging = false, dragTimer = null;
+  let sizingTop = false; // passé « au-dessus » le temps d'un redimensionnement (voir WM_NCLBUTTONDOWN)
   const crashes = [], barMoves = [];
   // Windows / macOS signalent les déplacements faits à la souris (will-move / will-resize) ; pas Linux.
   const tracksManual = platform === 'win32' || platform === 'darwin';
   const isManual = () => !tracksManual || now() - lastManual < MANUAL_MS;
 
   const area = b => screen.getDisplayMatching(b || win.getBounds()).workArea;
+  // Bande que NOUS réservons (DIP) et l'écran qui la porte. La zone de travail l'exclut déjà : pour borner la largeur
+  // du panneau ou choisir son bord, il faut la lui rendre. Sinon, sur un petit écran (1366 px à 125 %, 1920 px à
+  // 175 %…), un panneau large était ramené à la largeur RESTANTE, puis réservé plus étroit, la zone s'élargissait, et
+  // ainsi de suite : allers-retours jusqu'au coupe-circuit.
+  let band = null; // { width, displayX }
+  const releaseBar = () => { band = null; if (appBar) appBar.release(); };
+  /** Zone où le panneau peut se coller : la zone de travail, plus notre propre bande si elle est sur cet écran. */
+  function dockArea(b) {
+    const d = screen.getDisplayMatching(b || win.getBounds()), wa = d.workArea;
+    if (!band || band.displayX !== d.bounds.x || st.dock === 'float') return wa;
+    return st.dock === 'left' ? { ...wa, x: wa.x - band.width, width: wa.width + band.width } : { ...wa, width: wa.width + band.width };
+  }
 
   /** Applique des bornes ; renvoie false (et ne fait rien) si elles sont déjà en place. */
   function setBounds(b) {
@@ -61,10 +77,9 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   }
 
   const wantsReserve = () => !!(appBar && appBar.supported && st.reserveSpace && !st.autoHide && st.dock !== 'float' && win.isVisible());
-  const releaseBar = () => { if (appBar) appBar.release(); };
 
   /** « Toujours au-dessus », sauf pendant une application plein écran (vidéo, jeu) : le panneau passe alors derrière. */
-  const applyTopmost = () => win.setAlwaysOnTop(!!st.alwaysOnTop && !fullscreenApp, 'floating');
+  const applyTopmost = () => win.setAlwaysOnTop((!!st.alwaysOnTop || sizingTop) && !fullscreenApp, 'floating');
   function setFullscreenApp(on) {
     if (on === fullscreenApp) return;
     fullscreenApp = on;
@@ -92,9 +107,10 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     const strip = collapsed && st.autoHide;
     win.setMinimumSize(strip ? 1 : dockGeo.MIN_WIDTH, dockGeo.MIN_HEIGHT);
     // Réservation d'espace (Windows) : les autres fenêtres se redimensionnent. Sinon / en cas d'échec : recouvrement.
-    const reserved = wantsReserve() ? appBar.reserve(win, { dock: st.dock, width: dockGeo.clampWidth(st.width, wa) }) : (releaseBar(), null);
+    const reserved = wantsReserve() ? appBar.reserve(win, { dock: st.dock, width: dockGeo.clampWidth(st.width, dockArea()) }) : (releaseBar(), null);
     const overlay = () => dockGeo.dockBounds({ dock: st.dock, width: st.width, area: area(), collapsed: strip });
-    if (!reserved) { setBounds(overlay()); return; }
+    if (!reserved) { band = null; setBounds(overlay()); return; }
+    band = { width: reserved.width, displayX: screen.getDisplayMatching(reserved).bounds.x };
     if (setBounds(reserved) && loopDetected()) {
       st.reserveSpace = false;
       releaseBar();
@@ -117,30 +133,33 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
 
   function rememberFloat() { if (win && st.dock === 'float' && !collapsed) floatBounds = win.getBounds(); }
 
-  /** Appelé après un déplacement/redimensionnement manuel : re-colle et mémorise largeur/bord. */
+  /** Lit la géométrie actuelle : mémorise largeur/bord (ou les bornes flottantes), puis re-colle. */
+  function commitGeometry() {
+    if (programmatic || collapsed || dragging || !win || win.isDestroyed()) return;
+    const b = win.getBounds();
+    if (st.dock === 'float') { floatBounds = b; return; }
+    // Déplacement non manuel (Win+flèches, Windows qui réarrange après un changement de zone de travail…) :
+    // on peut changer de bord, mais on ne reprend jamais la largeur imposée (demi-écran, etc.).
+    const width = isManual() && !near(b.width, st.width) ? dockGeo.clampWidth(b.width, dockArea(b)) : st.width;
+    const next = { dock: dockGeo.sideFor(b, dockArea(b)), width };
+    const changed = next.dock !== st.dock || next.width !== st.width;
+    Object.assign(st, next);
+    layout();
+    if (changed) onPatch(next);
+  }
+
+  /** Appelé après un déplacement/redimensionnement : re-colle et mémorise largeur/bord, après une courte accalmie. */
   function onGeometry() {
     if (programmatic || collapsed || dragging || !win || win.isDestroyed()) return;
     clearTimeout(geomTimer);
-    geomTimer = setTimeout(() => {
-      if (programmatic || collapsed || dragging || !win || win.isDestroyed()) return;
-      const b = win.getBounds();
-      if (st.dock === 'float') { floatBounds = b; return; }
-      // Déplacement non manuel (Win+flèches, Windows qui réarrange après un changement de zone de travail…) :
-      // on peut changer de bord, mais on ne reprend jamais la largeur imposée (demi-écran, etc.).
-      const width = isManual() && !near(b.width, st.width) ? dockGeo.clampWidth(b.width, area(b)) : st.width;
-      const next = { dock: dockGeo.sideFor(b, area(b)), width };
-      const changed = next.dock !== st.dock || next.width !== st.width;
-      Object.assign(st, next);
-      layout();
-      if (changed) onPatch(next);
-    }, 220);
+    geomTimer = setTimeout(commitGeometry, 220);
   }
 
   /** Changement demandé par le renderer (réglages). Valide tout. */
   function apply(s) {
     if (!s || typeof s !== 'object') return;
     if (DOCKS.includes(s.dock) && s.dock !== st.dock) { rememberFloat(); st.dock = s.dock; }
-    if (Number.isFinite(s.width)) st.width = dockGeo.clampWidth(s.width, area());
+    if (Number.isFinite(s.width)) st.width = dockGeo.clampWidth(s.width, dockArea());
     if (typeof s.alwaysOnTop === 'boolean') st.alwaysOnTop = s.alwaysOnTop;
     if (typeof s.autoHide === 'boolean') st.autoHide = s.autoHide;
     if (typeof s.reserveSpace === 'boolean') st.reserveSpace = s.reserveSpace;
@@ -173,11 +192,15 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     win.setMenuBarVisibility(false);
     win.loadFile(paths.html);
     win.once('ready-to-show', () => { syncAutoHide(); layout(); win.show(); });
+    // Souris relâchée : la géométrie finale est enregistrée TOUT DE SUITE. Attendre l'anti-rebond laissait une fenêtre
+    // de 220 ms où un relayout (ABN_POSCHANGED, changement d'affichage) réimposait l'ancienne largeur ; le
+    // repositionnement « programmatique » qui s'ensuivait masquait alors la fin du geste (largeur perdue).
     const endDrag = () => {
       if (!dragging) return;
-      dragging = false; clearTimeout(dragTimer);
+      dragging = false; clearTimeout(dragTimer); clearTimeout(geomTimer);
       lastManual = now();
-      onGeometry();
+      programmatic = false; clearTimeout(progTimer); // aucun setBounds n'a eu lieu pendant le geste (layout suspendu)
+      commitGeometry();
     };
     const markManual = () => {
       lastManual = now();
@@ -206,6 +229,18 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
           // ABN_POSCHANGED : une autre barre a bougé -> on recalcule
           clearTimeout(barTimer); barTimer = setTimeout(() => { if (st.reserveSpace && !dragging) layout(); }, 120); // pendant un geste : recollé à la fin
         });
+        // Espace réservé + « Toujours au-dessus » désactivé : Windows refuse de RÉDUIRE le panneau à la souris (la
+        // boucle de redimensionnement bloque le bord contre la zone de travail ; l'agrandir marche). Observé sur un
+        // vrai Windows 11 ; une fenêtre au premier plan au DÉBUT de la boucle n'est pas bloquée (la passer au premier
+        // plan pendant le geste est trop tard). On le fait donc au clic sur la bordure, et on rétablit le réglage à
+        // la sortie de la boucle, même sans déplacement (simple clic).
+        win.hookWindowMessage(WM_NCLBUTTONDOWN, w => {
+          const ht = w ? w.readUInt32LE(0) : 0;
+          if (!SIZE_EDGES.has(ht) || !wantsReserve() || st.alwaysOnTop || fullscreenApp) return;
+          sizingTop = true;
+          win.setAlwaysOnTop(true, 'floating');
+        });
+        win.hookWindowMessage(WM_EXITSIZEMOVE, () => { if (sizingTop) { sizingTop = false; if (!win.isDestroyed()) applyTopmost(); } });
       } catch (e) { logger.warn('appbar : hook de message', e); }
       fsTimer = setInterval(checkFullscreen, FULLSCREEN_POLL_MS);
       if (fsTimer.unref) fsTimer.unref();
