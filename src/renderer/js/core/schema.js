@@ -12,6 +12,8 @@ import { HOTKEY_DEFAULTS, validHotkey, cleanKeymap } from './keys.js';
  *   écraser un fichier écrit par une version future.
  */
 export const SCHEMA_VERSION = 13;
+// Identifiant d'élément accepté : 1 à 64 caractères, sans espace ni caractère significatif en HTML.
+const SAFE_ID = /^[^\s"'<>&`\\]{1,64}$/;
 export const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 export const STATUSES = ['todo', 'doing', 'done'];
 export const THEMES = ['system', 'dark', 'light'];
@@ -135,8 +137,10 @@ const cleanTags = v => (Array.isArray(v)
 export function sanitize(raw, inner = false) {
   let fixes = 0;
   const ids = new Set();
+  // Les identifiants finissent dans des attributs HTML (data-id, value) : un fichier importé (hostile) ne doit pas
+  // pouvoir y glisser de guillemet ni de balise. Ceux de NoteDock (hexadécimal / base 36) passent tels quels.
   const takeId = id => {
-    let x = typeof id === 'string' && id.length > 0 && id.length <= 64 && !ids.has(id) ? id : (fixes++, uid());
+    let x = typeof id === 'string' && SAFE_ID.test(id) && !ids.has(id) ? id : (fixes++, uid());
     while (ids.has(x)) x = uid();
     ids.add(x);
     return x;

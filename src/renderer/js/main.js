@@ -755,6 +755,7 @@ async function boot() {
   await refreshGoogle();
   if (appInfo) setContext({ info: appInfo });
   if (info.newer) setBanner('readonly', { kind: 'error', text: `Ces données viennent d’une version plus récente de NoteDock (format v${info.newer}). Mode lecture seule : mettez l’application à jour.` });
+  else if (info.unreadable && info.error) setBanner('readonly', { kind: 'error', text: 'Fichier de données inaccessible (un antivirus ou un logiciel de synchronisation le bloque peut-être). Lecture seule pour ne rien écraser : quittez NoteDock depuis l’icône de notification, puis relancez-le.' });
   else if (info.unreadable) setBanner('readonly', { kind: 'error', text: 'Données illisibles : mode lecture seule pour ne rien écraser. Voir le dossier de données.' });
   else if (info.recovered) setBanner('info', { kind: 'warn', text: 'Le fichier de données était corrompu : la dernière sauvegarde a été restaurée (l’ancien fichier est conservé).', dismiss: true });
 

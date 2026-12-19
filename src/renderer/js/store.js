@@ -35,8 +35,11 @@ export function emit() {
 export async function load() {
   const info = { recovered: false, source: null, newer: null, unreadable: false, fixes: 0, first: false };
   let res = null;
-  try { res = await api.load(); } catch { /* traité comme première exécution */ }
-  if (res && res.text) {
+  // Un échec de lecture n'est JAMAIS une première exécution : écrire les données d'exemple écraserait le vrai fichier.
+  try { res = await api.load(); } catch (e) { res = { text: null, error: String((e && e.message) || e) }; }
+  if (res && res.error && !res.text) {
+    info.unreadable = true; info.error = res.error; readOnly = true; state = createSeed();
+  } else if (res && res.text) {
     info.recovered = !!res.recovered;
     info.source = res.source;
     try {

@@ -218,3 +218,84 @@ test('lot0218 : sans réservation et en flottant, aucun passage au premier plan 
     h.wm.dispose();
   }
 });
+
+/* ---- Données : un data.json qu'on ne peut pas lire n'est jamais pris pour un fichier corrompu ---- */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createStorage } = require('../../src/main/storage');
+const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notedock-lot0218-'));
+const lockErr = code => Object.assign(new Error(`${code}: resource busy or locked`), { code });
+
+/** Fait échouer fs.readFileSync / renameSync / copyFileSync sur data.json le temps de `fn`. */
+function withLocks({ read = 0, rename = false, copy = false }, fn) {
+  const orig = { readFileSync: fs.readFileSync, renameSync: fs.renameSync, copyFileSync: fs.copyFileSync };
+  let reads = 0;
+  const isData = p => path.basename(String(p)) === 'data.json';
+  fs.readFileSync = function (p, ...a) { if (isData(p) && (read === Infinity || reads++ < read)) throw lockErr('EBUSY'); return orig.readFileSync.call(this, p, ...a); };
+  fs.renameSync = function (p, ...a) { if (rename && isData(p)) throw lockErr('EPERM'); return orig.renameSync.call(this, p, ...a); };
+  fs.copyFileSync = function (p, ...a) { if (copy && isData(p)) throw lockErr('EPERM'); return orig.copyFileSync.call(this, p, ...a); };
+  try { return fn(); } finally { Object.assign(fs, orig); }
+}
+
+test('lot0218 stockage : verrou passager à la lecture (antivirus) -> relu après quelques essais, rien mis de côté', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'data.json'), '{"v":13,"ok":1}');
+  const r = withLocks({ read: 2 }, () => createStorage(dir).load());
+  assert.deepEqual(r, { text: '{"v":13,"ok":1}', source: 'main', recovered: false });
+  assert.deepEqual(fs.readdirSync(dir).filter(f => f.startsWith('data.corrupt')), []);
+});
+
+test('lot0218 stockage : verrou durable à la lecture -> erreur claire ; data.json ni renommé ni remplacé par une sauvegarde', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'data.json'), '{"v":13,"recent":1}');
+  fs.writeFileSync(path.join(dir, 'data.json.bak'), '{"v":13,"old":1}');
+  assert.throws(() => withLocks({ read: Infinity }, () => createStorage(dir).load()), /inaccessible \(EBUSY\)/);
+  assert.equal(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'), '{"v":13,"recent":1}');
+  assert.deepEqual(fs.readdirSync(dir).filter(f => f.startsWith('data.corrupt')), []);
+});
+
+test('lot0218 stockage : fichier corrompu qu’on ne peut pas renommer -> copié de côté, puis sauvegarde restaurée', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'data.json'), '{corrompu');
+  fs.writeFileSync(path.join(dir, 'data.json.bak'), '{"v":13,"bak":1}');
+  const r = withLocks({ rename: true }, () => createStorage(dir).load());
+  assert.equal(r.source, 'bak');
+  const aside = fs.readdirSync(dir).filter(f => f.startsWith('data.corrupt'));
+  assert.equal(aside.length, 1);
+  assert.equal(fs.readFileSync(path.join(dir, aside[0]), 'utf8'), '{corrompu');
+});
+
+test('lot0218 stockage : fichier corrompu ni renommable ni copiable -> erreur (lecture seule), aucune restauration qui l’écraserait', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'data.json'), '{corrompu');
+  fs.writeFileSync(path.join(dir, 'data.json.bak'), '{"v":13,"bak":1}');
+  assert.throws(() => withLocks({ rename: true, copy: true }, () => createStorage(dir).load()), /impossible à mettre de côté/);
+  assert.equal(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'), '{corrompu');
+});
+
+test('lot0218 stockage : premier enregistrement dans un format plus récent -> copie « avant migration » intacte, listée et restaurable', async () => {
+  const dir = tmpDir();
+  const old = '{"v":12,"settings":{},"notes":[{"id":"n1"}]}';
+  fs.writeFileSync(path.join(dir, 'data.json'), old);
+  let t = Date.UTC(2026, 11, 19, 10, 0, 0);
+  const s = createStorage(dir, { now: () => t });
+  assert.equal(s.load().text, old);
+  await s.save('{"v":13,"settings":{},"notes":[{"id":"n1"}]}');
+  t += 60000;
+  await s.save('{"v":13,"settings":{},"notes":[]}'); // enregistrements suivants : pas de nouvelle copie
+  const mig = fs.readdirSync(path.join(dir, 'backups')).filter(f => f.startsWith('avant-migration'));
+  assert.deepEqual(mig, ['avant-migration-v12-20261219-100000.json']);
+  assert.equal(fs.readFileSync(path.join(dir, 'backups', mig[0]), 'utf8'), old);
+  const info = await s.info();
+  assert.ok(info.items.some(i => i.kind === 'migration' && i.name === mig[0]));
+  assert.equal(await s.readBackup(mig[0]), old);
+  // Même format : jamais de copie ; nom hors motif : refusé
+  const dir2 = tmpDir();
+  fs.writeFileSync(path.join(dir2, 'data.json'), '{"v":13}');
+  const s2 = createStorage(dir2);
+  s2.load();
+  await s2.save('{"v":13,"x":1}');
+  assert.deepEqual(fs.readdirSync(path.join(dir2, 'backups')).filter(f => f.startsWith('avant-migration')), []);
+  await assert.rejects(s.readBackup('avant-migration-v12-../../x.json'), /inconnue/);
+});

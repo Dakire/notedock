@@ -95,7 +95,7 @@ function googleHtml(s) {
 /* ---------- Données ---------- */
 export const fmtSize = n => (n < 1024 ? `${n} o` : n < 1048576 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0).replace('.', ',')} Ko` : `${(n / 1048576).toFixed(1).replace('.', ',')} Mo`);
 const fmtDate = ms => new Date(ms).toLocaleString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const KIND_LABELS = { daily: 'Quotidienne', rolling: 'Copie récente', pre: 'Avant restauration' };
+const KIND_LABELS = { daily: 'Quotidienne', rolling: 'Copie récente', pre: 'Avant restauration', migration: 'Avant mise à jour du format' };
 export const backupLabel = it => `${KIND_LABELS[it.kind] || 'Sauvegarde'} · état du ${fmtDate(it.mtime)}`;
 
 function dataHtml() {

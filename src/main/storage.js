@@ -15,6 +15,10 @@ const dayStamp = ms => new Date(ms).toISOString().slice(0, 10);
 const KEEP_PRE = 5; // copies « avant restauration » conservées
 const DAILY_RE = /^data-\d{4}-\d{2}-\d{2}\.json$/;
 const PRE_RE = /^avant-restauration-\d{8}-\d{6}\.json$/;
+const MIG_RE = /^avant-migration-v\d{1,4}-\d{8}-\d{6}\.json$/;
+const KEEP_MIG = 3; // copies « avant migration » conservées
+// Version du format en tête du fichier (« {"v":13, » : c'est ainsi que l'écrit le renderer) ; null si absente.
+const versionOf = text => { const m = /^\s*\{\s*"v"\s*:\s*(\d{1,4})\s*[,}]/.exec(String(text).slice(0, 64)); return m ? Number(m[1]) : null; };
 const preStamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
 /**
@@ -22,7 +26,9 @@ const preStamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace('
  *  - écriture atomique (tmp + fsync + rename) : jamais de fichier à moitié écrit ;
  *  - refuse d'écrire du JSON invalide ;
  *  - sauvegardes : data.json.bak (glissante) + backups/data-YYYY-MM-DD.json (1/jour, 14 jours)
- *    + backups/avant-restauration-AAAAMMJJ-HHMMSS.json (5 dernières, faites avant chaque restauration) ;
+ *    + backups/avant-restauration-AAAAMMJJ-HHMMSS.json (5 dernières, faites avant chaque restauration)
+ *    + backups/avant-migration-vN-AAAAMMJJ-HHMMSS.json (3 dernières : le fichier tel qu'il était avant le premier
+ *      enregistrement dans un format plus récent, après une mise à jour) ;
  *  - à la lecture, un fichier corrompu est mis de côté (jamais supprimé) et on restaure la sauvegarde la plus récente valide.
  */
 function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, sleep = pause } = {}) {
@@ -32,6 +38,7 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
   const backups = path.join(dir, 'backups');
   const log = (lvl, ...a) => logger && logger[lvl](...a);
   let queue = Promise.resolve();
+  let diskVersion = null; // format de data.json tel que lu au démarrage (pour la copie avant migration)
 
   const isValid = text => {
     try { const v = JSON.parse(text); return v !== null && typeof v === 'object' && !Array.isArray(v); } catch { return false; }
@@ -43,6 +50,7 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     try { return fs.readdirSync(backups).filter(f => DAILY_RE.test(f)).sort().reverse(); } catch { return []; }
   };
   const preFiles = () => { try { return fs.readdirSync(backups).filter(f => PRE_RE.test(f)).sort().reverse(); } catch { return []; } };
+  const migFiles = () => { try { return fs.readdirSync(backups).filter(f => MIG_RE.test(f)).sort().reverse(); } catch { return []; } };
   const statOf = async p => { try { const s = await fsp.stat(p); return { size: s.size, mtime: s.mtimeMs }; } catch { return null; } };
 
   /**
@@ -56,6 +64,7 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     for (const f of backupFiles()) await add(f, 'daily', path.join(backups, f));
     await add('data.json.bak', 'rolling', bak);
     for (const f of preFiles()) await add(f, 'pre', path.join(backups, f));
+    for (const f of migFiles()) await add(f, 'migration', path.join(backups, f));
     items.sort((a, b) => b.mtime - a.mtime);
     return { file, size: main ? main.size : 0, saved: main ? main.mtime : 0, items };
   }
@@ -64,7 +73,7 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
   const backupPath = name => {
     if (typeof name !== 'string') return null;
     if (name === 'data.json.bak') return bak;
-    if (DAILY_RE.test(name) || PRE_RE.test(name)) return path.join(backups, name);
+    if (DAILY_RE.test(name) || PRE_RE.test(name) || MIG_RE.test(name)) return path.join(backups, name);
     return null;
   };
 
@@ -87,15 +96,38 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     return text;
   }
 
-  /** -> { text: string|null, source: 'main'|'bak'|'daily:<file>'|null, recovered: boolean } */
+  /**
+   * Texte de data.json, ou null s'il n'existe pas. Un verrou passager (antivirus, indexeur, synchro cloud) est réessayé
+   * brièvement ; s'il persiste, on JETTE : un fichier qu'on ne peut pas lire n'est pas un fichier corrompu (le mettre
+   * de côté et repartir d'une sauvegarde perdrait les dernières modifications, ou pire, l'écraser).
+   */
+  function readMain() {
+    for (let i = 0; ; i++) {
+      try { return fs.readFileSync(file, 'utf8'); } catch (e) {
+        if (e.code === 'ENOENT') return null;
+        if (!TRANSIENT.has(e.code) || i >= RENAME_WAITS.length) throw new Error(`Fichier de données inaccessible (${e.code || e.message})`);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAITS[i]); // lecture de démarrage : attente synchrone courte
+      }
+    }
+  }
+
+  /**
+   * -> { text: string|null, source: 'main'|'bak'|'daily:<file>'|null, recovered: boolean }
+   * Jette si data.json existe mais ne peut être ni lu ni mis de côté : l'appelant doit alors passer en lecture seule.
+   */
   function load() {
     fs.mkdirSync(dir, { recursive: true });
-    const exists = fs.existsSync(file);
-    const main = readIfValid(file);
-    if (main !== null) return { text: main, source: 'main', recovered: false };
+    const raw = readMain();
+    const exists = raw !== null;
+    if (exists && isValid(raw)) { diskVersion = versionOf(raw); return { text: raw, source: 'main', recovered: false }; }
     if (exists) {
       const aside = path.join(dir, `data.corrupt-${now()}.json`);
-      try { fs.renameSync(file, aside); log('error', 'data.json illisible, conservé dans', aside); } catch (e) { log('error', 'mise de côté impossible', e); }
+      try { fs.renameSync(file, aside); } catch (e) {
+        // Le renommage peut échouer (fichier tenu par un autre programme) : une COPIE suffit à le conserver. Sans
+        // copie possible, on s'arrête là plutôt que de restaurer une sauvegarde qui finirait par l'écraser.
+        try { fs.copyFileSync(file, aside); } catch { throw new Error(`data.json illisible et impossible à mettre de côté (${e.code || e.message})`); }
+      }
+      log('error', 'data.json illisible, conservé dans', aside);
     }
     const candidates = [['bak', bak], ...backupFiles().map(f => [`daily:${f}`, path.join(backups, f)])];
     for (const [source, p] of candidates) {
@@ -127,8 +159,29 @@ function createStorage(dir, { logger = null, now = Date.now, fsp = fs.promises, 
     }
   }
 
+  /**
+   * Premier enregistrement dans un format plus récent que celui lu au démarrage (mise à jour de l'application) :
+   * copie du fichier d'origine, intacte, avant qu'il soit remplacé. Les copies quotidienne et glissante ne suffisent
+   * pas : la première peut dater du matin, la seconde est réécrite 10 minutes plus tard.
+   */
+  async function keepBeforeMigration(text) {
+    const next = versionOf(text);
+    if (diskVersion === null || next === null || next <= diskVersion) return;
+    await fsp.mkdir(backups, { recursive: true });
+    try {
+      await fsp.copyFile(file, path.join(backups, `avant-migration-v${diskVersion}-${preStamp(now())}.json`));
+      for (const old of migFiles().slice(KEEP_MIG)) await fsp.rm(path.join(backups, old), { force: true });
+    } catch (e) {
+      // Sans copie possible, on enregistre quand même (bloquer toutes les écritures serait pire) ; restent les
+      // sauvegardes quotidiennes.
+      if (e.code !== 'ENOENT') log('warn', 'copie avant migration impossible', e);
+    }
+    diskVersion = next;
+  }
+
   async function write(text) {
     await fsp.mkdir(dir, { recursive: true });
+    await keepBeforeMigration(text);
     await rotate();
     try {
       const fh = await fsp.open(tmp, 'w');
