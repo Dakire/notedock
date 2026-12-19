@@ -184,7 +184,9 @@ mark.hl .tc-rouge,mark.hl .tc-orange,mark.hl .tc-vert,mark.hl .tc-bleu,mark.hl .
 
 /* pied */
 #foot{display:flex;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--border);background:var(--panel)}
-#quick{flex:1;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);outline:0;user-select:text}
+#foot>.ib,#foot>.chip{flex:none} /* panneau étroit : le champ rétrécit, jamais les boutons (le + sortait du cadre à 300 px) */
+
+#quick{flex:1;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);outline:0;user-select:text}
 .add{background:var(--accent);color:var(--accent-text);width:36px;height:36px;border-radius:10px}
 .add:hover{background:var(--accent);color:var(--accent-text);filter:brightness(1.1)}
 

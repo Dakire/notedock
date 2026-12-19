@@ -174,7 +174,7 @@ function sections(st) {
     window: [
       segRow(s, 'dock', 'Position', 'Collé au bord gauche ou droit de l’écran, ou fenêtre libre'),
       row('largeur du panneau', `<div class="srow"><div class="slbl" id="l-width">Largeur du panneau : <span id="wv">${s.width}</span> px</div>
-        <input type="range" id="wRange" min="${WIDTH.min}" max="${WIDTH.max}" step="10" value="${s.width}" aria-labelledby="l-width" ${s.dock === 'float' ? 'disabled' : ''}>${help(s.dock === 'float' ? 'En mode flottant, redimensionnez la fenêtre à la souris' : '', 'width')}</div>`),
+        <input type="range" id="wRange" min="${WIDTH.min}" max="${WIDTH.max}" step="10" value="${s.width}" aria-labelledby="l-width" ${s.dock === 'float' ? 'disabled' : ''}>${help(s.dock === 'float' ? 'En mode flottant, redimensionnez la fenêtre à la souris' : 'Ou faites glisser le bord intérieur du panneau : le curseur devient ↔ juste au-delà du bord', 'width')}</div>`),
       swRow(s, 'alwaysOnTop', 'Toujours au premier plan'),
       swRow(s, 'autoHide', 'Masquage automatique', 'Le panneau se replie sur le bord et se rouvre au survol'),
       ...(i.platform === 'win32' ? [swRow(s, 'reserveSpace', 'Réserver l’espace à l’écran', s.autoHide ? 'Sans effet tant que le masquage automatique est actif' : 'Les autres fenêtres se redimensionnent au lieu de passer dessous')] : [])

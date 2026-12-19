@@ -579,6 +579,15 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'expFiles') { ui.exportFiles = e.target.checked; refreshSettings('#expFiles'); }
 });
 
+// bandes horizontales sans barre de défilement (puces de filtre, onglets des paramètres en panneau étroit) :
+// la molette verticale les fait défiler, sinon les dernières puces restent inatteignables à la souris
+document.addEventListener('wheel', e => {
+  const strip = e.target.closest?.('.chips, .snav');
+  if (!strip || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (strip.scrollWidth <= strip.clientWidth || getComputedStyle(strip).flexDirection !== 'row') return;
+  strip.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
 // Maj+clic sur une carte : pas de sélection de texte (la plage de cartes est gérée au clic).
 document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest?.('#list .note, #list .task')) e.preventDefault(); });
 

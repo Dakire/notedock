@@ -105,7 +105,7 @@ test('filtres: notes épinglées d\'abord, archive séparée', () => {
 });
 test('export markdown', () => {
   const s = createSeed(D); const md = toMarkdown(s, D);
-  assert.match(md, /### Infra/); assert.match(md, /- \[ \] Renouveler le certificat SSL — 2026-12-04 — P3 #ssl/); assert.match(md, /### Bienvenue/);
+  assert.match(md, /### Personnel/); assert.match(md, /- \[ \] Découvrir NoteDock — 2026-12-04 — P2 #aide/); assert.match(md, /### Bienvenue/);
   assert.equal(ymd(D), '2026-12-04');
 });
 

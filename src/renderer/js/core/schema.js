@@ -240,13 +240,13 @@ export function createSeed(today = new Date()) {
     v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS, stickies: [] },
     notes: [{
       id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: ['aide'], remindAt: null, remindFired: false, order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
-      body: 'Clique pour éditer. Cases à cocher :\n- [ ] Créer une note\n- [x] Ouvrir NoteDock\n\nSnippets :\n```\nsudo systemctl status nginx\n```\nCtrl+Alt+N : afficher/masquer · Ctrl+Alt+Q : capture rapide · Glisse les cartes pour les réorganiser · Réglages : ⚙'
+      body: 'NoteDock reste sur le bord de l’écran :\n- **Ctrl+Alt+N** : afficher ou masquer le panneau, depuis n’importe quelle application\n- **Ctrl+K** : chercher une note, une tâche ou une commande\n- **⚙** en haut : position, largeur, thème, raccourcis\n\n## Premiers pas\n- [ ] Écrire une note : champ du bas, puis Entrée (ou Ctrl+N)\n- [ ] Ajouter une tâche : onglet Tâches, puis le champ du bas\n- [ ] Glisser une carte hors du panneau : elle devient un post-it\n- [x] Ouvrir NoteDock\n\nCochez les cases au fil de l’eau, puis supprimez cette note quand vous voulez.'
     }],
-    projects: [{ id: pid, name: 'Infra', color: 'blue', ...gfields({}) }],
+    projects: [{ id: pid, name: 'Personnel', color: 'blue', ...gfields({}) }],
     gknown: [], trash: [], templates: [], history: {}, cknown: [],
     tasks: [{
-      id: uid(), title: 'Renouveler le certificat SSL', desc: '- [ ] Générer la CSR\n- [ ] Déployer sur le load balancer',
-      project: pid, status: 'todo', prio: 3, due: ymd(today), tags: ['ssl'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, pinned: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
+      id: uid(), title: 'Découvrir NoteDock', desc: '- [ ] Cocher la case ronde pour terminer une tâche\n- [ ] Ouvrir la tâche pour lui donner une échéance ou un rappel',
+      project: pid, status: 'todo', prio: 2, due: ymd(today), tags: ['aide'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, pinned: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
     }]
   };
 }
