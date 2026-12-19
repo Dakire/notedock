@@ -51,3 +51,27 @@ export function backlinks(notes, note) {
 
 /** Titre valide pour une note créée depuis un lien (borné, sans crochets ni retour à la ligne). */
 export const linkNoteTitle = t => String(t || '').replace(/[[\]\n\r]/g, ' ').trim().slice(0, LINK_MAX);
+
+/**
+ * Note renommée : textes à réécrire pour que ses liens la suivent. [{ kind: 'note' | 'task', id, text }].
+ * Rien si l'ancien ou le nouveau titre est vide, s'ils ont la même clé, ou si une AUTRE note porte encore l'ancien
+ * titre (les liens la visent alors). Notes verrouillées jamais lues ; descriptions de tâches comprises.
+ */
+export function retitleLinks(state, noteId, oldTitle, newTitle) {
+  const ko = key(oldTitle), nt = linkNoteTitle(newTitle);
+  if (!ko || !key(nt) || ko === key(nt)) return [];
+  if (state.notes.some(n => n.id !== noteId && key(n.title) === ko)) return [];
+  const rewrite = text => String(text).replace(LINK_RE, (m, t) => (key(t) === ko ? `[[${nt}]]` : m));
+  const out = [];
+  for (const n of state.notes) {
+    if (n.locked || !n.body.includes('[[')) continue;
+    const text = rewrite(n.body);
+    if (text !== n.body) out.push({ kind: 'note', id: n.id, text });
+  }
+  for (const t of state.tasks) {
+    if (!t.desc || !t.desc.includes('[[')) continue;
+    const text = rewrite(t.desc);
+    if (text !== t.desc) out.push({ kind: 'task', id: t.id, text });
+  }
+  return out;
+}

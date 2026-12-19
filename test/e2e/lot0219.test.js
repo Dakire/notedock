@@ -54,3 +54,45 @@ test('poignée de largeur : bord intérieur selon le côté, absente en flottant
     await closeApp(app);
   }
 });
+
+test('liens [[ ]] : autocomplétion au clavier, puis renommer la note visée met les liens à jour (annulable)', async () => {
+  const dir = tmpDir();
+  const note = (id, title, body) => ({ id, title, body, color: 'yellow', pinned: false, archived: false, tags: [], order: 0, created: 1, updated: 1 });
+  fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 13, settings: { dock: 'right', reserveSpace: false }, projects: [], tasks: [], notes: [
+    note('a', 'Réunion lundi', 'ordre du jour'), note('b', 'Compte rendu', 'Voir '), note('c', 'Recettes', '')
+  ] }));
+  const { app, page } = await launch(dir);
+  try {
+    await page.click('.tab[data-tab="notes"]');
+    await page.click('#list .note[data-id="b"]');
+    const ta = page.locator('#sheet .s-body');
+    await ta.press('End');
+    await ta.pressSequentially('[[reu');
+    const opts = page.locator('#sheet .lk-ac [role=option]');
+    assert.deepEqual(await opts.allTextContents(), ['Réunion lundi']);
+    assert.equal(await ta.getAttribute('aria-expanded'), 'true');
+    await ta.press('Enter');
+    assert.equal(await ta.inputValue(), 'Voir [[Réunion lundi]]');
+    assert.equal(await page.locator('#sheet .lk-ac').isHidden(), true);
+    // Échap ferme la liste sans fermer la fiche
+    await ta.pressSequentially(' [[R');
+    assert.equal(await opts.count(), 2);
+    await ta.press('Escape');
+    assert.equal(await page.locator('#sheet .s-body').count(), 1);
+    await ta.press('Control+a'); await ta.pressSequentially('Voir [[Réunion lundi]]');
+    await page.click('#sheet button[data-sa="close"]');
+    // renommer la note visée
+    await page.click('#list .note[data-id="a"]');
+    await page.locator('#sheet .s-title').fill('Réunion mardi');
+    await page.click('#sheet button[data-sa="close"]');
+    await page.waitForTimeout(200);
+    assert.match(await page.locator('#toast').textContent(), /Liens vers « Réunion lundi » mis à jour \(1 élément\)/);
+    const body = () => page.locator('#list .note[data-id="b"]').textContent();
+    assert.match(await body(), /Réunion mardi/);
+    await page.click('#toast [data-sa="undo"]');
+    await page.waitForTimeout(200);
+    assert.match(await body(), /Réunion lundi/);
+  } finally {
+    await closeApp(app);
+  }
+});

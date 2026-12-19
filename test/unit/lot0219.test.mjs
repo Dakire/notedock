@@ -59,3 +59,30 @@ test('lot0219 import .zip refusé : pièces jointes nouvelles retirées tout de 
   assert.equal(await handlers['attach:import-refused'](ev, []), 0);
   assert.equal(list().length, 3);
 });
+
+test('lot0219 liens : renommer une note réécrit les [[liens]] qui la visent (notes et tâches), sans toucher au reste', async () => {
+  const { retitleLinks } = await import('../../src/renderer/js/core/links.js');
+  const n = (id, title, body, extra = {}) => ({ id, title, body, locked: false, ...extra });
+  const st = {
+    notes: [
+      n('a', 'Réunion lundi', 'corps'),
+      n('b', 'Compte rendu', 'Voir [[reunion LUNDI]] et [[Autre]] ; encore [[Réunion lundi]].'),
+      n('c', 'Coffre', 'nd1:chiffré [[Réunion lundi]]', { locked: true }),
+      n('d', 'Sans lien', 'rien')
+    ],
+    tasks: [{ id: 't', desc: '- [ ] relire [[Réunion lundi]]' }, { id: 'u', desc: '' }]
+  };
+  const out = retitleLinks(st, 'a', 'Réunion lundi', 'Réunion mardi');
+  assert.deepEqual(out, [
+    { kind: 'note', id: 'b', text: 'Voir [[Réunion mardi]] et [[Autre]] ; encore [[Réunion mardi]].' },
+    { kind: 'task', id: 't', text: '- [ ] relire [[Réunion mardi]]' }
+  ]);
+  // même clé (casse, accents), titre vide, ou autre note portant encore l'ancien titre : rien
+  assert.deepEqual(retitleLinks(st, 'a', 'Réunion lundi', 'REUNION lundi'), []);
+  assert.deepEqual(retitleLinks(st, 'a', 'Réunion lundi', '   '), []);
+  assert.deepEqual(retitleLinks(st, 'a', '', 'X'), []);
+  const twin = { ...st, notes: [...st.notes, n('e', 'réunion lundi', '')] };
+  assert.deepEqual(retitleLinks(twin, 'a', 'Réunion lundi', 'Réunion mardi'), []);
+  // crochets / retours à la ligne du nouveau titre neutralisés
+  assert.equal(retitleLinks(st, 'a', 'Réunion lundi', 'Bilan [final]\n')[0].text, 'Voir [[Bilan  final]] et [[Autre]] ; encore [[Bilan  final]].');
+});

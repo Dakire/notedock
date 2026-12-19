@@ -16,6 +16,7 @@ import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { settingsHtml } from './settings.js';
 import { toast } from './toast.js';
 import { listKeys, applyFormat } from './textedit.js';
+import { wireLinkComplete } from './linkcomplete.js';
 import { TEXT_COLORS, HL_COLORS } from '../core/format.js';
 import { keysFor, shortcutById } from '../core/keys.js';
 import { titleFromText as taskTitleFrom, renderBody, toggleLine } from '../core/markdown.js';
@@ -25,7 +26,7 @@ import { detach } from './stickies.js';
 import { render } from './views.js';
 import { sheetGone } from '../core/guards.js';
 import { newPasswordError, passwordChangeError } from '../core/vaultpw.js';
-import { outLinks, backlinks } from '../core/links.js';
+import { outLinks, backlinks, retitleLinks } from '../core/links.js';
 
 let draftColor = 'blue';
 let contactSearch = async () => { throw new Error('Recherche de contacts indisponible'); };
@@ -44,6 +45,23 @@ export function openSheet(s) {
   renderSheet();
 }
 
+/** Note renommée : les [[liens]] qui visaient l'ancien titre suivent (annulable). */
+function followLinks(id, oldTitle) {
+  const n = getNote(id);
+  if (!n) return;
+  const changes = retitleLinks(store.get(), id, oldTitle, n.title);
+  if (!changes.length) return;
+  const e = store.record('Mettre à jour les liens', st => {
+    for (const c of changes) {
+      const o = (c.kind === 'note' ? st.notes : st.tasks).find(x => x.id === c.id);
+      if (!o) continue;
+      if (c.kind === 'note') o.body = c.text; else o.desc = c.text;
+      o.updated = now();
+    }
+  });
+  if (e) toast.show(`Liens vers « ${oldTitle} » mis à jour (${changes.length} élément${changes.length > 1 ? 's' : ''})`, { undo: e });
+}
+
 /** Instantané « avant édition » de la note si elle a changé pendant cette ouverture. */
 function commitHistory(s) {
   if (!s || s.type !== 'note' || !s.base) return;
@@ -55,11 +73,13 @@ function commitHistory(s) {
 export function closeSheet() {
   const s = ui.sheet;
   if (!s) return;
+  const oldTitle = s.type === 'note' && s.base ? s.base.title : null; // avant commitHistory (qui l'efface)
   commitHistory(s);
   if (s.pw) persistVault(s);
   clearVault(s);
   // Une note/tâche laissée vide est supprimée silencieusement.
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.title.trim() && !n.body.trim()) store.mutate(st => { st.notes = st.notes.filter(x => x !== n); }); }
+  if (oldTitle !== null) followLinks(s.id, oldTitle);
   let hidden = false;
   if (s.type === 'task') {
     const t = getTask(s.id);
@@ -416,7 +436,9 @@ function wire() {
   const ta = $('.s-body', el);
   if (isNote && getNote(s.id).locked) ta.oninput = () => { s.plain = ta.value; s.dirty = true; clearTimeout(s.t); s.t = setTimeout(() => persistVault(s), 1200); };
   else ta.oninput = () => edit(o => { o[field] = ta.value; });
-  ta.onkeydown = e => listKeys(e, ta);
+  // [[ : titres de notes proposés (la note ouverte exclue) ; touches de la liste avant celles des listes à puces
+  const linkKey = wireLinkComplete(ta, { titles: () => store.get().notes.filter(n => !n.archived).map(n => n.title), self: () => (isNote ? getNote(s.id)?.title || '' : '') });
+  ta.onkeydown = e => { if (!linkKey(e)) listKeys(e, ta); };
   const pv = $('.s-preview', el);
   if (pv) pv.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); togglePreview(false); } };
   // Échap dans une rangée de couleurs : la referme (la fiche reste ouverte) et rend le focus au texte.
