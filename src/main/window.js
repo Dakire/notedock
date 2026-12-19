@@ -155,6 +155,32 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
     geomTimer = setTimeout(commitGeometry, 220);
   }
 
+  /**
+   * Poignée visible du bord intérieur (renderer) : 'start' / 'move' / 'end'. La largeur vient de la position réelle du
+   * curseur (DIP), pas de l'événement de la page (zoom, mise à l'échelle). Pendant le geste : bornes seules, sans
+   * réserver (comme un glisser à la souris) ; au relâchement : largeur mémorisée, réservation recalée.
+   */
+  let gripping = false, gripTimer = null;
+  function grip(phase) {
+    if (!win || win.isDestroyed() || st.dock === 'float' || collapsed || !['start', 'move', 'end'].includes(phase)) return;
+    if (phase !== 'start' && !gripping) return;
+    const p = screen.getCursorScreenPoint(), b = win.getBounds(), a = dockArea(b);
+    const w = dockGeo.clampWidth(st.dock === 'left' ? p.x - b.x : b.x + b.width - p.x, a);
+    clearTimeout(gripTimer);
+    if (phase === 'end') {
+      gripping = false; dragging = false;
+      const changed = w !== st.width;
+      st.width = w;
+      layout();
+      if (changed) onPatch({ width: w });
+      return;
+    }
+    gripping = true; dragging = true;
+    // filet : page plantée ou relâchement perdu -> le geste se termine seul (sinon plus aucun recollage)
+    gripTimer = setTimeout(() => grip('end'), 15000);
+    setBounds(dockGeo.dockBounds({ dock: st.dock, width: w, area: a }));
+  }
+
   /** Changement demandé par le renderer (réglages). Valide tout. */
   function apply(s) {
     if (!s || typeof s !== 'object') return;
@@ -265,13 +291,13 @@ function createWindowManager({ BrowserWindow, screen, logger, paths, initial, on
   }
 
   return {
-    create, show, toggle, apply, patch, layout, checkFullscreen,
+    create, show, toggle, apply, patch, layout, checkFullscreen, grip,
     get win() { return win; },
     get settings() { return { ...st }; },
     get collapsed() { return collapsed; },
     get fullscreenApp() { return fullscreenApp; },
     setQuitting() { quitting = true; },
-    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(fsTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); clearTimeout(dragTimer); }
+    dispose() { releaseBar(); clearTimeout(barTimer); clearInterval(fsTimer); clearInterval(hideTimer); clearTimeout(geomTimer); clearTimeout(progTimer); clearTimeout(dragTimer); clearTimeout(gripTimer); }
   };
 }
 

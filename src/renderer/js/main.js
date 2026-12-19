@@ -579,6 +579,22 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'expFiles') { ui.exportFiles = e.target.checked; refreshSettings('#expFiles'); }
 });
 
+// Poignée du bord intérieur (panneau ancré) : la largeur est calculée par le processus principal à partir du curseur.
+(() => {
+  const g = $('#grip');
+  if (!g || !api.grip) return;
+  let on = false, raf = 0;
+  const stop = () => { if (!on) return; on = false; cancelAnimationFrame(raf); g.classList.toggle('active', false); api.grip('end'); };
+  g.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    g.setPointerCapture(e.pointerId);
+    on = true; g.classList.toggle('active', true); api.grip('start');
+  });
+  g.addEventListener('pointermove', () => { if (on && !raf) raf = requestAnimationFrame(() => { raf = 0; if (on) api.grip('move'); }); });
+  g.addEventListener('pointerup', stop);
+  g.addEventListener('lostpointercapture', stop);
+})();
 // bandes horizontales sans barre de défilement (puces de filtre, onglets des paramètres en panneau étroit) :
 // la molette verticale les fait défiler, sinon les dernières puces restent inatteignables à la souris
 document.addEventListener('wheel', e => {

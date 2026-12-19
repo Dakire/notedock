@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   info: () => ipcRenderer.invoke('app:info'),
   setZoom: f => { if (Number.isFinite(f)) webFrame.setZoomFactor(Math.min(1.5, Math.max(0.7, f))); },
   applyWindow: s => ipcRenderer.send('win:apply', s),
+  grip: phase => ipcRenderer.send('win:grip', phase),
   syncSettings: s => ipcRenderer.send('settings:sync', s),
   setLogin: on => ipcRenderer.send('login:set', !!on),
   dockChanged: () => ipcRenderer.send('dock:changed'),

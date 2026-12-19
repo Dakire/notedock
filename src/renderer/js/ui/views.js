@@ -51,6 +51,7 @@ function draw(state) {
   $('#btnView').setAttribute('aria-label', $('#btnView').title);
   const kind = ui.tab === 'all' ? ui.quickType : ui.tab === 'notes' ? 'note' : 'task';
   $('#quick').placeholder = (kind === 'note' ? 'Nouvelle note…  #tag' : 'Nouvelle tâche…  #tag !1-3 @auj @dem @+3') + (ui.tab === 'all' ? '  ·  t: n: l:' : '');
+  document.documentElement.dataset.side = state.settings.dock; // poignée de largeur (bord intérieur) ; pas data-dock : réservé aux boutons de position
   $$('[data-dock]').forEach(b => { const on = b.dataset.dock === state.settings.dock; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#btnPin').classList.toggle('on', state.settings.alwaysOnTop);
   $('#btnPin').setAttribute('aria-pressed', state.settings.alwaysOnTop);

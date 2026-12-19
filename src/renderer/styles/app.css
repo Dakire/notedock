@@ -186,6 +186,13 @@ mark.hl .tc-rouge,mark.hl .tc-orange,mark.hl .tc-vert,mark.hl .tc-bleu,mark.hl .
 
 /* pied */
 #foot{display:flex;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--border);background:var(--panel)}
+/* poignée de largeur, bord intérieur du panneau ancré : repère discret, curseur ↔, trait d'accent au survol */
+#grip{position:fixed;top:0;bottom:0;width:5px;z-index:30;cursor:ew-resize;display:none;-webkit-app-region:no-drag}
+:root[data-side=left] #grip{display:block;right:0}
+:root[data-side=right] #grip{display:block;left:0}
+#grip::after{content:"";position:absolute;top:50%;width:3px;height:36px;margin-top:-18px;border-radius:3px;background:var(--border);left:1px}
+#grip:hover::after,#grip.active::after{top:0;height:100%;margin-top:0;background:var(--accent);opacity:.7}
+@media (forced-colors:active){#grip::after{background:CanvasText}#grip:hover::after,#grip.active::after{background:Highlight}}
 #foot>.ib,#foot>.chip{flex:none} /* panneau étroit : le champ rétrécit, jamais les boutons (le + sortait du cadre à 300 px) */
 
 #quick{flex:1;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);outline:0;user-select:text}
