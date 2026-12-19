@@ -51,7 +51,7 @@ Texte enrichi (boutons de la fiche ou raccourcis) : `**gras**`, `*italique*`, `+
 - **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON ; incluses dans l'export `.zip`).
 
 ## Synchronisation Google
-Tâches ↔ Google Tasks, notes ↔ Google Drive (dossier `NoteDock`), échéances → Google Agenda (sens unique, événements « journée entière »), contacts en lecture seule, avec **vos propres identifiants OAuth** (aucun serveur intermédiaire) : voir [docs/google-setup.md](docs/google-setup.md).
+Tâches ↔ Google Tasks, notes ↔ Google Drive (dossier `NoteDock`), échéances → Google Agenda (sens unique, événements « journée entière », ou à l'heure du rappel s'il tombe le jour de l'échéance), contacts en lecture seule, avec **vos propres identifiants OAuth** (aucun serveur intermédiaire) : voir [docs/google-setup.md](docs/google-setup.md).
 
 ## Importer Google Keep
 Keep n'a pas d'API publique pour les comptes personnels. Exportez vos notes sur [Google Takeout](https://takeout.google.com/) (produit « Keep »), puis *Paramètres → Données → Importer depuis Keep…* et choisissez le `.zip` (ou les `.json`). Les notes sont converties (listes → cases à cocher, étiquettes → tags, couleur, épinglage, archive) ; la corbeille est ignorée et les doublons sont évités. Annulation possible juste après.

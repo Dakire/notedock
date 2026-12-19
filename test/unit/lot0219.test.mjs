@@ -117,3 +117,40 @@ test('lot0219 ménage des pièces jointes : celles que citent les sauvegardes ga
   assert.ok(!left.includes(orphan.id));
   assert.equal(await handlers['attach:gc'](ev, 'pas une liste'), 0);
 });
+
+test('lot0219 agenda : rappel le jour de l’échéance -> événement de 30 min à cette heure ; passage journée entière <-> heure', async () => {
+  const { eventBody, hashEvent, mergeCalendar } = await import('../../src/renderer/js/core/csync.js');
+  const { createCalendarApi } = require('../../src/main/google/calendar-api.js');
+  const at = new Date(2026, 11, 24, 9, 45).getTime(); // 24 déc. 2026, 9 h 45 (heure locale)
+  const task = (o = {}) => ({ id: 't1', title: 'Appel', desc: '', due: '2026-12-24', status: 'todo', archived: false, calId: null, calHash: null, remindAt: null, ...o });
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const ev = eventBody(task({ remindAt: at }));
+  assert.deepEqual(ev.start, { dateTime: '2026-12-24T09:45:00', timeZone: tz });
+  assert.deepEqual(ev.end, { dateTime: '2026-12-24T10:15:00', timeZone: tz });
+  // rappel un autre jour (ou aucun) : journée entière, empreinte identique à celle d'avant la 0.2.19
+  assert.deepEqual(eventBody(task({ remindAt: at + 86400000 })).start, { date: '2026-12-24' });
+  assert.equal(hashEvent(task()), JSON.stringify(['Appel', '', '2026-12-24']));
+  // le processus principal valide l'heure et le fuseau ; jamais de mélange date / heure
+  const sent = [];
+  const api = createCalendarApi({ getToken: async () => 'tok', fetch: async (url, o) => { sent.push(JSON.parse(o.body || 'null')); return new Response(JSON.stringify({ id: 'E1' }), { status: 200, headers: { 'content-type': 'application/json' } }); }, retries: 0 });
+  await api.insert(ev);
+  assert.deepEqual(sent[0].start, ev.start);
+  for (const bad of [{ ...ev, start: { dateTime: '2026-12-24 09:45', timeZone: tz } }, { ...ev, start: { dateTime: '2026-12-24T09:45:00', timeZone: 'x"/../' } }, { ...ev, end: { date: '2026-12-25' } }]) {
+    await assert.rejects(api.insert(bad), /invalide/);
+  }
+  // journée entière -> heure précise : l'événement est retiré puis recréé (pas de modification qui garderait « date »)
+  const calls = [], events = new Map(); let n = 0;
+  const fake = { insert: async e => { calls.push('insert'); const id = `E${++n}`; events.set(id, e); return { id }; }, patch: async (id, e) => { calls.push('patch'); events.set(id, e); }, remove: async id => { calls.push('remove'); events.delete(id); } };
+  let r = await mergeCalendar({ tasks: [task()], cknown: [] }, fake);
+  r = await mergeCalendar({ tasks: [{ ...r.work.tasks[0], remindAt: at }], cknown: r.work.cknown }, fake);
+  assert.deepEqual(calls, ['insert', 'remove', 'insert']);
+  assert.equal(events.size, 1);
+  assert.deepEqual([...events.values()][0].start.dateTime, '2026-12-24T09:45:00');
+  // heure déplacée le même jour : simple modification
+  r = await mergeCalendar({ tasks: [{ ...r.work.tasks[0], remindAt: at + 3600000 }], cknown: r.work.cknown }, fake);
+  assert.deepEqual(calls.slice(3), ['patch']);
+  // retour en journée entière : retiré puis recréé
+  await mergeCalendar({ tasks: [{ ...r.work.tasks[0], remindAt: null }], cknown: r.work.cknown }, fake);
+  assert.deepEqual(calls.slice(4), ['remove', 'insert']);
+  assert.deepEqual([...events.values()][0].start, { date: '2026-12-24' });
+});

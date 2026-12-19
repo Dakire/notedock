@@ -35,7 +35,7 @@ Activez « Synchroniser les notes avec Google Drive » : NoteDock crée le dossi
 - Le droit `drive.file` ne donne accès qu'aux fichiers **créés par NoteDock** : un fichier que vous déposez vous-même dans le dossier n'est pas vu. NoteDock n'a jamais accès au reste de votre Drive.
 
 ## Tâches → Google Agenda
-Activez « Échéances dans Google Agenda » : chaque tâche **ouverte, non archivée, avec une échéance** devient un événement « journée entière » sur votre agenda principal (affiché comme *disponible*, sans notification Google). Le titre, la description et la date suivent la tâche ; terminer, archiver, supprimer la tâche ou retirer son échéance supprime l'événement.
+Activez « Échéances dans Google Agenda » : chaque tâche **ouverte, non archivée, avec une échéance** devient un événement « journée entière » sur votre agenda principal (affiché comme *disponible*, sans notification Google). Si la tâche a un rappel à heure précise le jour de son échéance, l’événement dure 30 min à cette heure. Le titre, la description, la date et l’heure suivent la tâche ; terminer, archiver, supprimer la tâche ou retirer son échéance supprime l'événement.
 
 - **Sens unique** : modifier ou déplacer l'événement dans Agenda ne change pas la tâche. NoteDock ne relit pas Agenda : un événement que vous supprimez est recréé seulement lorsque la tâche est modifiée (titre, description, échéance).
 - NoteDock ne touche qu'aux événements qu'il a créés (identifiés par une propriété privée) ; vos autres événements ne sont jamais lus ni modifiés.

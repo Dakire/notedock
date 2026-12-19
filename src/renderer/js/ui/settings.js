@@ -60,7 +60,7 @@ const pill = (cls, text) => `<span class="pill ${cls}">${text}</span>`;
 function googleServices(s, g) {
   const svc = [
     ['googleTasks', 'Google Tasks', true, 'Projets ↔ listes ; titre, description, échéance, terminée. Toutes les 5 min et à l’ouverture.'],
-    ['googleCalendar', 'Google Agenda', g.calendar, 'Chaque tâche ouverte avec une échéance devient un événement « journée entière » (NoteDock → Agenda). Retiré à la fin de la tâche.'],
+    ['googleCalendar', 'Google Agenda', g.calendar, 'Chaque tâche ouverte avec une échéance devient un événement « journée entière », ou de 30 min à l’heure de son rappel s’il tombe ce jour-là (NoteDock → Agenda). Retiré à la fin de la tâche.'],
     ['googleDrive', 'Google Drive', g.drive, 'Un fichier .md par note dans Mon Drive › NoteDock.'],
     [null, 'Google Contacts', g.contacts, 'Lecture seule : chercher un contact depuis une tâche.']
   ];

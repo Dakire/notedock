@@ -2,7 +2,8 @@ import { addDays, isYmd, ymd } from './dates.js';
 
 /**
  * Tâches -> Google Agenda (sens unique). Une tâche ouverte, non archivée et avec échéance devient un événement « journée entière »
- * (affiché comme disponible) sur l'agenda principal ; terminée, archivée, sans échéance ou supprimée, son événement est retiré.
+ * (affiché comme disponible) sur l'agenda principal, ou de 30 min à l'heure de son rappel si ce rappel tombe le jour
+ * de l'échéance ; terminée, archivée, sans échéance ou supprimée, son événement est retiré.
  * Seuls les événements créés ici sont touchés (identifiants suivis dans `tasks[].calId` et `cknown`). Pur : `api` est injecté.
  *   api : insert(event) -> {id} · patch(id, event) · remove(id)
  */
@@ -11,24 +12,45 @@ export const GONE = /\b(404|410)\b/;
 
 export const wantsEvent = (t, enabled = true) => !!enabled && isYmd(t.due) && t.status !== 'done' && !t.archived;
 
+const pad = n => String(n).padStart(2, '0');
+const localIso = d => `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+export const EVENT_MIN = 30;
+/** Heure de l'événement : le rappel de la tâche s'il tombe le jour de l'échéance, sinon null (journée entière). */
+export function eventTime(t) {
+  if (!Number.isFinite(t.remindAt) || !isYmd(t.due)) return null;
+  const d = new Date(t.remindAt);
+  return ymd(d) === t.due ? d : null;
+}
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
+
 export function eventBody(t) {
   const [y, m, d] = t.due.split('-').map(Number);
+  const at = eventTime(t), tz = at && zone();
   return {
     summary: clip(String(t.title ?? '').trim() || '(sans titre)', 200),
     description: clip(t.desc, 8000),
-    start: { date: t.due }, end: { date: ymd(addDays(new Date(y, m - 1, d), 1)) },
+    ...(at
+      ? { start: { dateTime: localIso(at), timeZone: tz }, end: { dateTime: localIso(new Date(at.getTime() + EVENT_MIN * 60000)), timeZone: tz } }
+      : { start: { date: t.due }, end: { date: ymd(addDays(new Date(y, m - 1, d), 1)) } }),
     transparency: 'transparent', reminders: { useDefault: false },
     extendedProperties: { private: { nd: t.id } }
   };
 }
-export const hashEvent = t => JSON.stringify([clip(String(t.title ?? '').trim(), 200), clip(t.desc, 8000), t.due]);
+// Heure ajoutée seulement si l'événement en a une : l'empreinte des événements « journée entière » d'avant ne change pas
+// (pas de vague de modifications à la mise à jour de l'application).
+export const hashEvent = t => {
+  const at = eventTime(t);
+  return JSON.stringify([clip(String(t.title ?? '').trim(), 200), clip(t.desc, 8000), t.due, ...(at ? [localIso(at)] : [])]);
+};
+/** L'événement envoyé était-il à heure précise ? (d'après son empreinte) */
+const wasTimed = h => { try { return JSON.parse(h).length > 3; } catch { return false; } };
 
 /**
  * @param {{tasks: object[], cknown: string[]}} snap
  * @returns {{ work: {tasks: object[], cknown: string[]}, stats }}
  */
 export async function mergeCalendar(snap, api, { enabled = true } = {}) {
-  const tasks = snap.tasks.map(t => ({ id: t.id, title: t.title, desc: t.desc, due: t.due, status: t.status, archived: !!t.archived, calId: t.calId || null, calHash: t.calHash || null }));
+  const tasks = snap.tasks.map(t => ({ id: t.id, title: t.title, desc: t.desc, due: t.due, remindAt: t.remindAt ?? null, status: t.status, archived: !!t.archived, calId: t.calId || null, calHash: t.calHash || null }));
   const known = new Set(snap.cknown || []);
   const stats = { created: 0, updated: 0, removed: 0, errors: [] };
   const safe = async (label, fn) => { try { return await fn(); } catch (e) { stats.errors.push(`${label} : ${e && e.message ? e.message : e}`); return undefined; } };
@@ -53,7 +75,13 @@ export async function mergeCalendar(snap, api, { enabled = true } = {}) {
   for (const t of tasks) {
     if (wantsEvent(t, enabled)) {
       if (!t.calId) await safe(`événement « ${t.title} »`, () => create(t));
-      else if (t.calHash !== hashEvent(t)) {
+      else if (t.calHash !== hashEvent(t) && wasTimed(t.calHash) !== !!eventTime(t)) {
+        // journée entière <-> heure précise : retiré puis recréé (une modification devrait effacer l'ancien champ)
+        await safe(`événement « ${t.title} »`, async () => {
+          await drop(t.calId, true); t.calId = null; t.calHash = null;
+          await create(t);
+        });
+      } else if (t.calHash !== hashEvent(t)) {
         await safe(`événement « ${t.title} »`, async () => {
           try { await api.patch(t.calId, eventBody(t)); t.calHash = hashEvent(t); stats.updated++; }
           catch (e) { // supprimé dans Agenda : on le recrée
