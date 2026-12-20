@@ -5,7 +5,7 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
-## 0.2.23 (non publiée)
+## 0.2.23
 Glisser une note hors du panneau pour en faire un post-it : un geste qu'on voit.
 - **Image de glisser** : une note seule apparaît comme un petit post-it à sa couleur, légèrement incliné, avec son titre et le début de son texte (avant : une étiquette avec le titre). Tâches et groupes gardent l'étiquette compacte.
 - **Bandeau d'indication** au bas de la liste pendant le glisser d'une note détachable : « Glissez hors du panneau pour créer un post-it », puis « Lâchez pour créer le post-it » une fois le curseur sorti de la fenêtre. Pas de bandeau pour une tâche, une note verrouillée ou archivée, un groupe, ni en lecture seule ; il n'apparaît qu'après un court délai (pas de clignotement lors d'un simple réordonnancement).
