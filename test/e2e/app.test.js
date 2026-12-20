@@ -138,6 +138,8 @@ test('parcours complet : tâche, projet, kanban, suppression + annulation', asyn
       fire(task, 'dragstart'); fire(target, 'dragover'); fire(target, 'drop'); fire(task, 'dragend');
     });
     await expectCount(page, '.col[data-col=done] .task', 1, 'Proxmox');
+    // Panneau étroit (0.2.24) : une colonne à la fois ; la tâche est dans « Terminé », affichée par son onglet.
+    await page.click('.bseg [data-col=done]');
     await page.locator('.task', { hasText: 'Proxmox' }).click();
     await sheetAction(page, 'del');
     await expectCount(page, '.task', 0, 'Proxmox');
@@ -335,7 +337,8 @@ test('modèles (intégré + perso) et rappel à heure précise avec report', asy
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
     // modèle intégré -> note préremplie
-    await page.click('#btnTpl');
+    await page.click('#btnAddMenu');
+    await page.click('#addMenu [data-am=tpl]');
     await page.locator('.contact', { hasText: 'Compte rendu de réunion' }).locator('[data-tp=use]').click();
     await page.locator('.sheet .s-title').waitFor();
     assert.match(await page.inputValue('.sheet .s-title'), /^Réunion \d{2}\/\d{2}\/\d{4}$/);
