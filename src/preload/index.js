@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   }),
   sticky: Object.freeze({
     open: (id, opts) => ipcRenderer.send('stickies:open', id, opts),
-    drop: id => ipcRenderer.send('stickies:drop', id),
+    drop: (id, opts) => ipcRenderer.send('stickies:drop', id, opts),
     push: (id, note) => ipcRenderer.send('stickies:push', id, note),
     close: id => ipcRenderer.send('stickies:close', id),
     onEvent: cb => sub('stickies:event', cb)

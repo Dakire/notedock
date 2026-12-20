@@ -16,6 +16,9 @@ const GEOM_MS = 400;
 const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 64 && ![...id].some(c => c.charCodeAt(0) < 32);
 const finite = b => !!b && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k]));
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+/** Couleur de fond demandée par la page (« #rrggbb » seulement) : la fenêtre s'ouvre dans la couleur de la note. */
+const cleanBg = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : null);
+const FADE_MS = 180, FADE_STEP = 15;
 
 function createStickies({ BrowserWindow, screen, logger, paths, onEvent, devTools = false }) {
   const open = new Map();      // noteId -> { win, top }
@@ -36,7 +39,19 @@ function createStickies({ BrowserWindow, screen, logger, paths, onEvent, devTool
   const applyTop = e => { if (!e.win.isDestroyed()) e.win.setAlwaysOnTop(e.top && !suspended, 'floating'); };
 
   /** Ouvre (ou met au premier plan) le post-it d'une note. Renvoie false si refusé. */
-  function show(id, { bounds = null, at = null, top = true, focus = true } = {}) {
+  /** Apparition en fondu (Windows, macOS ; sans effet ailleurs, où la page joue sa propre petite animation). */
+  function fadeIn(win) {
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (win.isDestroyed()) { clearInterval(timer); return; }
+      const k = Math.min(1, (Date.now() - t0) / FADE_MS);
+      win.setOpacity(1 - (1 - k) ** 3); // départ rapide, arrivée douce
+      if (k >= 1) clearInterval(timer);
+    }, FADE_STEP);
+    win.once('closed', () => clearInterval(timer));
+  }
+
+  function show(id, { bounds = null, at = null, top = true, focus = true, bg = null, fade = false } = {}) {
     if (!validId(id)) return false;
     const cur = open.get(id);
     if (cur && !cur.win.isDestroyed()) { if (focus) { cur.win.show(); cur.win.focus(); } return true; }
@@ -44,7 +59,7 @@ function createStickies({ BrowserWindow, screen, logger, paths, onEvent, devTool
     const b = place(bounds, at);
     const win = new BrowserWindow({
       ...b, minWidth: SIZE.minWidth, minHeight: SIZE.minHeight, frame: false, show: false, skipTaskbar: true,
-      maximizable: false, minimizable: false, fullscreenable: false, backgroundColor: '#4d4420', title: 'Post-it — NoteDock', icon: paths.icon,
+      maximizable: false, minimizable: false, fullscreenable: false, backgroundColor: cleanBg(bg) || '#4d4420', title: 'Post-it — NoteDock', icon: paths.icon,
       webPreferences: {
         preload: paths.preload, contextIsolation: true, nodeIntegration: false, sandbox: true,
         webSecurity: true, allowRunningInsecureContent: false, spellcheck: true, devTools: !!devTools
@@ -57,7 +72,12 @@ function createStickies({ BrowserWindow, screen, logger, paths, onEvent, devTool
     applyTop(entry);
     win.setMenuBarVisibility(false);
     win.loadFile(paths.html);
-    win.once('ready-to-show', () => { if (win.isDestroyed()) return; if (focus) win.show(); else win.showInactive(); });
+    if (fade) win.setOpacity(0);
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed()) return;
+      if (focus) win.show(); else win.showInactive();
+      if (fade) fadeIn(win);
+    });
 
     let geomTimer = null;
     const geom = () => {
@@ -119,4 +139,4 @@ function createStickies({ BrowserWindow, screen, logger, paths, onEvent, devTool
   };
 }
 
-module.exports = { createStickies, SIZE, MAX_OPEN, validId };
+module.exports = { createStickies, SIZE, MAX_OPEN, validId, cleanBg };

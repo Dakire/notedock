@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { createStickies, MAX_OPEN, validId } = require('../../src/main/stickies');
+const { createStickies, MAX_OPEN, validId, cleanBg } = require('../../src/main/stickies');
 const { registerIpc, cleanStickyNote, serial } = require('../../src/main/ipc');
 
 const logger = { warn() {}, error() {}, info() {} };
@@ -25,7 +25,7 @@ function fakeBW() {
       this.webContents = { id: nextId++, on() {}, send: (ch, p) => self.sent.push([ch, p]) };
       made.push(this);
     }
-    setAlwaysOnTop(v) { this.top.push(v); } setMenuBarVisibility() {} loadFile(f) { this.file = f; } once() {}
+    setAlwaysOnTop(v) { this.top.push(v); } setOpacity(v) { this.opacity = v; } setMenuBarVisibility() {} loadFile(f) { this.file = f; } once() {}
     on(ev, fn) { this.handlers[ev] = fn; } getBounds() { return this.bounds; }
     isDestroyed() { return this.destroyed; } show() {} showInactive() {} focus() {}
     close() { this.destroyed = true; (this.handlers.closed || (() => {}))(); }
@@ -67,6 +67,18 @@ test('post-it: fenêtre isolée (sandbox, sans Node), un seul post-it par note, 
   assert.equal(st.idOf({ id: 999 }), null);
   assert.equal(st.idOf(null), null);
   assert.ok(!st.show('a\u0000b'));
+});
+
+test('lot0223 post-it: couleur de fond validée (#rrggbb seulement), fenêtre transparente au départ si fondu', () => {
+  assert.equal(cleanBg('#A1b2C3'), '#A1b2C3');
+  for (const bad of ['red', '#abc', '#abcdefg', 'url(x)', '#12345g', '', null, 42, ' #abcdef']) assert.equal(cleanBg(bad), null, String(bad));
+  const { st, made } = harness();
+  st.show('n1', { bg: '#112233', fade: true });
+  assert.equal(made[0].opts.backgroundColor, '#112233');
+  assert.equal(made[0].opacity, 0, 'invisible jusqu’au fondu');
+  st.show('n2', { bg: 'javascript:alert(1)' });
+  assert.equal(made[1].opts.backgroundColor, '#4d4420', 'couleur invalide : fond par défaut');
+  assert.equal(made[1].opacity, undefined, 'sans fondu : opacité non touchée');
 });
 
 test('post-it: bornes mémorisées réutilisées (et bornées), position hors écran corrigée', () => {
@@ -171,7 +183,12 @@ test('ipc post-it: la note visée vient de la fenêtre émettrice, jamais du mes
   assert.equal(shown.length, 0);
   cursor = { x: 900, y: 300 };
   on['stickies:drop'](fromMain, 'n1');
-  assert.deepEqual(shown.at(-1), ['n1', { at: { x: 900, y: 300 } }]);
+  assert.deepEqual(shown.at(-1), ['n1', { at: { x: 900, y: 300 }, bg: undefined, fade: false }]);
+  // Couleur et fondu transmis (la couleur est validée par stickies.show) ; fade n'est vrai que s'il vaut true.
+  on['stickies:drop'](fromMain, 'n1', { bg: '#aabbcc', fade: true });
+  assert.deepEqual(shown.at(-1), ['n1', { at: { x: 900, y: 300 }, bg: '#aabbcc', fade: true }]);
+  on['stickies:drop'](fromMain, 'n1', { fade: 'yes' });
+  assert.equal(shown.at(-1)[1].fade, false);
   on['stickies:open'](fromMain, 'n2', { beside: true });
   assert.deepEqual(shown.at(-1)[1].at, { x: 450, y: 80 });
 });

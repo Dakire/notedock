@@ -244,15 +244,16 @@ function registerStickyIpc({ ipcMain, on, ourPage, stickies, screen, wm, logger,
     const o = opts && typeof opts === 'object' ? opts : {};
     const w = getWindow();
     const at = o.beside && w && !w.isDestroyed() && w.isVisible() ? stickies.besidePanel(w.getBounds()) : null;
-    stickies.show(id, { bounds: o.bounds || null, top: o.top !== false, focus: o.focus !== false, at });
+    stickies.show(id, { bounds: o.bounds || null, top: o.top !== false, focus: o.focus !== false, at, bg: o.bg, fade: o.fade === true });
   });
   // Fin d'un glisser-déposer d'une carte note sans cible : on ouvre le post-it seulement si le curseur est HORS du panneau.
-  on('stickies:drop', (_e, id) => {
+  on('stickies:drop', (_e, id, opts) => {
     const w = getWindow();
     if (!screen || !w || w.isDestroyed()) return;
     const p = screen.getCursorScreenPoint();
     if (w.isVisible() && dockGeo.pointInside(p, w.getBounds())) return;
-    stickies.show(id, { at: p });
+    const o = opts && typeof opts === 'object' ? opts : {};
+    stickies.show(id, { at: p, bg: o.bg, fade: o.fade === true }); // couleur validée par stickies.show
   });
   on('stickies:push', (_e, id, payload) => { const n = cleanStickyNote(payload); if (n) stickies.send(id, 'sticky:note', n); });
   on('stickies:close', (_e, id) => stickies.close(id));
