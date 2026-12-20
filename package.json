@@ -1,7 +1,7 @@
 {
   "name": "notedock",
   "productName": "NoteDock",
-  "version": "0.2.24",
+  "version": "0.2.25",
   "description": "Notes, tâches et projets dans un panneau dockable sur le bord de l'écran",
   "private": true,
   "license": "GPL-3.0-only",
