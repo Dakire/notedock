@@ -179,3 +179,39 @@ test('lot0219 multi-écrans : panneau flottant envoyé sur l’écran suivant, g
   assert.equal(h.bounds.x, sys.displays[1].x + 1500);
   assert.equal(h.bounds.y, 100);
 });
+
+/* ---- Mises à jour : une version prête n'empêche plus de trouver la suivante ---- */
+test('lot0220 updater : version prête, puis une plus récente publiée -> téléchargée et proposée à la place', async () => {
+  const EventEmitter = require('events');
+  const { createUpdater } = require('../../src/main/updater');
+  let latest = '0.0.2', net = true;
+  const fake = Object.assign(new EventEmitter(), {
+    checkForUpdates: async () => {
+      fake.emit('checking-for-update');
+      if (!net) { fake.emit('error', new Error('ENOTFOUND github.com')); return; }
+      fake.emit('update-available', { version: latest });
+      fake.emit('download-progress', { percent: 40 });
+      fake.emit('update-downloaded', { version: latest });
+    },
+    quitAndInstall: () => { fake.installed = latest; }
+  });
+  const seen = [];
+  const u = createUpdater({ app: { isPackaged: true }, logger: { info() {}, warn() {}, error() {} }, send: s => seen.push(`${s.state}${s.version ? ' ' + s.version : ''}`), getAutoUpdate: () => false, env: {}, load: () => ({ autoUpdater: fake }) });
+  await u.check(true);
+  assert.equal(u.getStatus().state, 'ready');
+  // même version : rien ne change, le bouton reste « prête »
+  seen.length = 0;
+  await u.check(true);
+  assert.deepEqual(seen, ['ready 0.0.2']);
+  // réseau coupé : la version prête reste installable
+  net = false; seen.length = 0;
+  await u.check(true);
+  assert.deepEqual(seen, ['ready 0.0.2']);
+  // une plus récente : téléchargée, puis c'est elle qui est installée
+  net = true; latest = '0.0.3'; seen.length = 0;
+  await u.check(true);
+  assert.deepEqual(seen, ['downloading 0.0.3', 'downloading 0.0.3', 'ready 0.0.3']);
+  u.install();
+  assert.equal(fake.installed, '0.0.3');
+  u.stop();
+});
