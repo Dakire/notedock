@@ -3,6 +3,7 @@
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.2.x (pas de 0.3 sans feu vert).
 
 ## Hors version
+- CI passée à **Node 24** (fin de Node 20 sur GitHub Actions) : Node 24 pour les tests et les builds ; actions mises à jour vers leurs versions Node 24 (`checkout` v7, `setup-node` v7, `upload-artifact` v7, `download-artifact` v8, `action-gh-release` v3). Aucun changement de l'application : pas de nouvelle release.
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
 ## 0.2.21
