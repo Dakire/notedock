@@ -5,6 +5,13 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.20
+Deux corrections.
+- **Mises à jour** : une version déjà téléchargée n'arrête plus la recherche. Si une version plus récente sort pendant que NoteDock reste ouvert, elle est téléchargée et c'est elle que « Redémarrer et installer » installe. Sans réseau, la version prête reste installable.
+- **Icône de la barre des tâches** : en développement et en test, NoteDock utilise un identifiant Windows distinct. Electron créait sinon un raccourci « Electron.lnk » qui portait l'identifiant de l'application installée, et Windows affichait parfois l'icône d'Electron. Les installations normales n'étaient pas touchées.
+- Format des données inchangé (v13).
+- Tests : 251 unitaires, 68 e2e.
+
 ## 0.2.19
 Suite de la mise en production : P2 de l'audit, limites connues, idées de fonctionnalités.
 - **Panneau ancré** :

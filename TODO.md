@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.19. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.20. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -14,7 +14,7 @@ Dernière mise à jour : 0.2.19. Les cases cochées sont faites ; le reste atten
 
 ## Réputation et diffusion (prérequis d'une future candidature)
 - [x] Captures d'écran dans le README (0.2.19 : clair, sombre, agenda ; un GIF reste possible).
-- [ ] **(à faire par toi, action publique)** Description et sujets du dépôt GitHub (`sticky-notes`, `electron`, `tasks`, `notes`, `productivity`).
+- [x] Description et sujets du dépôt GitHub (faits le 20/12/2026 ; à revoir quand l'application sera multilingue : retirer le sujet `french`).
 - [ ] **(à faire par toi, action publique)** Présenter le projet : Reddit (r/selfhosted, r/opensource, r/electronjs), Show HN, communautés francophones.
 - [ ] Citer les chiffres de téléchargement des releases GitHub dans la candidature.
 
