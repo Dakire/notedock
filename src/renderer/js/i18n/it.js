@@ -763,6 +763,8 @@ export default {
   "Aucune": "Nessuna",
   "Basse": "Bassa",
   "Moyenne": "Media",
+  "Glissez hors du panneau pour créer un post-it": "Trascina fuori dal pannello per creare un post-it",
+  "Lâchez pour créer le post-it": "Rilascia per creare il post-it",
   "Post-it indisponible ici": "Post-it non disponibile qui",
   "Mode lecture seule : post-it indisponibles": "Modalità sola lettura: post-it non disponibili",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Nota bloccata: non può essere staccata come post-it",

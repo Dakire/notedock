@@ -763,6 +763,8 @@ export default {
   "Aucune": "Нет",
   "Basse": "Низкий",
   "Moyenne": "Средний",
+  "Glissez hors du panneau pour créer un post-it": "Перетащите за пределы панели, чтобы создать стикер",
+  "Lâchez pour créer le post-it": "Отпустите, чтобы создать стикер",
   "Post-it indisponible ici": "Стикер здесь недоступен",
   "Mode lecture seule : post-it indisponibles": "Режим только для чтения: стикеры недоступны",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Заметка заблокирована: её нельзя открепить как стикер",

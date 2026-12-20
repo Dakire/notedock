@@ -7,7 +7,7 @@ import { moveGroup } from '../core/selection.js';
 import { selected, orderedSelection, clearSelection } from './selection.js';
 import { now } from '../core/util.js';
 import { toast } from './toast.js';
-import { detach } from './stickies.js';
+import { detach, stickyReady } from './stickies.js';
 import { archiveItems } from './archive.js';
 import { t as tr, tn } from '../i18n/index.js';
 
@@ -58,17 +58,66 @@ function autoScroll(e) {
   else if (down > 0 && down < EDGE + 40) l.scrollTop += Math.ceil(down / 3);
 }
 
-/** Image de glisser compacte : le titre de la carte (le fantôme par défaut, la carte entière, masque la liste). */
+/**
+ * Image de glisser compacte (le fantôme par défaut, la carte entière, masque la liste) :
+ * - une note seule : un petit post-it à sa couleur, légèrement incliné, titre + début du texte ;
+ * - une tâche ou un groupe : une étiquette avec le titre ou le nombre d'éléments.
+ */
+const colorOf = card => [...card.classList].find(c => c.startsWith('c-')) || 'c-yellow';
 function dragImage(e, card, count) {
   if (!e.dataTransfer.setDragImage) return;
   const g = document.createElement('div');
-  g.className = 'dragghost';
   const title = (card.querySelector('h3, .ttitle')?.textContent || card.getAttribute('aria-label') || '').trim();
   const isNote = card.dataset.kind === 'note';
-  g.textContent = count > 1 ? (isNote ? tn(count, '{n} note', '{n} notes') : tn(count, '{n} tâche', '{n} tâches')) : title.slice(0, 60) || (isNote ? tr('Note') : tr('Tâche'));
-  document.body.append(g);
-  e.dataTransfer.setDragImage(g, 14, 14);
+  if (isNote && count === 1) {
+    g.className = 'dragghost post';
+    const p = document.createElement('div');
+    p.className = 'pg ' + colorOf(card);
+    const b = document.createElement('b');
+    b.textContent = title.slice(0, 60) || tr('Note');
+    p.append(b);
+    const txt = (card.querySelector('.body')?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (txt && txt !== title) { const s = document.createElement('span'); s.textContent = txt.slice(0, 90); p.append(s); }
+    g.append(p);
+    document.body.append(g);
+    e.dataTransfer.setDragImage(g, 30, 16);
+  } else {
+    g.className = 'dragghost';
+    g.textContent = count > 1 ? (isNote ? tn(count, '{n} note', '{n} notes') : tn(count, '{n} tâche', '{n} tâches')) : title.slice(0, 60) || (isNote ? tr('Note') : tr('Tâche'));
+    document.body.append(g);
+    e.dataTransfer.setDragImage(g, 14, 14);
+  }
   setTimeout(() => g.remove(), 0);
+}
+
+/**
+ * Bandeau d'indication pendant le glisser d'une note détachable : « Glissez hors du panneau… », puis
+ * « Lâchez pour créer le post-it » quand le curseur a quitté la fenêtre. Affiché après un court délai pour ne pas
+ * clignoter lors d'un simple réordonnancement.
+ */
+let hint = null, hintTimer = null;
+function showHint() {
+  hintTimer = null;
+  if (!drag || !drag.detachable) return;
+  hint = document.createElement('div');
+  hint.className = 'draghint';
+  hint.setAttribute('role', 'status');
+  hint.textContent = tr('Glissez hors du panneau pour créer un post-it');
+  // Posé au bas de la liste, au-dessus de la barre de saisie qu'il ne doit pas masquer.
+  const l = $('#list');
+  if (l) hint.style.bottom = Math.max(14, window.innerHeight - l.getBoundingClientRect().bottom + 12) + 'px';
+  ($('#app') || document.body).append(hint);
+}
+function setOut(out) {
+  if (!drag) return;
+  drag.out = out;
+  if (!hint) return;
+  hint.classList.toggle('out', out);
+  hint.textContent = out ? tr('Lâchez pour créer le post-it') : tr('Glissez hors du panneau pour créer un post-it');
+}
+function hideHint() {
+  clearTimeout(hintTimer); hintTimer = null;
+  if (hint) { hint.remove(); hint = null; }
 }
 
 const isAfter = (e, el) => { const r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
@@ -81,6 +130,7 @@ const isAfter = (e, el) => { const r = el.getBoundingClientRect(); return e.clie
 function endDrag() {
   drag = null;
   clearInterval(watchdog); watchdog = null;
+  hideHint();
   clearMarks();
   $$('.dragging').forEach(el => el.classList.remove('dragging'));
   ui.dragging = false;
@@ -135,7 +185,7 @@ export function initReorder() {
   document.addEventListener('dragstart', e => {
     const card = e.target.closest?.('.note, .task');
     if (!card) return;
-    drag = { kind: card.dataset.kind, id: card.dataset.id, ids: null, last: Date.now() };
+    drag = { kind: card.dataset.kind, id: card.dataset.id, ids: null, last: Date.now(), over: Date.now() };
     // Carte faisant partie d'une sélection multiple : tout le groupe est glissé.
     if (selected(drag.kind, drag.id) && ui.sel.ids.length > 1) drag.ids = orderedSelection();
     ui.dragging = true;
@@ -146,16 +196,28 @@ export function initReorder() {
     // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
     dragImage(e, card, drag.ids ? drag.ids.length : 1);
+    drag.detachable = drag.kind === 'note' && !drag.ids && stickyReady(drag.id);
+    clearTimeout(hintTimer);
+    if (drag.detachable) hintTimer = setTimeout(showHint, 350);
     // Filet de sécurité : sans aucun événement de glisser pendant 5 s, le glisser est considéré comme terminé.
     clearInterval(watchdog);
     watchdog = setInterval(() => { if (drag && Date.now() - drag.last > 5000) endDrag(); }, 1000);
   });
-  document.addEventListener('drag', () => { if (drag) drag.last = Date.now(); });
+  // `drag` continue d'arriver à la carte source hors de la fenêtre, `dragover` seulement dedans : sans dragover
+  // récent, le curseur est sorti du panneau et le dépôt créera un post-it.
+  document.addEventListener('drag', () => {
+    if (!drag) return;
+    drag.last = Date.now();
+    const t = drag.last;
+    // Vérifié un peu après : à l'arrêt, drag et dragover arrivent ensemble, dans un ordre quelconque.
+    if (drag.detachable && !drag.out) setTimeout(() => { if (drag && !drag.out && drag.over < t - 20) setOut(true); }, 80);
+  });
   // Un clic alors qu'un glisser semble encore en cours : sa fin n'est jamais arrivée, on repart d'un état propre.
   document.addEventListener('pointerdown', () => { if (drag) endDrag(); }, true);
   document.addEventListener('dragover', e => {
     if (!drag) return;
-    drag.last = Date.now();
+    drag.last = drag.over = Date.now();
+    if (drag.out) setOut(false);
     autoScroll(e);
     const z = zoneAt(e, drag.kind);
     setZone(z);

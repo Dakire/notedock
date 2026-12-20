@@ -763,6 +763,8 @@ export default {
   "Aucune": "Brak",
   "Basse": "Niski",
   "Moyenne": "Średni",
+  "Glissez hors du panneau pour créer un post-it": "Przeciągnij poza panel, aby utworzyć karteczkę",
+  "Lâchez pour créer le post-it": "Upuść, aby utworzyć karteczkę",
   "Post-it indisponible ici": "Karteczka niedostępna tutaj",
   "Mode lecture seule : post-it indisponibles": "Tryb tylko do odczytu: karteczki niedostępne",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Zablokowana notatka: nie można jej odłączyć jako karteczki",

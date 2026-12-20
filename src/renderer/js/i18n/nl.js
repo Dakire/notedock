@@ -763,6 +763,8 @@ export default {
   "Aucune": "Geen",
   "Basse": "Laag",
   "Moyenne": "Gemiddeld",
+  "Glissez hors du panneau pour créer un post-it": "Sleep buiten het paneel om een plakbriefje te maken",
+  "Lâchez pour créer le post-it": "Laat los om het plakbriefje te maken",
   "Post-it indisponible ici": "Memo hier niet beschikbaar",
   "Mode lecture seule : post-it indisponibles": "Alleen-lezenmodus: memo’s niet beschikbaar",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Vergrendelde notitie: ze kan niet als memo worden losgemaakt",

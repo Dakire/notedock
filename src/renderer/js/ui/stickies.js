@@ -21,6 +21,28 @@ const look = () => {
 };
 const change = fn => !store.isReadOnly() && store.mutate(fn);
 
+/** La note peut-elle devenir un post-it ici (sans message) ? Sert au bandeau d'indication pendant le glisser. */
+export const stickyReady = id => available() && !store.isReadOnly() && canDetach(getNote(id));
+
+/** Ouverture : fenêtre à la couleur de la note (pas d'éclair sombre) et fondu, sauf si l'animation est réduite. */
+const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function openLook(n) {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--c-' + n.color).trim();
+  return { bg: /^#[0-9a-f]{6}$/i.test(bg) ? bg : undefined, fade: !reduced() };
+}
+const flashWanted = new Map(); // id -> instant de la demande (glisser) : la carte s'illumine quand le post-it s'ouvre
+function flash(id) {
+  const t0 = flashWanted.get(id);
+  flashWanted.delete(id);
+  if (!t0 || Date.now() - t0 > 3000 || reduced()) return;
+  const card = document.querySelector(`#list .note[data-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  card.classList.remove('flash');
+  void card.offsetWidth; // relance l'animation
+  card.classList.add('flash');
+  card.addEventListener('animationend', () => card.classList.remove('flash'), { once: true });
+}
+
 /** Détache une note : `drop` = fin d'un glisser hors du panneau (le main vérifie la position du curseur). */
 export function detach(id, how = 'button') {
   if (!available()) { toast.show(tr('Post-it indisponible ici')); return false; }
@@ -28,8 +50,9 @@ export function detach(id, how = 'button') {
   const n = getNote(id);
   if (!n) return false;
   if (!canDetach(n)) { toast.show(n.locked ? tr('Note verrouillée : elle ne peut pas être détachée en post-it') : tr('Note archivée : désarchivez-la pour la détacher en post-it')); return false; }
-  if (how === 'drop') api.sticky.drop(id);
-  else api.sticky.open(id, { beside: true });
+  const lk = openLook(n);
+  if (how === 'drop') { flashWanted.set(id, Date.now()); api.sticky.drop(id, lk); }
+  else api.sticky.open(id, { beside: true, ...lk });
   return true;
 }
 
@@ -72,7 +95,7 @@ function onEvent(ev) {
   if (!ev || typeof ev !== 'object' || typeof ev.id !== 'string') return;
   const { id } = ev;
   switch (ev.type) {
-    case 'opened': sent.delete(id); change(st => { upsertSticky(st.settings, id, { bounds: ev.bounds, top: ev.top }); }); break;
+    case 'opened': sent.delete(id); change(st => { upsertSticky(st.settings, id, { bounds: ev.bounds, top: ev.top }); }); flash(id); break;
     case 'need': sent.delete(id); syncStickies(); break;
     case 'bounds': change(st => { upsertSticky(st.settings, id, { bounds: ev.bounds }); }); break;
     case 'top': change(st => { upsertSticky(st.settings, id, { top: !!ev.top }); }); break;

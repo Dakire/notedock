@@ -763,6 +763,8 @@ export default {
   "Aucune": "None",
   "Basse": "Low",
   "Moyenne": "Medium",
+  "Glissez hors du panneau pour créer un post-it": "Drag outside the panel to make a sticky note",
+  "Lâchez pour créer le post-it": "Release to create the sticky note",
   "Post-it indisponible ici": "Sticky note unavailable here",
   "Mode lecture seule : post-it indisponibles": "Read-only mode: sticky notes unavailable",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Locked note: it cannot be detached as a sticky note",

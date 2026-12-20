@@ -763,6 +763,8 @@ export default {
   "Aucune": "Nenhuma",
   "Basse": "Baixa",
   "Moyenne": "Média",
+  "Glissez hors du panneau pour créer un post-it": "Arraste para fora do painel para criar um post-it",
+  "Lâchez pour créer le post-it": "Solte para criar o post-it",
   "Post-it indisponible ici": "Post-it indisponível aqui",
   "Mode lecture seule : post-it indisponibles": "Modo somente leitura: post-its indisponíveis",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Nota bloqueada: ela não pode ser destacada como post-it",

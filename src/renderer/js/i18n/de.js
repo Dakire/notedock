@@ -763,6 +763,8 @@ export default {
   "Aucune": "Keine",
   "Basse": "Niedrig",
   "Moyenne": "Mittel",
+  "Glissez hors du panneau pour créer un post-it": "Aus dem Panel ziehen, um eine Haftnotiz zu erstellen",
+  "Lâchez pour créer le post-it": "Loslassen, um die Haftnotiz zu erstellen",
   "Post-it indisponible ici": "Haftnotiz hier nicht verfügbar",
   "Mode lecture seule : post-it indisponibles": "Nur-Lese-Modus: Haftnotizen nicht verfügbar",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Gesperrte Notiz: Sie kann nicht als Haftnotiz gelöst werden",

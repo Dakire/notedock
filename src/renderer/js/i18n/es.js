@@ -763,6 +763,8 @@ export default {
   "Aucune": "Ninguna",
   "Basse": "Baja",
   "Moyenne": "Media",
+  "Glissez hors du panneau pour créer un post-it": "Arrastra fuera del panel para crear una nota adhesiva",
+  "Lâchez pour créer le post-it": "Suelta para crear la nota adhesiva",
   "Post-it indisponible ici": "Pósit no disponible aquí",
   "Mode lecture seule : post-it indisponibles": "Modo de solo lectura: pósits no disponibles",
   "Note verrouillée : elle ne peut pas être détachée en post-it": "Nota bloqueada: no se puede separar como pósit",
