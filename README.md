@@ -27,6 +27,8 @@ Tous les raccourcis ci-dessous, sauf `Entrée` / `Espace` / `Échap`, se modifie
 | glisser une carte sur la puce « Archive » / « Archivées » | l'archiver (sur « Notes » / « Actives » : la désarchiver) |
 | `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
 | glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
+| glisser une carte dans un champ de texte (ici ou dans une autre application) | y insérer son titre et son texte |
+| flèche à côté de « + » (ou clic droit sur « + ») | menu : nouvelle note, nouvelle tâche, depuis un modèle |
 | `Échap` · `Ctrl+Entrée` | fermer l'éditeur (`Ctrl+Entrée` = bouton « Enregistrer ») |
 | `Ctrl+B` · `Ctrl+I` · `Ctrl+U` | gras / italique / souligné dans le texte (aussi dans un post-it) |
 | `Ctrl+Maj+X` · `Ctrl+Maj+H` | barré / surligné dans le texte |
@@ -53,6 +55,7 @@ Les traductions sont automatiques : les corrections sont bienvenues (dictionnair
 - **Google** : assistant en trois étapes (identifiants, connexion, services) avec l'état de chaque service (Tasks, Agenda, Drive, Contacts).
 - **Liens entre notes** : `[[Titre]]` dans le texte (cliquable sur la carte ; une note absente est créée au clic) ; section « Liens » de la fiche avec les **rétroliens**. Autocomplétion du titre après `[[` ; renommer une note met à jour les liens qui la visent (annulable).
 - **Corbeille** : suppressions récupérables 7 / 30 (défaut) / 90 jours (ou définitives), purge automatique. **Archivage** des notes et des tâches (filtre « Archivées »).
+- **Kanban** dans un panneau étroit : une colonne à la fois, choisie par des onglets avec compteurs (« À faire 2 · En cours 1 · Terminé 1 ») ; une carte lâchée sur un onglet prend ce statut, un onglet survolé pendant le glisser ouvre sa colonne. Panneau large : toutes les colonnes côte à côte.
 - **Vue Agenda** (onglet Tâches, bouton de vue Liste → Kanban → Agenda) : retard et 7 prochains jours, avec tâches, sous-tâches datées et rappels. **Tâches épinglées** en tête de liste.
 - **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche ou par note (badge ⏰ sur la carte), avec notification et report (10 min, 1 h, demain 9 h).
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.

@@ -31,12 +31,17 @@ Dernière mise à jour : 0.2.22. Les cases cochées sont faites ; le reste atten
 - [x] Fiche note / tâche à puces de propriétés (choix validé), menu « ⋯ », case ronde de la tâche, police normale pour le texte.
 - [x] Saisie rapide visible (puces « Compris : … » au-dessus du champ).
 - [x] Revue des autres écrans : retouches légères faites (note sans texte, modèles, teintes d'accent, paramètres allégés).
-- [ ] Pistes de mise en page à soumettre avant de les faire : Kanban dans un panneau étroit (une colonne à la fois ?), icônes dans la palette Ctrl+K, bouton « + » avec menu (note, tâche, depuis un modèle) à la place du bouton modèles seul.
+- [x] Pistes de mise en page soumises puis validées : faites en 0.2.24.
 - [ ] Idées écartées pour l'instant (non retenues lors du choix) : tags en puces avec suggestions, dates en langage naturel (« demain 9h ») dans les champs d'échéance et de rappel.
 
 ## Glisser-déposer hors du panneau (0.2.23)
 - [x] Image de glisser en mini post-it, bandeau d'indication, post-it ouvert à la couleur de la note avec fondu, carte illuminée.
 - [ ] À vérifier en vrai sous Windows : rendu de l'image de glisser (inclinaison, ombre) à 100, 125 et 175 % ; le bandeau passe bien à « Lâchez… » en sortant de la fenêtre (détection par l'absence de `dragover`), et revient en rentrant.
+
+## Mise en page (0.2.24)
+- [x] Kanban une colonne à la fois en panneau étroit, icônes de la palette, bouton « + » à menu (choix validés).
+- [x] Glisser une carte vers un champ de texte : texte inséré.
+- [ ] À vérifier en vrai : glisser une note vers Word, le Bloc-notes, un champ du navigateur (texte inséré, pas de post-it) ; vers le bureau ou une zone vide (post-it).
 
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).

@@ -5,6 +5,14 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.24 (non publiée)
+Mise en page : Kanban en panneau étroit, palette plus lisible, bouton « + » à menu ; glisser vers un champ de texte.
+- **Kanban dans un panneau étroit** (moins de 540 px de liste) : une seule colonne, en pleine largeur, choisie par des onglets avec compteurs. Une carte lâchée sur un onglet prend ce statut ; un onglet survolé un instant pendant le glisser affiche sa colonne, pour déposer la carte à une place précise. Panneau large : inchangé (colonnes côte à côte).
+- **Palette `Ctrl+K`** : une icône devant chaque ligne (commande, réglage, note, tâche).
+- **Bouton « + »** : un clic crée comme avant ; la flèche voisine (ou un clic droit sur « + ») ouvre un menu « Nouvelle note · Nouvelle tâche · Depuis un modèle… », au clavier (↑ ↓, Entrée, Échap). Le bouton « Modèles » de la barre du bas rejoint ce menu : la barre gagne de la place.
+- **Glisser une carte vers un champ de texte** (dans NoteDock ou une autre application : éditeur, navigateur, messagerie) : le titre et le texte y sont insérés (avant : refusé). Note verrouillée : titre seul, jamais le contenu chiffré. Lâchée là où rien n'accepte de texte, une note devient toujours un post-it.
+- Tests : e2e `lot0224` (Kanban étroit, icônes de la palette, menu « + », texte glissé) ; test des modèles adapté au menu « + », parcours Kanban adapté au panneau étroit (onglet « Terminé » ouvert avant de cliquer la tâche).
+
 ## 0.2.23
 Glisser une note hors du panneau pour en faire un post-it : un geste qu'on voit.
 - **Image de glisser** : une note seule apparaît comme un petit post-it à sa couleur, légèrement incliné, avec son titre et le début de son texte (avant : une étiquette avec le titre). Tâches et groupes gardent l'étiquette compacte.
