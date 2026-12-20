@@ -33,7 +33,7 @@ Tous les raccourcis ci-dessous, sauf `Entrée` / `Espace` / `Échap`, se modifie
 | `Ctrl+E` | aperçu mis en forme / retour à l'édition (fiche) |
 | `P` | épingler / désépingler la carte sélectionnée (note ou tâche) |
 
-Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).
+Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`). Ce qui est compris s'affiche en puces au-dessus du champ pendant la frappe. Dans la fiche, les propriétés (échéance, priorité, projet, rappel, répétition, tags, contact, pièces jointes) sont des puces : un clic ouvre leurs réglages ; les autres actions sont dans le menu « ⋯ ».
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches ; datables avec `@dem`, `@+3`, `@2026-12-24`), listes `1.`, citations `>`, ```` ``` ```` code, `##` titres, liens.
 Texte enrichi (boutons de la fiche ou raccourcis) : `**gras**`, `*italique*`, `++souligné++`, `~~barré~~`, `==surligné==` (`=={vert}…==` : vert, bleu, rose), `{rouge}couleur{/}` (rouge, orange, vert, bleu, violet, gris). Le texte reste lisible tel quel (Drive, Keep, export Markdown) et la mise en forme s'affiche sur les cartes.
 
@@ -57,8 +57,8 @@ Les traductions sont automatiques : les corrections sont bienvenues (dictionnair
 - **Tâches récurrentes** (tous les N jours / semaines / mois / ans) : terminer une tâche avance l'échéance et décoche ses sous-tâches. **Rappels à heure précise** par tâche ou par note (badge ⏰ sur la carte), avec notification et report (10 min, 1 h, demain 9 h).
 - **Modèles** de notes et de tâches (6 intégrés + les vôtres, `{{date}}`), bouton près du champ d'ajout.
 - **Historique** d'une note : 20 versions conservées, restauration réversible.
-- **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe modifiable (🔑 dans la fiche déverrouillée) ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
-- **Post-it** : une note glissée hors du panneau (ou bouton « Détacher en post-it » de la fiche) s'ouvre dans sa propre petite fenêtre, modifiable, colorée, au premier plan (réglable) ; positions mémorisées et post-it rouverts au démarrage. Indisponible pour une note verrouillée.
+- **Notes verrouillées** : contenu chiffré (AES-256-GCM, clé scrypt) ; titre et tags restent visibles ; mot de passe modifiable (menu « ⋯ » de la fiche déverrouillée) ; mot de passe oublié = note perdue ; incompatible avec les pièces jointes.
+- **Post-it** : une note glissée hors du panneau (ou « Détacher en post-it » dans le menu « ⋯ » de la fiche) s'ouvre dans sa propre petite fenêtre, modifiable, colorée, au premier plan (réglable) ; positions mémorisées et post-it rouverts au démarrage. Indisponible pour une note verrouillée.
 - **Pièces jointes** (notes et tâches) : images (vignettes, aperçu) et documents courants, 10 Mo max ; collage ou glisser-déposer ; stockage **local** (non synchronisé, hors sauvegardes JSON ; incluses dans l'export `.zip`).
 
 ## Synchronisation Google

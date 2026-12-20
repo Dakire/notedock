@@ -5,6 +5,18 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.22 (non publiée)
+Création et modification plus simples.
+- **Fiche d'une note ou d'une tâche** : le titre puis le texte d'abord, dans une police normale (avant : police de code).
+  - Les propriétés sont des **puces** sous le texte : échéance, priorité, projet, statut, rappel, répétition, tags, contact, pièces jointes. Une puce renseignée montre sa valeur (« Demain », « Haute », « #client »), une puce vide reste discrète ; un clic ouvre ses réglages juste en dessous (un seul panneau à la fois, Échap le referme).
+  - **Tâche** : case ronde à côté du titre pour la terminer ou la rouvrir.
+  - Actions secondaires (couleur de la note, post-it, verrouillage, historique, modèle, archiver, supprimer) dans un **menu « ⋯ »**, au clavier aussi (flèches, Échap).
+  - Barre de mise en forme sur une seule ligne, collée en bas avec le bouton Enregistrer ; l'aperçu est à côté.
+  - Les pièces jointes restent affichées quand il y en a ; une image collée ou glissée dans la fiche s'affiche tout de suite.
+- **Saisie rapide visible** : pendant la frappe dans le champ du bas, ce que NoteDock a compris s'affiche en puces (« Compris : Demain · Haute · #perso », « Liste · 3 éléments »), tel que l'élément sera créé.
+- Format des données inchangé (v13).
+- Tests : 262 unitaires, 75 e2e (nouveau lot0222 : puces, case ronde, panneaux et Échap, menu « ⋯ » au clavier, couleur d'une note, saisie rapide visible). Les tests e2e passent par le menu « ⋯ » et les puces comme un utilisateur.
+
 ## 0.2.21
 Application multilingue.
 - **9 langues** : français, anglais, espagnol, allemand, portugais (Brésil), italien, néerlandais, polonais, russe. Choix dans *Paramètres → Apparence → Langue* : le changement est immédiat, sans redémarrage, et s'applique aussi aux post-it et au menu de l'icône de notification.

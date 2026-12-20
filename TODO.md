@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.21. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.22 (non publiée). Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -14,7 +14,7 @@ Dernière mise à jour : 0.2.21. Les cases cochées sont faites ; le reste atten
 
 ## Réputation et diffusion (prérequis d'une future candidature)
 - [x] Captures d'écran dans le README (0.2.19 : clair, sombre, agenda ; un GIF reste possible).
-- [x] Description et sujets du dépôt GitHub (faits le 20/12/2026 ; à revoir quand l'application sera multilingue : retirer le sujet `french`).
+- [x] Description et sujets du dépôt GitHub (faits le 20/12/2026 ; après la 0.2.21 : description en anglais, sujet `french` retiré, `i18n` ajouté).
 - [ ] **(à faire par toi, action publique)** Présenter le projet : Reddit (r/selfhosted, r/opensource, r/electronjs), Show HN, communautés francophones.
 - [ ] Citer les chiffres de téléchargement des releases GitHub dans la candidature.
 
@@ -25,7 +25,13 @@ Dernière mise à jour : 0.2.21. Les cases cochées sont faites ; le reste atten
 - [ ] Messages du processus principal qui contiennent une valeur (extension refusée, code d'erreur, délai Google) : encore en français. Il faudrait des clés avec paramètres côté processus principal.
 - [ ] Gardés en français parce qu'ils font partie du format des données : la syntaxe des couleurs (`{rouge}`, `=={vert}…==`), le nom « Sans titre » des fichiers Drive et le nom « Projet » donné à un projet sans nom par la réparation des données.
 - [ ] README et documentation : versions anglaises.
-- [ ] Après la publication : retirer le sujet `french` du dépôt GitHub et traduire la description.
+- [x] Après la publication : sujet `french` retiré du dépôt GitHub, description en anglais.
+
+## Ergonomie (0.2.22)
+- [x] Fiche note / tâche à puces de propriétés (choix validé), menu « ⋯ », case ronde de la tâche, police normale pour le texte.
+- [x] Saisie rapide visible (puces « Compris : … » au-dessus du champ).
+- [ ] Revue des autres écrans (liste, cartes, filtres, barre du haut, paramètres, palette Ctrl+K, post-it) : retouches légères directement, changements de mise en page soumis avant.
+- [ ] Idées écartées pour l'instant (non retenues lors du choix) : tags en puces avec suggestions, dates en langage naturel (« demain 9h ») dans les champs d'échéance et de rappel.
 
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).
