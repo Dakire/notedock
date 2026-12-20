@@ -9,6 +9,20 @@ const { closeApp, launch, readData, tmpDir, waitFor, expectCount } = require('./
 const note = (id, order, tags = []) => ({ id, title: `Note ${id}`, body: '', color: 'yellow', pinned: false, archived: false, tags, order, created: 1, updated: 1 });
 const task = (id, order) => ({ id, title: `Tâche ${id}`, desc: '', project: null, status: 'todo', prio: 0, due: null, tags: ['vieux'], order, created: 1, updated: 1, completedAt: null, archived: false });
 const seed = (dir, notes, tasks = []) => fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 10, settings: {}, notes, tasks, projects: [] }));
+/**
+ * Touche X sur une carte : le focus est vérifié juste avant la touche. Si un rendu remplace la carte entre-temps
+ * (CI Linux, démarrage), la touche part dans le vide : on recommence, tant que la sélection attendue n'est pas affichée.
+ */
+async function xOn(page, sel, expected) {
+  const bar = page.locator('#selbar', { hasText: expected });
+  for (let i = 0; i < 10; i++) {
+    if (await page.locator(`${sel}.sel`).count()) break; // déjà sélectionnée : ne pas la désélectionner par un second X
+    await page.focus(sel);
+    if (await page.evaluate(s => document.activeElement === document.querySelector(s), sel)) await page.keyboard.press('x');
+    try { await bar.waitFor({ timeout: 1500 }); return; } catch { /* carte remplacée : nouvel essai */ }
+  }
+  await bar.waitFor(); // échec explicite
+}
 const order = (dir, kind = 'notes') => readData(dir)[kind].filter(x => !x.archived).sort((a, b) => a.order - b.order).map(x => x.id).join();
 
 test('notes : Ctrl+clic, Maj+clic (plage), archiver la sélection en une action, Ctrl+Z annule tout', async () => {
@@ -47,11 +61,10 @@ test('tâches au clavier (X) : tags en masse, suppression groupée vers la corbe
   try {
     await page.click('.tab[data-tab=tasks]');
     await expectCount(page, '#list .task', 3);
-    await page.focus('.task[data-id=t1]'); await page.keyboard.press('x');
-    // attendre le nouveau rendu : sinon la carte t3 focalisée peut être remplacée avant le second X (CI Linux)
-    await page.locator('#selbar', { hasText: '1 tâche sélectionnée' }).waitFor();
-    await page.focus('.task[data-id=t3]'); await page.keyboard.press('x');
-    await page.locator('#selbar', { hasText: '2 tâches sélectionnées' }).waitFor();
+    // un rendu peut remplacer la carte focalisée avant la touche (CI Linux) : voir xOn
+    await xOn(page, '.task[data-id=t1]', '1 tâche sélectionnée');
+    await xOn(page, '.task[data-id=t3]', '2 tâches sélectionnées');
+    assert.deepEqual(await page.$$eval('#list .task.sel', els => els.map(e => e.dataset.id).sort()), ['t1', 't3']);
     await page.click('#selbar [data-bulk=tags]');
     await page.locator('#selTag').waitFor();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'selTag');
