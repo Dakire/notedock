@@ -3,11 +3,10 @@
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.2.x (pas de 0.3 sans feu vert).
 
 ## Hors version
-- CI passée à **Node 24** (fin de Node 20 sur GitHub Actions) : Node 24 pour les tests et les builds ; actions mises à jour vers leurs versions Node 24 (`checkout` v7, `setup-node` v7, `upload-artifact` v7, `download-artifact` v8, `action-gh-release` v3). Aucun changement de l'application : pas de nouvelle release.
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
-## 0.2.22 (non publiée)
-Création et modification plus simples.
+## 0.2.22
+Création et modification plus simples, paramètres allégés.
 - **Fiche d'une note ou d'une tâche** : le titre puis le texte d'abord, dans une police normale (avant : police de code).
   - Les propriétés sont des **puces** sous le texte : échéance, priorité, projet, statut, rappel, répétition, tags, contact, pièces jointes. Une puce renseignée montre sa valeur (« Demain », « Haute », « #client »), une puce vide reste discrète ; un clic ouvre ses réglages juste en dessous (un seul panneau à la fois, Échap le referme).
   - **Tâche** : case ronde à côté du titre pour la terminer ou la rouvrir.
@@ -15,6 +14,9 @@ Création et modification plus simples.
   - Barre de mise en forme sur une seule ligne, collée en bas avec le bouton Enregistrer ; l'aperçu est à côté.
   - Les pièces jointes restent affichées quand il y en a ; une image collée ou glissée dans la fiche s'affiche tout de suite.
 - **Saisie rapide visible** : pendant la frappe dans le champ du bas, ce que NoteDock a compris s'affiche en puces (« Compris : Demain · Haute · #perso », « Liste · 3 éléments »), tel que l'élément sera créé.
+- **Paramètres** : « Par défaut : … » n'apparaît plus que pour un réglage modifié (on voit d'un coup d'œil ce qui a changé) ; le bouton « Rétablir » de la catégorie est discret et n'apparaît que s'il y a quelque chose à rétablir ; bande d'onglets aux bords fondus quand le panneau est étroit ; liens et boutons « Désactiver » des raccourcis plus discrets.
+- **Retouches** : une note sans texte n'a plus d'espace vide sous son titre ; modèles avec icônes au trait, boutons neutres et astuce à jour (« Enregistrer comme modèle » est dans le menu « ⋯ ») ; filtres actifs, choix segmentés et ligne choisie de la palette Ctrl+K en teinte d'accent plutôt qu'en aplat.
+- CI passée à **Node 24** (fin de Node 20 sur GitHub Actions) : tests et builds sous Node 24, actions mises à jour (`checkout` v7, `setup-node` v7, `upload-artifact` v7, `download-artifact` v8, `action-gh-release` v3).
 - Format des données inchangé (v13).
 - Tests : 262 unitaires, 75 e2e (nouveau lot0222 : puces, case ronde, panneaux et Échap, menu « ⋯ » au clavier, couleur d'une note, saisie rapide visible). Les tests e2e passent par le menu « ⋯ » et les puces comme un utilisateur.
 

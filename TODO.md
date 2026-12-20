@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.22 (non publiée). Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.22. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -30,7 +30,8 @@ Dernière mise à jour : 0.2.22 (non publiée). Les cases cochées sont faites ;
 ## Ergonomie (0.2.22)
 - [x] Fiche note / tâche à puces de propriétés (choix validé), menu « ⋯ », case ronde de la tâche, police normale pour le texte.
 - [x] Saisie rapide visible (puces « Compris : … » au-dessus du champ).
-- [ ] Revue des autres écrans (liste, cartes, filtres, barre du haut, paramètres, palette Ctrl+K, post-it) : retouches légères directement, changements de mise en page soumis avant.
+- [x] Revue des autres écrans : retouches légères faites (note sans texte, modèles, teintes d'accent, paramètres allégés).
+- [ ] Pistes de mise en page à soumettre avant de les faire : Kanban dans un panneau étroit (une colonne à la fois ?), icônes dans la palette Ctrl+K, bouton « + » avec menu (note, tâche, depuis un modèle) à la place du bouton modèles seul.
 - [ ] Idées écartées pour l'instant (non retenues lors du choix) : tags en puces avec suggestions, dates en langage naturel (« demain 9h ») dans les champs d'échéance et de rappel.
 
 ## Documentation
