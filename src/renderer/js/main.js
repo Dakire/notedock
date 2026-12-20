@@ -10,6 +10,7 @@ import { toggleLine } from './core/markdown.js';
 import * as store from './store.js';
 import { $, $$, labelize } from './ui/dom.js';
 import { ico } from './ui/icons.js';
+import { initAddMenu } from './ui/addmenu.js';
 import { ui } from './ui/ui.js';
 import { render, NEXT_VIEW } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
@@ -559,6 +560,7 @@ document.addEventListener('click', async e => {
     case 'expand-note': e.stopPropagation(); if (!ui.expanded.delete(id)) ui.expanded.add(id); store.emit(); break;
     case 'expand-tasks': ui.allExpanded = !ui.allExpanded; store.emit(); break;
     case 'view': ui.view = NEXT_VIEW[ui.view] || 'list'; store.emit(); break;
+    case 'board-col': ui.boardCol = a.dataset.col; store.emit(); break;
     case 'smart': ui.smart = v; store.emit(); break;
     case 'project': ui.project = v; store.emit(); break;
     case 'project-new': openSheet({ type: 'project' }); break;
@@ -723,8 +725,11 @@ initPalette(r => {
 
 /* ---------- Contrôles statiques ---------- */
 $('#btnPin').onclick = () => setSetting('alwaysOnTop', !store.get().settings.alwaysOnTop);
-$('#btnTpl').innerHTML = ico('tpl');
-$('#btnTpl').onclick = () => openSheet({ type: 'templates' });
+initAddMenu({
+  note: () => { if (ui.sheet) closeSheet(); newNote(true); },
+  task: () => { if (ui.sheet) closeSheet(); newTask(); },
+  tpl: () => openSheet({ type: 'templates' }),
+});
 $('#btnSettings').onclick = () => { ui.settingsQ = ''; ui.hkRec = null; openSheet({ type: 'settings' }); loadDataInfo(); };
 $('#btnHide').onclick = () => api.hide();
 $('#btnAdd').onclick = () => {

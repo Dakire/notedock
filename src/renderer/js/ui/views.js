@@ -237,10 +237,14 @@ function renderTasks(state) {
   if (ui.view === 'agenda') return renderAgenda(state);
   const all = visibleTasks(state, ui);
   if (ui.view === 'board') {
-    return `<div class="board">${STATUS_LABELS.map(([k, l]) => {
+    // Panneau étroit (requête de conteneur, app.css) : un sélecteur de colonne et une seule colonne affichée.
+    // Une carte lâchée sur un onglet du sélecteur prend ce statut ; survolé pendant le glisser, l'onglet s'ouvre.
+    const cur = STATUS_LABELS.some(([k]) => k === ui.boardCol) ? ui.boardCol : 'todo';
+    const seg = `<div class="bseg" role="tablist" aria-label="${tr('Colonne affichée')}">${STATUS_LABELS.map(([k, l]) => `<button role="tab" data-act="board-col" data-col="${k}" data-col-tab aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}">${tr(l)} <b>${all.filter(t => t.status === k).length}</b></button>`).join('')}</div>`;
+    return `<div class="board">${seg}${STATUS_LABELS.map(([k, l]) => {
       const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
       const rest = a.length - ui.limit.tasks;
-      return `<div class="col" data-col="${k}"><div class="grp">${tr(l)} <b>${a.length}</b></div><div class="cards">${a.slice(0, ui.limit.tasks).map(t => taskCard(state, t)).join('')}${rest > 0 ? moreBtn('more-tasks', rest, false) : ''}</div></div>`;
+      return `<div class="col${k === cur ? ' cur' : ''}" data-col="${k}"><div class="grp">${tr(l)} <b>${a.length}</b></div><div class="cards">${a.slice(0, ui.limit.tasks).map(t => taskCard(state, t)).join('')}${rest > 0 ? moreBtn('more-tasks', rest, false) : ''}</div></div>`;
     }).join('')}</div>`;
   }
   if (!all.length) {

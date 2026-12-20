@@ -3,6 +3,7 @@ import { esc } from '../core/util.js';
 import { rankCommands, findItems } from '../core/commands.js';
 import { keysFor, shortcutById, displayCombo } from '../core/keys.js';
 import { $ } from './dom.js';
+import { ico } from './icons.js';
 import { t as tr, tk } from '../i18n/index.js';
 
 /*
@@ -65,6 +66,15 @@ function update() {
 }
 
 const KIND = { note: tk('Note'), task: tk('Tâche') };
+/** Icône de chaque ligne : type de commande, ou note / tâche ouverte. */
+const CMD_ICONS = {
+  'new-note': 'plus', 'new-task': 'plus', search: 'search', 'tab-all': 'list', 'tab-notes': 'note', 'tab-tasks': 'checksq',
+  'notes-archive': 'archive', 'tasks-archive': 'archive', 'tasks-today': 'cal', board: 'board', agenda: 'cal',
+  undo: 'undo', redo: 'redo', trash: 'trash', templates: 'tpl', 'theme-light': 'sun', 'theme-dark': 'moon', 'theme-system': 'palette',
+  'dock-left': 'dockL', 'dock-right': 'dockR', 'dock-float': 'float', 'next-display': 'external', 'on-top': 'pin',
+  sync: 'refresh', export: 'download', 'import-files': 'folder', hide: 'hide', settings: 'gear',
+};
+const iconOf = r => (r.type === 'open' ? (r.kind === 'note' ? 'note' : 'checksq') : r.settingsCat ? 'gear' : CMD_ICONS[r.id] || 'play');
 function paint() {
   const list = $('#palList');
   if (!results.length) {
@@ -81,7 +91,7 @@ function paint() {
     // raccourci en vigueur (personnalisé dans les paramètres) ; l'identifiant de commande est celui du raccourci
     const k = r.type === 'cmd' && r.keys ? keysFor(shortcutById(r.id), store.get().settings.keymap)[0] : '';
     const keys = k ? `<kbd>${esc(displayCombo(k))}</kbd>` : '';
-    return `${head}<li id="pal-${i}" role="option" data-i="${i}" aria-selected="${i === active}" class="${i === active ? 'on' : ''}"><span>${label}</span>${keys}</li>`;
+    return `${head}<li id="pal-${i}" role="option" data-i="${i}" aria-selected="${i === active}" class="${i === active ? 'on' : ''}"><i class="pi">${ico(iconOf(r))}</i><span>${label}</span>${keys}</li>`;
   }).join('');
   $('#palQ').setAttribute('aria-activedescendant', `pal-${active}`);
   $(`#pal-${active}`)?.scrollIntoView({ block: 'nearest' });
