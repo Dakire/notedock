@@ -34,6 +34,10 @@ Dernière mise à jour : 0.2.22. Les cases cochées sont faites ; le reste atten
 - [ ] Pistes de mise en page à soumettre avant de les faire : Kanban dans un panneau étroit (une colonne à la fois ?), icônes dans la palette Ctrl+K, bouton « + » avec menu (note, tâche, depuis un modèle) à la place du bouton modèles seul.
 - [ ] Idées écartées pour l'instant (non retenues lors du choix) : tags en puces avec suggestions, dates en langage naturel (« demain 9h ») dans les champs d'échéance et de rappel.
 
+## Glisser-déposer hors du panneau (0.2.23)
+- [x] Image de glisser en mini post-it, bandeau d'indication, post-it ouvert à la couleur de la note avec fondu, carte illuminée.
+- [ ] À vérifier en vrai sous Windows : rendu de l'image de glisser (inclinaison, ombre) à 100, 125 et 175 % ; le bandeau passe bien à « Lâchez… » en sortant de la fenêtre (détection par l'absence de `dragover`), et revient en rentrant.
+
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).
 - [ ] Section « Signature du code » du README, une fois la signature en place.

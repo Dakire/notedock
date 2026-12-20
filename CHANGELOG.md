@@ -5,6 +5,14 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.23 (non publiée)
+Glisser une note hors du panneau pour en faire un post-it : un geste qu'on voit.
+- **Image de glisser** : une note seule apparaît comme un petit post-it à sa couleur, légèrement incliné, avec son titre et le début de son texte (avant : une étiquette avec le titre). Tâches et groupes gardent l'étiquette compacte.
+- **Bandeau d'indication** au bas de la liste pendant le glisser d'une note détachable : « Glissez hors du panneau pour créer un post-it », puis « Lâchez pour créer le post-it » une fois le curseur sorti de la fenêtre. Pas de bandeau pour une tâche, une note verrouillée ou archivée, un groupe, ni en lecture seule ; il n'apparaît qu'après un court délai (pas de clignotement lors d'un simple réordonnancement).
+- **Ouverture du post-it** : la fenêtre naît à la couleur de la note (plus d'éclair d'une autre couleur) et apparaît en fondu, avec une légère mise à l'échelle ; la carte d'origine s'illumine brièvement. Rien de tout cela si Windows demande de réduire les animations.
+- Sécurité : la couleur transmise au processus principal est validée (`#rrggbb` seulement), sinon couleur par défaut.
+- Tests : unitaires (couleur validée, options du dépôt), e2e `lot0223` (image de glisser, bandeau, couleur de la fenêtre, carte illuminée ; pas de bandeau pour une tâche ou une note verrouillée).
+
 ## 0.2.22
 Création et modification plus simples, paramètres allégés.
 - **Fiche d'une note ou d'une tâche** : le titre puis le texte d'abord, dans une police normale (avant : police de code).
