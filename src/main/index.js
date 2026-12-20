@@ -24,7 +24,10 @@ if (process.env.NOTEDOCK_DATA_DIR) app.setPath('userData', process.env.NOTEDOCK_
 // Réservé au développement et aux tests : sans effet dans l'application installée.
 if (process.env.NOTEDOCK_NO_SANDBOX && !app.isPackaged) app.commandLine.appendSwitch('no-sandbox');
 app.setName('NoteDock');
-if (process.platform === 'win32') app.setAppUserModelId('dev.notedock.app');
+// Identifiant Windows (barre des tâches, notifications) : celui de l'app installée (= appId). En développement et en
+// test, un autre : Electron crée sinon un raccourci « Electron.lnk » portant l'identifiant de l'app installée, et
+// Windows affiche alors par moments l'icône d'Electron pour NoteDock.
+if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'dev.notedock.app' : 'dev.notedock.app.dev');
 
 const userData = app.getPath('userData');
 const logger = createLogger(path.join(userData, 'logs'), { echo: !!process.env.NOTEDOCK_LOG_STDERR });
