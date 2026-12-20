@@ -40,8 +40,8 @@ Dernière mise à jour : 0.2.22. Les cases cochées sont faites ; le reste atten
 
 ## Mise en page (0.2.24)
 - [x] Kanban une colonne à la fois en panneau étroit, icônes de la palette, bouton « + » à menu (choix validés).
-- [x] Glisser une carte vers un champ de texte : texte inséré.
-- [ ] À vérifier en vrai : glisser une note vers Word, le Bloc-notes, un champ du navigateur (texte inséré, pas de post-it) ; vers le bureau ou une zone vide (post-it).
+- [x] Note lâchée sur un champ de texte : post-it, sans texte copié (0.2.25, à la place de l'insertion du texte de la 0.2.24).
+- [ ] À vérifier en vrai : glisser une note vers Word, le Bloc-notes, un champ du navigateur, le bureau : post-it à chaque fois, rien d'inséré.
 
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).

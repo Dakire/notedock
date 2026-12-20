@@ -26,8 +26,7 @@ Tous les raccourcis ci-dessous, sauf `Entrée` / `Espace` / `Échap`, se modifie
 | `X` · `Ctrl+clic` · `Maj+clic` | sélection multiple (carte, carte, plage) ; `Échap` la vide |
 | glisser une carte sur la puce « Archive » / « Archivées » | l'archiver (sur « Notes » / « Actives » : la désarchiver) |
 | `Ctrl+Z` · `Ctrl+Maj+Z` (`Ctrl+Y`) | annuler / rétablir les actions de liste (50 niveaux) |
-| glisser une note hors du panneau | la détacher en post-it (`Ctrl+W` ferme le post-it, la note reste) |
-| glisser une carte dans un champ de texte (ici ou dans une autre application) | y insérer son titre et son texte |
+| glisser une note hors du panneau | la détacher en post-it, même lâchée sur une autre application (`Ctrl+W` ferme le post-it, la note reste) |
 | flèche à côté de « + » (ou clic droit sur « + ») | menu : nouvelle note, nouvelle tâche, depuis un modèle |
 | `Échap` · `Ctrl+Entrée` | fermer l'éditeur (`Ctrl+Entrée` = bouton « Enregistrer ») |
 | `Ctrl+B` · `Ctrl+I` · `Ctrl+U` | gras / italique / souligné dans le texte (aussi dans un post-it) |

@@ -5,6 +5,10 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.25
+- **Note lâchée sur un champ de texte** (Word, Bloc-notes, navigateur…) : elle devient un post-it, comme partout hors du panneau ; ni son titre ni son texte n'y sont copiés (retour sur la 0.2.24, qui insérait le texte). Le post-it ne dépend plus de l'application visée : une application qui « accepte » le dépôt ne l'empêche plus.
+- Tests : e2e `lot0224` mis à jour (note lâchée sur un champ de texte : post-it, aucun texte transmis).
+
 ## 0.2.24
 Mise en page : Kanban en panneau étroit, palette plus lisible, bouton « + » à menu ; glisser vers un champ de texte.
 - **Kanban dans un panneau étroit** (moins de 540 px de liste) : une seule colonne, en pleine largeur, choisie par des onglets avec compteurs. Une carte lâchée sur un onglet prend ce statut ; un onglet survolé un instant pendant le glisser affiche sa colonne, pour déposer la carte à une place précise. Panneau large : inchangé (colonnes côte à côte).
