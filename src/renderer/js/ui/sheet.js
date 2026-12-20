@@ -1,11 +1,11 @@
 import { esc, now, uid, errMsg as cleanErr } from '../core/util.js';
 import { setArchived, archiveLabels } from '../core/archive.js';
-import { ymd, addDays } from '../core/dates.js';
+import { ymd, addDays, dueInfo } from '../core/dates.js';
 import { parseTags } from '../core/quick.js';
 import { COLORS } from '../core/schema.js';
 import { setTaskStatus, repeatLabel, cleanRepeat } from '../core/repeat.js';
 import { toTrash, restore, daysLeft } from '../core/trash.js';
-import { attachHtml, lockedAttachNote, wireAttach, hydrateThumbs } from './attach.js';
+import { attachHtml, wireAttach, hydrateThumbs } from './attach.js';
 import { snapshot, versions, restoreVersion } from '../core/history.js';
 import { BUILTIN, instantiate, fromNote, fromTask, templateName } from '../core/templates.js';
 import { toLocalInput, fromLocalInput, setReminder, snoozeAt } from '../core/remindat.js';
@@ -168,20 +168,17 @@ const tools = () => `<div class="s-tools" role="toolbar" aria-label="${tr('Mise 
   <button class="ib" data-ins="num" title="${tr('Liste numérotée')}">${ico('olist')}</button>
   <button class="ib" data-ins="quote" title="${tr('Citation')}">${ico('quote')}</button>
   <button class="ib" data-ins="code" title="${tr('Bloc de code')}">${ico('code')}</button>
-  <span class="grow"></span>
-  <button class="ib pvbtn" data-sa="preview" title="${tr('Aperçu mis en forme')}${keyHint('preview')}" aria-label="${tr('Aperçu mis en forme')}" aria-pressed="false">${ico('eye')}</button></div>
+</div>
   ${swatches('highlight', HL_COLORS, tr('Surligner'))}${swatches('color', TEXT_COLORS, tr('Couleur du texte'))}`;
 /** Pied de fiche : l'enregistrement est automatique, le bouton ferme en vérifiant qu'il y a de quoi garder. */
 /** Aperçu mis en forme du texte (bouton œil, Ctrl+E) : cases cochables ; un clic ailleurs revient à l'édition. */
 const preview = () => `<div class="s-preview body" role="region" aria-label="${tr('Aperçu (cliquer pour modifier)')}" tabindex="0" hidden></div>`;
-const saveRow = () => `<div class="row s-save"><span class="note-line grow">${tr('Enregistré automatiquement')}</span><button class="btn primary" data-sa="save" title="${tr('Enregistrer et fermer')}${keyHint('close-save')}">${tr('Enregistrer')}</button></div>`;
+const saveRow = () => `<div class="row s-save"><button class="ib pvbtn" data-sa="preview" title="${tr('Aperçu mis en forme')}${keyHint('preview')}" aria-label="${tr('Aperçu mis en forme')}" aria-pressed="false">${ico('eye')}</button><span class="note-line grow">${tr('Enregistré automatiquement')}</span><button class="btn primary" data-sa="save" title="${tr('Enregistrer et fermer')}${keyHint('close-save')}">${tr('Enregistrer')}</button></div>`;
 
 const contactHtml = o => (o && o.contact
   ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="${tr('Retirer le contact')}" aria-label="${tr('Retirer le contact')}">${ico('x')}</button></div>`
   : `<button class="btn" data-c="pick">${tr('＋ Lier un contact')}</button>`);
 const pickerHtml = () => `<div class="row"><input class="s-in grow" id="cQ" autocomplete="off" spellcheck="false" placeholder="${tr('Nom, société, e-mail…')}" aria-label="${tr('Rechercher un contact')}"><button class="btn" data-c="cancel">${tr('Annuler')}</button></div><div id="cRes" class="cres" role="listbox" aria-live="polite"></div>`;
-const attachSection = o => `<div class="lbl">${tr('Pièces jointes')}</div><div id="aBox">${o.locked ? lockedAttachNote() : attachHtml(o)}</div>`;
-const contactSection = o => `<div class="lbl">${tr('Contact')}</div><div id="cBox">${contactHtml(o)}</div>`;
 
 /* ---------- Notes verrouillées (chiffrement dans le processus principal ; le mot de passe ne vit que dans la fiche ouverte) ---------- */
 let pendingVault = Promise.resolve();
@@ -296,60 +293,102 @@ function linksSection(n, text) {
   ${row(tr('Depuis'), back.slice(0, 30).map(b => btn(b.id, b.title || tr('Note sans titre'))))}${back.length > 30 ? `<span class="lk">${tn(back.length - 30, '… et {n} autre', '… et {n} autres')}</span>` : ''}`;
 }
 
+/* ---------- fiche note / tâche : en-tête, puces de propriétés, menu « ⋯ » ---------- */
+/** Puce d'une propriété : valeur si elle est renseignée, sinon son nom en discret ; un clic ouvre son panneau. */
+const pchip = (id, icon, label, set, cls = '') => {
+  const open = ui.sheet?.panel === id;
+  return `<button type="button" class="pchip${set ? ' set' : ''}${cls ? ` ${cls}` : ''}${open ? ' open' : ''}" data-panel-open="${id}" aria-expanded="${open}" aria-controls="sp-${id}">${ico(icon)}<span>${label}</span></button>`;
+};
+const panel = (id, label, inner, open) => `<div class="s-panel" id="sp-${id}" data-panel="${id}" role="group" aria-label="${label}"${open ? '' : ' hidden'}>${inner}</div>`;
+const remindText = o => (Number.isFinite(o.remindAt) && !o.remindFired ? new Date(o.remindAt).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+
+function propChips(o, isNote) {
+  const files = (o.files || []).length, rem = remindText(o), tags = o.tags.length ? o.tags.map(x => `#${esc(x)}`).join(' ') : '';
+  const common = [
+    pchip('remind', 'bell', rem ? esc(rem) : tr('Rappel'), !!rem),
+    ...(isNote ? [] : [pchip('repeat', 'repeat', o.repeat ? esc(repeatLabel(cleanRepeat(o.repeat))) : tr('Répétition'), !!o.repeat)]),
+    pchip('tags', 'tag', tags || tr('Tags'), !!tags),
+    pchip('contact', 'user', o.contact ? esc(o.contact.name) : tr('Contact'), !!o.contact),
+    o.locked ? '' : pchip('files', 'clip', files ? String(files) : tr('Pièces jointes'), !!files)
+  ];
+  if (isNote) return common.join('');
+  const di = dueInfo(o.due), p = store.get().projects.find(x => x.id === o.project);
+  const st = STATUS_LABELS.find(([v]) => v === o.status);
+  return [
+    pchip('due', 'cal', di ? di.label : tr('Échéance'), !!di, di ? di.cls : ''),
+    pchip('prio', 'flag', o.prio ? tr(PRIO_LABELS[o.prio]) : tr('Priorité'), !!o.prio, o.prio ? `p${o.prio}` : ''),
+    pchip('project', 'folder', p ? `<i class="pd d-${p.color}"></i>${esc(p.name)}` : tr('Boîte de réception'), !!p),
+    pchip('status', 'status', o.status !== 'todo' && st ? tr(st[1]) : tr('Statut'), o.status !== 'todo'),
+    ...common
+  ].join('');
+}
+/** Redessine seulement les puces (la saisie en cours dans un panneau n'est pas interrompue). */
+function refreshProps() {
+  const s = ui.sheet, box = $('#sheet .s-props');
+  if (!s || !box) return;
+  const o = s.type === 'note' ? getNote(s.id) : getTask(s.id);
+  if (o) box.innerHTML = propChips(o, s.type === 'note');
+}
+const filesOpen = o => !o.locked && (ui.sheet?.panel === 'files' || (o.files || []).length > 0);
+/** Panneaux des propriétés communes (rappel, tags, contact, pièces jointes). */
+const commonPanels = (o, isNote) => {
+  const p = ui.sheet?.panel;
+  return `${panel('remind', tr('Rappel'), remindRow(o), p === 'remind')}
+  ${isNote ? '' : panel('repeat', tr('Répétition'), repeatHtml(o), p === 'repeat')}
+  ${panel('tags', tr('Tags'), `<input class="s-tags" placeholder="${isNote ? tr('Tags : infra, urgent') : tr('Tags : réseau, urgent')}" value="${esc(o.tags.join(', '))}" aria-label="${tr('Tags')}">`, p === 'tags')}
+  ${panel('contact', tr('Contact'), `<div id="cBox">${contactHtml(o)}</div>`, p === 'contact')}
+  ${o.locked ? '' : panel('files', tr('Pièces jointes'), `<div id="aBox">${attachHtml(o)}</div>`, filesOpen(o))}`;
+};
+const menuItem = (act, icon, label, cls = '') => `<button type="button" role="menuitem" class="mitem${cls ? ` ${cls}` : ''}" data-sa="${act}">${icon.startsWith('<') ? icon : ico(icon)}<span>${label}</span></button>`;
+const menu = items => `<div class="s-menu" role="menu" aria-label="${tr('Plus d’actions')}"${ui.sheet?.menu ? '' : ' hidden'}>${items.join('')}</div>`;
+const head = (lead, title, pinned, pinLabel) => `<div class="s-head">${lead}
+    ${title}
+    <button class="ib${pinned ? ' on' : ''}" data-sa="pin" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${!!pinned}">${ico('pin')}</button>
+    <button class="ib" data-sa="more" title="${tr('Plus d’actions')}" aria-label="${tr('Plus d’actions')}" aria-haspopup="menu" aria-expanded="${!!ui.sheet?.menu}">${ico('more')}</button>
+    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}" aria-label="${tr('Fermer')}">${ico('x')}</button></div>`;
+/** Pied collé en bas : mise en forme du texte, état de l'enregistrement, bouton de fermeture. */
+const foot = () => `<div class="s-foot">${tools()}${saveRow()}</div>`;
+
 function noteSheet(n, s = {}) {
   if (s.mode === 'lock' || s.mode === 'repw' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
   const vaulted = n.locked;
+  const items = [`<div class="s-mcolors" role="group" aria-label="${tr('Couleur')}">${dots(n.color)}</div>`,
+    ...(vaulted
+      ? [menuItem('relock', 'lock', tr('Verrouiller maintenant')), menuItem('repw', '<span class="mico">🔑</span>', tr('Changer le mot de passe')), menuItem('unlock-perm', '<span class="mico">🔓</span>', tr('Retirer le verrouillage'))]
+      : [menuItem('sticky', 'sticky', tr('Détacher en post-it')), menuItem('lock', 'lock', tr('Verrouiller (chiffrer) la note')), menuItem('hist', 'clock', tr('Historique des versions')), menuItem('tpl', 'tpl', tr('Enregistrer comme modèle'))]),
+    menuItem('archive', 'archive', n.archived ? tr('Désarchiver') : tr('Archiver')),
+    menuItem('del', 'trash', tr('Supprimer (corbeille)'), 'danger')];
   return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Édition de la note')}" tabindex="-1">
-  <div class="s-top">${dots(n.color)}<span class="grow"></span>
-    <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="${tr('Épingler')}" aria-pressed="${n.pinned}">${ico('pin')}</button>
-    ${vaulted ? `<button class="ib on" data-sa="relock" title="${tr('Verrouiller maintenant')}">${ico('lock')}</button><button class="ib" data-sa="repw" title="${tr('Changer le mot de passe')}" aria-label="${tr('Changer le mot de passe')}">🔑</button><button class="ib" data-sa="unlock-perm" title="${tr('Retirer le verrouillage')}">🔓</button>`
-    : `<button class="ib" data-sa="sticky" title="${tr('Détacher en post-it (ou glisser la carte hors du panneau)')}">${ico('sticky')}</button><button class="ib" data-sa="lock" title="${tr('Verrouiller (chiffrer) la note')}">${ico('lock')}</button><button class="ib" data-sa="hist" title="${tr('Historique des versions')}">${ico('clock')}</button>
-    <button class="ib" data-sa="tpl" title="${tr('Enregistrer comme modèle')}">${ico('tpl')}</button>`}
-    <button class="ib" data-sa="archive" title="${n.archived ? tr('Désarchiver') : tr('Archiver')}">${ico('archive')}</button>
-    <button class="ib danger" data-sa="del" title="${tr('Supprimer (corbeille)')}">${ico('trash')}</button>
-    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
-  <input class="s-title" placeholder="${tr('Titre')}" maxlength="300" value="${esc(n.title)}" aria-label="${tr('Titre')}">
-  ${tools()}
+  ${head('', `<input class="s-title" placeholder="${tr('Titre')}" maxlength="300" value="${esc(n.title)}" aria-label="${tr('Titre')}">`, n.pinned, tr('Épingler'))}
+  ${menu(items)}
   <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="${tr('Contenu')}" placeholder="${tr('Écris ici…  ( - [ ] = case à cocher · ``` = bloc de code )')}">${esc(vaulted ? s.plain : n.body)}</textarea>
   ${preview()}
-  <input class="s-tags" placeholder="${tr('Tags : infra, urgent')}" value="${esc(n.tags.join(', '))}" aria-label="${tr('Tags')}">
-  <div class="lbl">${tr('Rappel')}</div>
-  ${remindRow(n)}
+  <div class="s-props" role="group" aria-label="${tr('Propriétés')}">${propChips(n, true)}</div>
+  ${commonPanels(n, true)}
   ${linksSection(n, vaulted ? s.plain : n.body)}
-  ${contactSection(n)}
-  ${attachSection(n)}
-  ${saveRow()}</div>`;
+  ${foot()}</div>`;
 }
 
 function taskSheet(st, t) {
   const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${tr(l)}</button>`).join('')}</div>`;
-  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Édition de la tâche')}" tabindex="-1">
-  <div class="s-top"><span class="grow"></span>
-    <button class="ib${t.pinned ? ' on' : ''}" data-sa="pin" title="${tr('Épingler en haut de la liste')}" aria-pressed="${!!t.pinned}">${ico('pin')}</button>
-    <button class="ib" data-sa="tpl" title="${tr('Enregistrer comme modèle')}">${ico('tpl')}</button>
-    <button class="ib" data-sa="archive" title="${t.archived ? tr('Désarchiver') : tr('Archiver')}">${ico('archive')}</button>
-    <button class="ib danger" data-sa="del" title="${tr('Supprimer (corbeille)')}">${ico('trash')}</button>
-    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
-  <input class="s-title" placeholder="${tr('Titre de la tâche')}" maxlength="300" value="${esc(t.title)}" aria-label="${tr('Titre')}">
-  <div class="lbl">${tr('Statut')}</div>${seg('status', STATUS_LABELS, t.status)}
-  <div class="lbl">${tr('Priorité')}</div>${seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio)}
-  <div class="lbl">${tr('Échéance')} <small class="opt">${tr('facultative')}</small></div>
-  <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="${tr('Échéance')}">
-    <div class="segb"><button data-due="0">${tr('Auj.')}</button><button data-due="1">${tr('Dem.')}</button><button data-due="7">${tr('+7j')}</button><button data-due="x" title="${tr('Retirer l’échéance')}">✕</button></div></div>
-  <div class="lbl">${tr('Rappel')}</div>
-  ${remindRow(t)}
-  <div class="lbl">${tr('Répétition')}</div>
-  ${repeatHtml(t)}
-  <div class="lbl">${tr('Projet')}</div>
-  <select id="sProj" aria-label="${tr('Projet')}"><option value="">${tr('Boîte de réception')}</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-  <div class="lbl">${tr('Description / sous-tâches')}</div>
-  ${tools()}
+  const done = t.status === 'done', p = ui.sheet?.panel;
+  const chk = `<button class="hchk${done ? ' on' : ''}" data-set="status:${done ? 'todo' : 'done'}" title="${done ? tr('Rouvrir') : tr('Marquer comme terminée')}" aria-label="${done ? tr('Rouvrir') : tr('Marquer comme terminée')}" aria-pressed="${done}">${ico('check')}</button>`;
+  const items = [menuItem('tpl', 'tpl', tr('Enregistrer comme modèle')),
+    menuItem('archive', 'archive', t.archived ? tr('Désarchiver') : tr('Archiver')),
+    menuItem('del', 'trash', tr('Supprimer (corbeille)'), 'danger')];
+  return `<div class="sheet plain${done ? ' is-done' : ''}" role="dialog" aria-modal="true" aria-label="${tr('Édition de la tâche')}" tabindex="-1">
+  ${head(chk, `<input class="s-title" placeholder="${tr('Titre de la tâche')}" maxlength="300" value="${esc(t.title)}" aria-label="${tr('Titre')}">`, t.pinned, tr('Épingler en haut de la liste'))}
+  ${menu(items)}
   <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="${tr('Description')}" placeholder="${tr('Notes, commandes… (- [ ] sous-tâche, @dem ou @2026-12-24 pour la dater) · facultatif')}">${esc(t.desc)}</textarea>
   ${preview()}
-  <input class="s-tags" placeholder="${tr('Tags : réseau, urgent')}" value="${esc(t.tags.join(', '))}" aria-label="${tr('Tags')}">
-  ${contactSection(t)}
-  ${attachSection(t)}
-  ${saveRow()}</div>`;
+  <div class="s-props" role="group" aria-label="${tr('Propriétés')}">${propChips(t, false)}</div>
+  ${panel('due', tr('Échéance'), `<div class="row wrap"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="${tr('Échéance')}">
+    <div class="segb"><button data-due="0">${tr('Auj.')}</button><button data-due="1">${tr('Dem.')}</button><button data-due="7">${tr('+7j')}</button><button data-due="x" title="${tr('Retirer l’échéance')}" aria-label="${tr('Retirer l’échéance')}">✕</button></div></div>`, p === 'due')}
+  ${panel('prio', tr('Priorité'), seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio), p === 'prio')}
+  ${panel('project', tr('Projet'), `<select id="sProj" aria-label="${tr('Projet')}"><option value="">${tr('Boîte de réception')}</option>${st.projects.map(x => `<option value="${x.id}"${x.id === t.project ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`, p === 'project')}
+  ${panel('status', tr('Statut'), seg('status', STATUS_LABELS, t.status), p === 'status')}
+  ${commonPanels(t, false)}
+  ${foot()}</div>`;
 }
 
 const REPEATS = [['', tk('Jamais')], ['day', tk('Jour')], ['week', tk('Semaine')], ['month', tk('Mois')], ['year', tk('An')]];
@@ -435,6 +474,7 @@ function wire() {
   const find = () => (isNote ? getNote(s.id) : getTask(s.id));
   const field = isNote ? 'body' : 'desc';
   const edit = fn => store.mutate(() => { const o = find(); if (o) { fn(o); o.updated = now(); } });
+  const editP = fn => { edit(fn); refreshProps(); }; // propriété : la puce suit
   $('.s-title', el).oninput = e => edit(o => { o.title = e.target.value; });
   const ta = $('.s-body', el);
   if (isNote && getNote(s.id).locked) ta.oninput = () => { s.plain = ta.value; s.dirty = true; clearTimeout(s.t); s.t = setTimeout(() => persistVault(s), 1200); };
@@ -444,19 +484,27 @@ function wire() {
   ta.onkeydown = e => { if (!linkKey(e)) listKeys(e, ta); };
   const pv = $('.s-preview', el);
   if (pv) pv.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); togglePreview(false); } };
-  // Échap dans une rangée de couleurs : la referme (la fiche reste ouverte) et rend le focus au texte.
+  // Échap : referme d'abord le menu « ⋯ », une rangée de couleurs ou le panneau où se trouve le focus (la fiche reste ouverte).
   $('.sheet', el).addEventListener('keydown', e => {
-    if (e.key === 'Escape' && $$('[data-pal]', el).some(p => !p.hidden)) { e.stopPropagation(); togglePalette(null); ta.focus(); }
+    if (e.key !== 'Escape') return menuKey(e);
+    if (s.menu) { e.stopPropagation(); toggleMenu(false); $('#sheet [data-sa=more]')?.focus(); }
+    else if ($$('[data-pal]', el).some(p => !p.hidden)) { e.stopPropagation(); togglePalette(null); ta.focus(); }
+    else if (s.panel && e.target.closest?.('.s-panel')) { e.stopPropagation(); const id = s.panel; togglePanel(null); $(`#sheet [data-panel-open="${id}"]`)?.focus(); }
   });
-  $('.s-tags', el).oninput = e => edit(o => { o.tags = parseTags(e.target.value); });
-  wireContact($('#cBox', el), find, edit);
-  if (!(isNote && getNote(s.id).locked)) wireAttach($('#aBox', el), find, edit, () => { $('#aBox', el).innerHTML = attachHtml(find()); hydrateThumbs(el); });
+  $('.s-tags', el).oninput = e => editP(o => { o.tags = parseTags(e.target.value); });
+  wireContact($('#cBox', el), find, editP);
+  if (!(isNote && getNote(s.id).locked)) {
+    wireAttach($('#aBox', el), find, editP, () => {
+      $('#aBox', el).innerHTML = attachHtml(find()); hydrateThumbs(el);
+      const box = $('#sp-files', el); if (box) box.hidden = !filesOpen(find()); // fichier déposé ou collé : la liste se montre
+    });
+  }
   hydrateThumbs(el);
-  $('#sRemind', el).onchange = e => edit(o => { setReminder(o, fromLocalInput(e.target.value)); });
+  $('#sRemind', el).onchange = e => editP(o => { setReminder(o, fromLocalInput(e.target.value)); });
   if (!isNote) {
-    $('#sDue').oninput = e => edit(o => { o.due = e.target.value || null; });
-    $('#sProj').onchange = e => edit(o => { o.project = e.target.value || null; });
-    const rn = $('#sRepN'); if (rn) rn.oninput = e => edit(o => { o.repeat = cleanRepeat({ ...o.repeat, n: parseInt(e.target.value, 10) }); });
+    $('#sDue').oninput = e => editP(o => { o.due = e.target.value || null; });
+    $('#sProj').onchange = e => editP(o => { o.project = e.target.value || null; });
+    const rn = $('#sRepN'); if (rn) rn.oninput = e => editP(o => { o.repeat = cleanRepeat({ ...o.repeat, n: parseInt(e.target.value, 10) }); });
   }
 }
 
@@ -490,6 +538,34 @@ function wireContact(box, find, edit) {
       catch (err) { if (my === seq) { results = []; list(q, [], cleanErr(err)); } }
     }, 250);
   });
+}
+
+/** Ouvre / ferme le panneau d'une propriété (un seul à la fois) ; le focus va à son premier champ. */
+function togglePanel(id) {
+  const s = ui.sheet; if (!s) return;
+  s.panel = id && s.panel !== id ? id : null;
+  const o = s.type === 'note' ? getNote(s.id) : getTask(s.id);
+  for (const p of $$('#sheet [data-panel]')) p.hidden = p.dataset.panel === 'files' && o ? !filesOpen(o) : p.dataset.panel !== s.panel;
+  refreshProps();
+  const p = s.panel && $(`#sheet [data-panel="${s.panel}"]`);
+  if (p) { p.querySelector('input:not([type=hidden]), select, button')?.focus(); p.scrollIntoView({ block: 'nearest' }); }
+}
+/** Menu « ⋯ » des actions secondaires. */
+function toggleMenu(on) {
+  const s = ui.sheet, m = $('#sheet .s-menu'); if (!s || !m) return;
+  s.menu = on ?? !s.menu;
+  m.hidden = !s.menu;
+  $('#sheet [data-sa=more]')?.setAttribute('aria-expanded', String(s.menu));
+  if (s.menu) m.querySelector('[role=menuitem]')?.focus();
+}
+/** Flèches haut / bas dans le menu « ⋯ ». */
+function menuKey(e) {
+  if (!ui.sheet?.menu || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  const items = $$('#sheet .s-menu [role=menuitem]'), i = items.indexOf(document.activeElement);
+  if (!items.length) return;
+  e.preventDefault();
+  const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+  items[n].focus();
 }
 
 /** Aperçu mis en forme ⇄ édition (le texte n'est pas touché ; le mode est gardé tant que la fiche reste ouverte). */
@@ -597,8 +673,12 @@ export function sheetClick(e) {
   const sa = e.target.closest('[data-sa]');
   const s = ui.sheet;
   if (s && sa?.dataset.sa !== 'undo' && dropGoneSheet()) return true;
+  // Menu « ⋯ » ouvert : tout clic le referme (une action du menu s'exécute ensuite), sauf le choix d'une couleur.
+  if (s?.menu && sa?.dataset.sa !== 'more' && !e.target.closest('.s-mcolors')) toggleMenu(false);
   if (sa) { handleAction(sa.dataset.sa); return true; }
   if (!s) return false;
+  const po2 = e.target.closest('[data-panel-open]');
+  if (po2) { togglePanel(po2.dataset.panelOpen); return true; }
   const col = e.target.closest('[data-color]');
   if (col) {
     if (s.type === 'project') { draftColor = col.dataset.color; $$('#pDots .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); }); return true; }
@@ -655,6 +735,7 @@ export function sheetClick(e) {
       if (!o) return;
       setReminder(o, rem.dataset.rem === 'x' ? null : snoozeAt(rem.dataset.rem)); $('#sRemind').value = toLocalInput(o.remindAt);
     });
+    refreshProps();
     return true;
   }
   const tp = e.target.closest('[data-tp]');
@@ -669,6 +750,7 @@ export function sheetClick(e) {
   if (due && s.type === 'task') {
     const v = due.dataset.due;
     store.mutate(() => { const t = getTask(s.id); t.due = v === 'x' ? null : ymd(addDays(new Date(), Number(v))); t.updated = now(); $('#sDue').value = t.due || ''; });
+    refreshProps();
     return true;
   }
   return false;
@@ -692,13 +774,14 @@ function handleAction(act) {
   if (act === 'psave') return saveProject();
   if (act === 'save') return saveSheet();
   if (act === 'preview') return togglePreview();
+  if (act === 'more') return toggleMenu();
   if (act === 'undo' || act === 'redo') return; // traités par main.js (Ctrl+Z / Ctrl+Maj+Z / bouton du toast)
   if (!s) return;
   if (s.type === 'history') { if (act === 'hist-back') openSheet({ type: 'note', id: s.id }); return; }
   const finish = (msg, entry) => { ui.sheet = null; renderSheet(); store.emit(); toast.show(msg, { undo: entry }); };
   if (s.type === 'note') {
     const n = getNote(s.id);
-    if (act === 'pin') { store.record(n.pinned ? tr('Désépingler') : tr('Épingler'), () => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
+    if (act === 'pin') { store.record(n.pinned ? tr('Désépingler') : tr('Épingler'), () => { n.pinned = !n.pinned; n.updated = now(); }); const b = $('#sheet [data-sa=pin]'); b.classList.toggle('on', n.pinned); b.setAttribute('aria-pressed', String(n.pinned)); }
     if (act === 'archive') {
       commitHistory(s); if (s.pw) persistVault(s);
       const on = !n.archived, l = archiveLabels('note', 1, on);

@@ -1,6 +1,7 @@
 import { now, uid, errMsg as cleanErr, rawErrMsg } from './core/util.js';
 import { ymd } from './core/dates.js';
 import { parseCapture } from './core/quick.js';
+import { quickHint } from './ui/quickhint.js';
 import { taskVisible } from './core/filters.js';
 import { topOrder } from './core/order.js';
 import { COLORS, loadState } from './core/schema.js';
@@ -731,7 +732,8 @@ $('#btnAdd').onclick = () => {
   const kind = ui.tab === 'notes' ? 'note' : ui.tab === 'tasks' ? 'task' : ui.quickType;
   if (kind === 'note') newNote(true); else newTask();
 };
-$('#quick').onkeydown = e => { if (e.key === 'Enter') quickAdd(e.shiftKey); };
+$('#quick').onkeydown = e => { if (e.key === 'Enter') { quickAdd(e.shiftKey); quickHint(); } };
+$('#quick').oninput = () => quickHint(); // ce qui sera créé, en puces au-dessus du champ
 let searchT;
 $('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim(); store.emit(); }, 80); };
 

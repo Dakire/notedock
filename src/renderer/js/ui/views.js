@@ -1,4 +1,5 @@
 import { repeatLabel } from '../core/repeat.js';
+import { quickHint } from './quickhint.js';
 import { hydrateThumbs, thumbHtml, firstImage } from './attach.js';
 import { esc } from '../core/util.js';
 import { ymd } from '../core/dates.js';
@@ -56,6 +57,7 @@ function draw(state) {
   $('#btnView').setAttribute('aria-label', $('#btnView').title);
   const kind = ui.tab === 'all' ? ui.quickType : ui.tab === 'notes' ? 'note' : 'task';
   $('#quick').placeholder = (kind === 'note' ? tr('Nouvelle note…  #tag') : tr('Nouvelle tâche…  #tag !1-3 @auj @dem @+3')) + (ui.tab === 'all' ? '  ·  t: n: l:' : '');
+  quickHint(); // le type par défaut suit l'onglet
   document.documentElement.dataset.side = state.settings.dock; // poignée de largeur (bord intérieur) ; pas data-dock : réservé aux boutons de position
   $$('[data-dock]').forEach(b => { const on = b.dataset.dock === state.settings.dock; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#btnPin').classList.toggle('on', state.settings.alwaysOnTop);

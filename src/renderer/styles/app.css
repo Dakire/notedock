@@ -127,7 +127,7 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .s-body.compact~.s-preview{min-height:110px}
 .s-preview:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .s-preview[hidden]{display:none}
-.s-tools .pvbtn.on{background:var(--accent);color:var(--accent-text)}
+.pvbtn.on{background:var(--accent);color:var(--accent-text)}
 .s-tools button:disabled{opacity:.35;cursor:default}
 /* tâches épinglées, agenda */
 .badge.pinb svg{width:12px;height:12px}
@@ -185,6 +185,14 @@ mark.hl .tc-rouge,mark.hl .tc-orange,mark.hl .tc-vert,mark.hl .tc-bleu,mark.hl .
 .empty b{color:var(--text)}
 
 /* pied */
+#qhint{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:6px 12px;background:var(--panel);border-top:1px solid var(--border);font-size:12px;animation:pop .12s ease-out}
+#qhint[hidden]{display:none}
+#qhint .qlbl{color:var(--muted);margin-right:2px}
+.qh{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--text)}
+.qh svg{width:12px;height:12px}
+.qh.late{color:var(--danger)}.qh.today{color:var(--accent)}.qh.kind{font-weight:600}
+.qh.p1 svg{color:#5a9cf0}.qh.p2 svg{color:#d98a1c}.qh.p3 svg{color:var(--danger)}
+#qhint+#foot{border-top:0}
 #foot{display:flex;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--border);background:var(--panel)}
 /* poignée de largeur, bord intérieur du panneau ancré : repère discret, curseur ↔, trait d'accent au survol */
 #grip{position:fixed;top:0;bottom:0;width:5px;z-index:30;cursor:ew-resize;display:none;-webkit-app-region:no-drag}
@@ -216,14 +224,21 @@ mark.hl .tc-rouge,mark.hl .tc-orange,mark.hl .tc-vert,mark.hl .tc-bleu,mark.hl .
 .dot{width:20px;height:20px;border-radius:50%;background:var(--dc);border:2px solid transparent}
 .dot.on{border-color:var(--text)}
 .sheet .ib:hover{background:rgba(127,127,127,.25)}
-.s-title{font-size:16px;font-weight:700;background:none;border:0;outline:0;width:100%;user-select:text}
-.s-body{flex:1;min-height:200px;resize:none;background:rgba(127,127,127,.12);border:1px solid transparent;border-radius:10px;padding:9px 10px;outline:0;font:13px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;user-select:text}
+.s-title{flex:1;min-width:0;font-size:17px;font-weight:700;background:none;border:0;outline:0;width:100%;padding:4px 2px;user-select:text}
+.s-body{flex:1;min-height:200px;resize:none;background:rgba(127,127,127,.08);border:1px solid transparent;border-radius:10px;padding:9px 10px;outline:0;font-family:inherit;font-size:14px;line-height:1.55;user-select:text}
 .s-body.compact{min-height:110px}
 .s-tags,.s-in,.sheet select{background:rgba(127,127,127,.14);border:1px solid transparent;border-radius:9px;padding:6px 9px;outline:0;width:100%;user-select:text}
 .s-in.grow{width:auto}
 .s-in:focus,.s-tags:focus,.sheet select:focus,.s-body:focus{border-color:var(--accent)}
 .sheet select option{background:var(--panel);color:var(--text)}
 .s-tools{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+.s-foot .s-tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.s-foot .s-tools::-webkit-scrollbar{display:none}
+.s-foot .s-tools{gap:0}
+.s-foot .s-tools .ib{flex:none;width:25px}
+.s-foot .s-tools .split .fmt{width:25px}
+.s-foot .s-tools .caret{width:14px}
+.s-foot .s-tools .sep{margin:0 3px}
 .s-tools .fmt{font:700 14px/1 Georgia,"Times New Roman",serif}
 .s-tools .fmt i,.s-tools .fmt u,.s-tools .fmt s{font-weight:400}
 .s-tools .sep{width:1px;height:18px;background:var(--border);margin:0 4px}
@@ -239,7 +254,36 @@ mark.hl .tc-rouge,mark.hl .tc-orange,mark.hl .tc-vert,mark.hl .tc-bleu,mark.hl .
 .sw.hl-jaune{background:var(--hl-jaune)}.sw.hl-vert{background:var(--hl-vert)}.sw.hl-bleu{background:var(--hl-bleu)}.sw.hl-rose{background:var(--hl-rose)}
 .sw.none{color:var(--muted)}
 .sw:focus-visible,.sw:hover{outline:2px solid var(--accent);outline-offset:1px}
-.s-save{position:sticky;bottom:-1px;margin-top:4px;padding-top:6px;background:inherit}
+.s-save{margin-top:2px}
+/* fiche note / tâche : en-tête, menu « ⋯ », puces de propriétés, panneaux, pied collé en bas */
+.s-head{display:flex;align-items:center;gap:2px}
+.hchk{flex:none;width:22px;height:22px;margin:0 6px 0 2px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center;color:transparent}
+.hchk svg{width:13px;height:13px;stroke-width:3}
+.hchk:hover{border-color:var(--ok);color:var(--ok)}
+.hchk.on{background:var(--ok);border-color:var(--ok);color:#06210f}
+.sheet.is-done .s-title{text-decoration:line-through;color:var(--muted)}
+.s-menu{position:absolute;top:50px;right:12px;z-index:5;display:flex;flex-direction:column;min-width:230px;max-width:calc(100% - 24px);padding:6px;border-radius:12px;background:var(--panel);color:var(--text);border:1px solid var(--border);box-shadow:var(--shadow);animation:pop .12s ease-out}
+.s-menu[hidden]{display:none}
+@keyframes pop{from{opacity:0;transform:translateY(-4px)}}
+.mitem{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border-radius:8px;text-align:left;font-size:13px}
+.mitem:hover,.mitem:focus-visible{background:rgba(127,127,127,.16);outline:0}
+.mitem svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.mitem .mico{width:16px;text-align:center;font-size:13px}
+.mitem.danger,.mitem.danger svg{color:var(--danger)}
+.s-mcolors{display:flex;gap:8px;padding:6px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+.s-props{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 10px;border-radius:99px;font-size:12.5px;color:var(--muted);border:1px dashed rgba(127,127,127,.5)}
+.pchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pchip svg{width:13px;height:13px;flex:none}
+.pchip:hover{color:var(--text);border-color:var(--muted)}
+.pchip.set{color:var(--text);background:rgba(127,127,127,.16);border:1px solid transparent}
+.pchip.open{border:1px solid var(--accent)}
+.pchip.late{color:var(--danger)}.pchip.today{color:var(--accent)}
+.pchip.p1 svg{color:#5a9cf0}.pchip.p2 svg{color:#d98a1c}.pchip.p3 svg{color:var(--danger)}
+.pchip .pd{margin-right:1px}
+.s-panel{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:rgba(127,127,127,.1);animation:pop .12s ease-out}
+.s-panel[hidden]{display:none}
+.s-foot{position:sticky;bottom:-12px;margin:auto -12px -12px;padding:6px 12px 10px;background:inherit;border-top:1px solid rgba(127,127,127,.22);display:flex;flex-direction:column;gap:6px;z-index:2}
 .lbl .opt{font-weight:400;text-transform:none;letter-spacing:0;opacity:.8}
 .row{display:flex;gap:8px;align-items:center}
 .row.wrap{flex-wrap:wrap}
