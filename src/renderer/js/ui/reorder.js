@@ -21,7 +21,7 @@ let watchdog = null;
 
 const clearMarks = () => {
   $$('.drop-before,.drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
-  $$('.col.over').forEach(el => el.classList.remove('over'));
+  $$('.col.over, [data-col-tab].over').forEach(el => el.classList.remove('over'));
   $$('.drop-on').forEach(el => el.classList.remove('drop-on'));
   mark = null; col0 = null; zone0 = null;
 };
@@ -120,6 +120,37 @@ function hideHint() {
   if (hint) { hint.remove(); hint = null; }
 }
 
+/**
+ * Texte glissé : titre puis contenu de chaque note (titre seul pour une note verrouillée : jamais le contenu chiffré),
+ * titre puis description de chaque tâche ; éléments séparés par une ligne vide.
+ */
+export function dragText(kind, ids, st = store.get()) {
+  const arr = kind === 'note' ? st.notes : st.tasks;
+  return ids.map(id => arr.find(x => x.id === id)).filter(Boolean).map(x => {
+    const body = kind === 'note' ? (x.locked ? '' : x.body) : x.desc;
+    return [x.title, body].map(v => (v || '').trim()).filter(Boolean).join('\n');
+  }).filter(Boolean).join('\n\n');
+}
+
+/**
+ * Kanban étroit : un onglet survolé un instant pendant le glisser affiche sa colonne (le rendu est suspendu
+ * pendant le glisser : on bascule les classes directement), pour déposer la carte à une place précise.
+ */
+let tab0 = null, tabTimer = null;
+function hoverTab(tab) {
+  if (tab === tab0) return;
+  tab0 = tab;
+  clearTimeout(tabTimer); tabTimer = null;
+  if (!tab || tab.classList.contains('on')) return;
+  tabTimer = setTimeout(() => {
+    const k = tab.dataset.col, board = tab.closest('.board');
+    if (!board || !drag) return;
+    ui.boardCol = k;
+    board.querySelectorAll('[data-col-tab]').forEach(b => { const on = b.dataset.col === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    board.querySelectorAll('.col').forEach(c => c.classList.toggle('cur', c.dataset.col === k));
+  }, 450);
+}
+
 const isAfter = (e, el) => { const r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
 
 /**
@@ -131,6 +162,7 @@ function endDrag() {
   drag = null;
   clearInterval(watchdog); watchdog = null;
   hideHint();
+  hoverTab(null);
   clearMarks();
   $$('.dragging').forEach(el => el.classList.remove('dragging'));
   ui.dragging = false;
@@ -191,10 +223,14 @@ export function initReorder() {
     ui.dragging = true;
     card.classList.add('dragging');
     if (drag.ids) $$('#list .sel').forEach(el => el.classList.add('dragging'));
-    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.effectAllowed = 'copyMove';
     // Type propre à NoteDock : une autre application (éditeur, navigateur) n'accepte pas ce dépôt, si bien qu'une
     // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
+    // Le texte de la carte voyage aussi : un champ de texte (ici ou dans une autre application) l'accepte et l'insère.
+    // Lâchée là où rien n'accepte de texte (bureau, vide), la carte termine toujours sans cible et devient un post-it.
+    const txt = dragText(drag.kind, drag.ids || [drag.id]);
+    if (txt) e.dataTransfer.setData('text/plain', txt);
     dragImage(e, card, drag.ids ? drag.ids.length : 1);
     drag.detachable = drag.kind === 'note' && !drag.ids && stickyReady(drag.id);
     clearTimeout(hintTimer);
@@ -223,7 +259,8 @@ export function initReorder() {
     setZone(z);
     if (z) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setMark(null); setCol(null); return; }
     const card = e.target.closest?.(`.${drag.kind}`);
-    const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
+    const col = drag.kind === 'task' ? e.target.closest?.('.col, [data-col-tab]') : null;
+    hoverTab(col && col.hasAttribute('data-col-tab') ? col : null);
     if (!card && !col) { setMark(null); setCol(null); return; }
     e.preventDefault();
     setCol(col);
@@ -234,7 +271,7 @@ export function initReorder() {
     const z = zoneAt(e, drag.kind);
     if (z) { e.preventDefault(); const d = drag; endDrag(); archiveItems(d.kind, d.ids || [d.id], z.dataset.drop === '1'); if (d.ids) clearSelection(); return; }
     const card = e.target.closest?.(`.${drag.kind}`);
-    const col = drag.kind === 'task' ? e.target.closest?.('.col') : null;
+    const col = drag.kind === 'task' ? e.target.closest?.('.col, [data-col-tab]') : null;
     if (!card && !col) { endDrag(); return; }
     e.preventDefault();
     const d = drag, onCard = card && card.dataset.id !== d.id && !(d.ids && d.ids.includes(card.dataset.id));
