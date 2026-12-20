@@ -61,7 +61,7 @@ test('dépôt d’une archive Keep (.zip) puis d’une sauvegarde NoteDock (.zip
     const data = { v: 10, settings: { theme: 'light' }, notes: [{ ...note('b1', 'Restaurée'), files: [{ id, name: 'pj.txt', size: 2, ext: 'txt' }] }], tasks: [], projects: [] };
     const bz = writeZip([{ name: 'data.json', data: JSON.stringify(data) }, { name: `attachments/${id}.txt`, data: content }]);
     await dropFiles(page, [{ name: 'notedock.zip', bytes: [...bz] }, { name: 'en-trop.md', text: 'x' }]);
-    await page.locator('#toast', { hasText: 'Sauvegarde importée : 1 notes' }).waitFor();
+    await page.locator('#toast', { hasText: 'Sauvegarde importée : 1 note, 0 tâche' }).waitFor();
     assert.match(dialogs[0], /notedock\.zip/); assert.match(dialogs[0], /1 pièce jointe/); assert.match(dialogs[0], /1 autre fichier ignoré/);
     await waitFor(() => readData(dir).notes.map(n => n.title).join() === 'Restaurée');
     assert.notEqual(readData(dir).settings.theme, 'light', 'réglages actuels gardés');

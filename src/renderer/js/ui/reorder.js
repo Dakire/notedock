@@ -9,6 +9,7 @@ import { now } from '../core/util.js';
 import { toast } from './toast.js';
 import { detach } from './stickies.js';
 import { archiveItems } from './archive.js';
+import { t as tr, tn } from '../i18n/index.js';
 
 export const DRAG_TYPE = 'application/x-notedock-card';
 
@@ -63,8 +64,8 @@ function dragImage(e, card, count) {
   const g = document.createElement('div');
   g.className = 'dragghost';
   const title = (card.querySelector('h3, .ttitle')?.textContent || card.getAttribute('aria-label') || '').trim();
-  const noun = card.dataset.kind === 'note' ? 'note' : 'tâche';
-  g.textContent = count > 1 ? `${count} ${noun}s` : title.slice(0, 60) || (noun === 'note' ? 'Note' : 'Tâche');
+  const isNote = card.dataset.kind === 'note';
+  g.textContent = count > 1 ? (isNote ? tn(count, '{n} note', '{n} notes') : tn(count, '{n} tâche', '{n} tâches')) : title.slice(0, 60) || (isNote ? tr('Note') : tr('Tâche'));
   document.body.append(g);
   e.dataTransfer.setDragImage(g, 14, 14);
   setTimeout(() => g.remove(), 0);
@@ -97,7 +98,7 @@ export function reorder(kind, id, targetId, after, { status = null } = {}) {
   let switched = false;
   const ids = Array.isArray(id) ? id : [id];
   if (targetId && ids.length > 1 && ids.includes(targetId)) return; // groupe déposé sur l'un des siens : rien à faire
-  store.record(ids.length > 1 ? `Déplacer ${ids.length} éléments` : 'Déplacer', st => {
+  store.record(ids.length > 1 ? tr('Déplacer {n} éléments', { n: ids.length }) : tr('Déplacer'), st => {
     const arr = kind === 'note' ? st.notes : st.tasks;
     const items = ids.map(x => arr.find(it => it.id === x)).filter(Boolean);
     if (!items.length) return;
@@ -114,7 +115,7 @@ export function reorder(kind, id, targetId, after, { status = null } = {}) {
     if (kind === 'task' && st.settings.taskSort !== 'manual') { st.settings.taskSort = 'manual'; switched = true; }
     assignOrder(arr, moveGroup(seq, items.map(x => x.id), target ? target.id : null, after));
   });
-  if (switched) toast.show('Tri manuel activé (réglable dans les paramètres)');
+  if (switched) toast.show(tr('Tri manuel activé (réglable dans les paramètres)'));
 }
 
 /** Raccourcis « monter / descendre la carte » (Alt+↑ / Alt+↓ par défaut) : équivalent clavier du glisser-déposer. */

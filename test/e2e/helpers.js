@@ -7,11 +7,12 @@ const path = require('path');
 const root = path.join(__dirname, '..', '..');
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'notedock-e2e-'));
 
-/** Lance l'app avec un dossier de données isolé. */
-async function launch(dataDir, env = {}) {
+/** Lance l'app avec un dossier de données isolé. Langue forcée en français (`--lang`) : un profil neuf prend sinon la langue
+ *  du système, et les assertions portent sur les textes français (CI en anglais). `lang` pour tester une autre langue. */
+async function launch(dataDir, env = {}, lang = 'fr-FR') {
   const app = await electron.launch({
     executablePath: require('electron'),
-    args: [root, '--no-sandbox'],
+    args: [root, '--no-sandbox', `--lang=${lang}`],
     env: { ...process.env, NOTEDOCK_DATA_DIR: dataDir, NOTEDOCK_NO_SANDBOX: '1', NOTEDOCK_NO_UPDATE: '1', ...env }
   });
   const page = await app.firstWindow();

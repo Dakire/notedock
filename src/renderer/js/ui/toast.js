@@ -1,5 +1,6 @@
 import { esc } from '../core/util.js';
 import { $ } from './dom.js';
+import { t as tr } from '../i18n/index.js';
 
 let timer = null;
 
@@ -13,7 +14,7 @@ export const toast = {
   show(msg, { undo = null, redo = false, ms, actions = [] } = {}) {
     const t = $('#toast');
     const uid = undo && typeof undo === 'object' ? undo.id : '';
-    t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-sa="undo" data-undo="${esc(uid)}">Annuler</button>` : ''}${redo ? '<button data-sa="redo">Rétablir</button>' : ''}${actions.map(([id, label]) => `<button data-toast="${esc(id)}">${esc(label)}</button>`).join('')}`;
+    t.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button data-sa="undo" data-undo="${esc(uid)}">${tr('Annuler')}</button>` : ''}${redo ? `<button data-sa="redo">${tr('Rétablir')}</button>` : ''}${actions.map(([id, label]) => `<button data-toast="${esc(id)}">${esc(label)}</button>`).join('')}`;
     t.hidden = false;
     clearTimeout(timer);
     timer = setTimeout(() => { t.hidden = true; }, ms ?? (undo || redo || actions.length ? TOAST_UNDO_MS : TOAST_MS));
@@ -34,7 +35,7 @@ export function setBanner(key, value) {
   if (!k) { el.hidden = true; el.innerHTML = ''; return; }
   const b = banners[k];
   el.className = `banner ${b.kind || 'info'}`;
-  el.innerHTML = `<span>${esc(b.text)}</span>${(b.actions || []).map(a => `<button data-banner="${a.id}">${esc(a.label)}</button>`).join('')}${b.dismiss ? '<button data-banner="dismiss" title="Fermer">✕</button>' : ''}`;
+  el.innerHTML = `<span>${esc(b.text)}</span>${(b.actions || []).map(a => `<button data-banner="${a.id}">${esc(a.label)}</button>`).join('')}${b.dismiss ? `<button data-banner="dismiss" title="${tr('Fermer')}">✕</button>` : ''}`;
   el.dataset.key = k;
   el.hidden = false;
 }

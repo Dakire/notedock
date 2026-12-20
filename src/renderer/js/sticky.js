@@ -3,6 +3,7 @@
 import { ico } from './ui/icons.js';
 import { listKeys, applyFormat } from './ui/textedit.js';
 import { formatFor } from './core/keys.js';
+import { t, setLang, getLang } from './i18n/index.js';
 
 const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
 const SEND_MS = 250;
@@ -30,17 +31,33 @@ function apply(n) {
   root.dataset.accent = n.accent;
   root.dataset.fs = n.fontSize;
   box.className = `c-${COLORS.includes(n.color) ? n.color : 'yellow'}`;
-  document.title = `${n.title.trim() || 'Post-it'} — NoteDock`;
+  if (n.lang && setLang(n.lang)) translate();
+  document.title = `${n.title.trim() || t('Post-it')} — NoteDock`;
   if (dirty) return;
   if (document.activeElement !== title && title.value !== n.title) title.value = n.title;
   if (document.activeElement !== body && body.value !== n.body) body.value = n.body;
+}
+
+// Textes fixes de sticky.html : le français d'origine est gardé pour retraduire si la langue change.
+const ORIG = [...document.querySelectorAll('[title], [placeholder], [aria-label], [data-i18n]')].map(el => ({
+  el, title: el.getAttribute('title'), placeholder: el.getAttribute('placeholder'), aria: el.getAttribute('aria-label'), text: el.hasAttribute('data-i18n') ? el.textContent : null
+}));
+function translate() {
+  document.documentElement.lang = getLang();
+  for (const o of ORIG) {
+    if (o.title) { o.el.title = t(o.title); if (!o.aria) o.el.setAttribute('aria-label', o.el.title); }
+    if (o.placeholder) o.el.placeholder = t(o.placeholder);
+    if (o.aria) o.el.setAttribute('aria-label', t(o.aria));
+    if (o.text) o.el.textContent = t(o.text.trim());
+  }
+  paintTop();
 }
 
 function paintTop() {
   const b = $('#bPin');
   b.classList.toggle('on', top);
   b.setAttribute('aria-pressed', String(top));
-  b.title = top ? 'Toujours au premier plan (cliquer pour désactiver)' : 'Garder au premier plan';
+  b.title = top ? t('Toujours au premier plan (cliquer pour désactiver)') : t('Garder au premier plan');
   b.setAttribute('aria-label', b.title);
 }
 

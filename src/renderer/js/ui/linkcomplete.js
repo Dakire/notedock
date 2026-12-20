@@ -3,6 +3,7 @@
 import { esc } from '../core/util.js';
 import { fold } from '../core/search.js';
 import { linkNoteTitle } from '../core/links.js';
+import { t as tr } from '../i18n/index.js';
 
 const OPEN = /\[\[([^[\]\n]{0,60})$/; // « [[ » ouvert avant le curseur, sur la même ligne
 const MAX = 6;
@@ -28,7 +29,7 @@ export function wireLinkComplete(ta, { titles, self = () => '' }) {
   box.className = 'lk-ac';
   box.id = `lkac-${Math.random().toString(36).slice(2, 8)}`;
   box.setAttribute('role', 'listbox');
-  box.setAttribute('aria-label', 'Notes à lier');
+  box.setAttribute('aria-label', tr('Notes à lier'));
   box.hidden = true;
   ta.after(box);
   ta.setAttribute('aria-autocomplete', 'list');

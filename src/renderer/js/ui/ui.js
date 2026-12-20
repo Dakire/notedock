@@ -1,3 +1,4 @@
+import { tk } from '../i18n/index.js';
 // État purement visuel (non persistant). `sheet` = fiche ouverte : { type: 'note'|'task'|'project'|'settings', id? }
 export const ui = {
   tab: 'all', quickType: 'note', allExpanded: false, expanded: new Set(), limit: { notes: 100, tasks: 200 }, q: '', project: 'all', smart: 'open', view: 'list', tag: null, archive: false, sheet: null,
@@ -6,5 +7,6 @@ export const ui = {
   sel: { kind: null, ids: [], anchor: null }, selTags: false // sélection multiple (core/selection.js) ; champ des tags de la barre ouvert // paramètres : catégorie affichée (mémorisée sur cette machine), recherche en cours
 };
 
-export const STATUS_LABELS = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']];
-export const PRIO_LABELS = ['Aucune', 'Basse', 'Moyenne', 'Haute'];
+// Libellés en français (clés de traduction) : passer par t() à l'affichage.
+export const STATUS_LABELS = [['todo', tk('À faire')], ['doing', tk('En cours')], ['done', tk('Terminé')]];
+export const PRIO_LABELS = [tk('Aucune'), tk('Basse'), tk('Moyenne'), tk('Haute')];

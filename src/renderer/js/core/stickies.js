@@ -31,6 +31,6 @@ export function removeSticky(settings, id) {
 }
 
 /** Contenu envoyé à un post-it : la note et l'apparence courante, rien d'autre. */
-export const stickyPayload = (n, look) => ({ title: n.title, body: n.body, color: n.color, theme: look.theme, accent: look.accent, fontSize: look.fontSize });
+export const stickyPayload = (n, look) => ({ title: n.title, body: n.body, color: n.color, theme: look.theme, accent: look.accent, fontSize: look.fontSize, ...(look.lang ? { lang: look.lang } : {}) });
 
 export const samePayload = (a, b) => !!a && !!b && Object.keys(b).every(k => a[k] === b[k]);

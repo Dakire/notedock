@@ -9,6 +9,7 @@ import { ui } from './ui.js';
 import { $ } from './dom.js';
 import { toast } from './toast.js';
 import { importDone } from './attach.js';
+import { t as tr, tn } from '../i18n/index.js';
 
 /*
  * Fichiers déposés sur le panneau (ou choisis par « Importer des fichiers… », équivalent clavier) :
@@ -27,7 +28,7 @@ function overlay() {
   if (!o) {
     o = document.createElement('div');
     o.id = 'filedrop'; o.hidden = true; o.setAttribute('aria-hidden', 'true');
-    o.innerHTML = '<div class="fd-box"><b>Déposez pour importer</b><span>.md, .txt : une note par fichier</span><span>.json, .zip : Google Keep ou sauvegarde NoteDock</span></div>';
+    o.innerHTML = `<div class="fd-box"><b>${tr('Déposez pour importer')}</b><span>${tr('.md, .txt : une note par fichier')}</span><span>${tr('.json, .zip : Google Keep ou sauvegarde NoteDock')}</span></div>`;
     document.body.append(o);
   }
   return o;
@@ -58,8 +59,8 @@ export function pickFiles(api) {
 
 /** Lit, classe et importe. Une sauvegarde NoteDock est traitée seule (elle remplace tout le contenu). */
 export async function importFiles(api, files) {
-  if (store.isReadOnly()) return toast.show('Lecture seule : import impossible');
-  if (files.length > DROP_MAX_FILES) return toast.show(`Trop de fichiers (${DROP_MAX_FILES} au maximum à la fois)`);
+  if (store.isReadOnly()) return toast.show(tr('Lecture seule : import impossible'));
+  if (files.length > DROP_MAX_FILES) return toast.show(tr('Trop de fichiers ({n} au maximum à la fois)', { n: DROP_MAX_FILES }));
   const texts = [], keep = [], backups = [];
   let ignored = 0;
   for (const f of files) {
@@ -82,25 +83,26 @@ export async function importFiles(api, files) {
     } catch (e) { console.error('Import de fichier :', cleanErr(e)); ignored++; }
   }
   if (backups.length) return importBackup(backups[0], files.length - 1);
-  if (!texts.length && !keep.length) return toast.show(ignored ? `Aucun fichier reconnu (${dropSummary({ ignored })}) : .md, .txt, .json, .zip` : 'Rien à importer');
+  if (!texts.length && !keep.length) return toast.show(ignored ? tr('Aucun fichier reconnu ({detail}) : .md, .txt, .json, .zip', { detail: dropSummary({ ignored }) }) : tr('Rien à importer'));
   const st = store.get();
   const k = keep.length ? importKeep(keep, st.notes) : { notes: [], skipped: 0 };
   let top = topOrder(st.notes);
   const created = texts.map(t => ({ id: uid(), title: t.title, body: t.body, color: COLORS[0], pinned: false, archived: false, tags: [], order: top--, created: now(), updated: now() }));
-  const e = (created.length || k.notes.length) ? store.record('Importer des fichiers', s => { s.notes.push(...created, ...k.notes); }) : null;
+  const e = (created.length || k.notes.length) ? store.record(tr('Importer des fichiers'), s => { s.notes.push(...created, ...k.notes); }) : null;
   if (created.length || k.notes.length) { ui.tab = ui.tab === 'tasks' ? 'notes' : ui.tab; ui.archive = false; store.emit(); }
   toast.show(dropSummary({ notes: created.length, keep: k.notes.length, keepSkipped: k.skipped, ignored, truncated: texts.filter(t => t.truncated).length }), { undo: e });
 }
 
 function importBackup(b, others) {
   let r;
-  try { r = loadState(b.text); } catch { importDone(false, store.get()); return toast.show(`« ${b.name} » : sauvegarde illisible`); }
-  if (r.newer) { importDone(false, store.get()); return toast.show('Sauvegarde créée par une version plus récente de NoteDock'); }
+  try { r = loadState(b.text); } catch { importDone(false, store.get()); return toast.show(tr('« {nom} » : sauvegarde illisible', { nom: b.name })); }
+  if (r.newer) { importDone(false, store.get()); return toast.show(tr('Sauvegarde créée par une version plus récente de NoteDock')); }
   const s = r.state;
-  const extra = b.files ? `\n${b.files} pièce${b.files > 1 ? 's' : ''} jointe${b.files > 1 ? 's' : ''} incluse${b.files > 1 ? 's' : ''}.` : '';
-  const ignored = others > 0 ? `\n(${others} autre${others > 1 ? 's' : ''} fichier${others > 1 ? 's' : ''} ignoré${others > 1 ? 's' : ''} : une sauvegarde s’importe seule.)` : '';
-  if (!window.confirm(`Importer la sauvegarde « ${b.name} » ?\n${s.notes.length} notes, ${s.tasks.length} tâches, ${s.projects.length} projets.${extra}\nElle remplace le contenu actuel (vos réglages sont gardés) ; vous pourrez annuler juste après.${ignored}`)) return importDone(false, store.get());
+  const extra = b.files ? `\n${tn(b.files, '{n} pièce jointe incluse.', '{n} pièces jointes incluses.')}` : '';
+  const ignored = others > 0 ? `\n${tn(others, '({n} autre fichier ignoré : une sauvegarde s’importe seule.)', '({n} autres fichiers ignorés : une sauvegarde s’importe seule.)')}` : '';
+  const content = [tn(s.notes.length, '{n} note', '{n} notes'), tn(s.tasks.length, '{n} tâche', '{n} tâches'), tn(s.projects.length, '{n} projet', '{n} projets')].join(', ');
+  if (!window.confirm(`${tr('Importer la sauvegarde « {nom} » ?', { nom: b.name })}\n${content}.${extra}\n${tr('Elle remplace le contenu actuel (vos réglages sont gardés) ; vous pourrez annuler juste après.')}${ignored}`)) return importDone(false, store.get());
   importDone(true);
-  const e = store.replaceContent(s, 'Import de sauvegarde');
-  toast.show(`Sauvegarde importée : ${s.notes.length} notes, ${s.tasks.length} tâches${b.failed ? ` · ${b.failed} pièce(s) jointe(s) refusée(s)` : ''}`, { undo: e });
+  const e = store.replaceContent(s, tr('Import de sauvegarde'));
+  toast.show(`${tr('Sauvegarde importée : {contenu}', { contenu: `${tn(s.notes.length, '{n} note', '{n} notes')}, ${tn(s.tasks.length, '{n} tâche', '{n} tâches')}` })}${b.failed ? ` · ${tn(b.failed, '{n} pièce jointe refusée', '{n} pièces jointes refusées')}` : ''}`, { undo: e });
 }

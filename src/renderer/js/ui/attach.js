@@ -1,6 +1,7 @@
 import { esc, errMsg } from '../core/util.js';
 import { ico } from './icons.js';
 import { $$ } from './dom.js';
+import { t as tr } from '../i18n/index.js';
 
 /** Pièces jointes côté page : vignettes chargées à la demande (cache borné), liste dans les fiches. */
 const cache = new Map(), pending = new Set();
@@ -28,12 +29,12 @@ export const firstImage = o => (o.files || []).find(isImg);
 
 export function attachHtml(o) {
   const rows = (o.files || []).map(f => `<div class="contact att"><span class="aico">${isImg(f) ? thumbHtml(f) : '📄'}</span><span class="cinfo"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></span>
-    ${isImg(f) ? `<button class="btn" data-at="view" data-id="${f.id}">Aperçu</button>` : ''}<button class="btn" data-at="open" data-id="${f.id}">Ouvrir</button>
-    <button class="ib danger" data-at="rm" data-id="${f.id}" title="Retirer" aria-label="Retirer la pièce jointe">${ico('x')}</button></div><div class="prev" data-prev="${f.id}"></div>`).join('');
-  return `${rows}<div class="row wrap"><button class="btn" data-at="add"${(o.files || []).length >= 20 ? ' disabled' : ''}>＋ Ajouter un fichier…</button><span class="note-line">ou collez / glissez une image ici · 10 Mo max · stockées localement, non synchronisées</span></div><p class="note-line" id="aErr" role="alert"></p>`;
+    ${isImg(f) ? `<button class="btn" data-at="view" data-id="${f.id}">${tr('Aperçu')}</button>` : ''}<button class="btn" data-at="open" data-id="${f.id}">${tr('Ouvrir')}</button>
+    <button class="ib danger" data-at="rm" data-id="${f.id}" title="${tr('Retirer')}" aria-label="${tr('Retirer la pièce jointe')}">${ico('x')}</button></div><div class="prev" data-prev="${f.id}"></div>`).join('');
+  return `${rows}<div class="row wrap"><button class="btn" data-at="add"${(o.files || []).length >= 20 ? ' disabled' : ''}>${tr('＋ Ajouter un fichier…')}</button><span class="note-line">${tr('ou collez / glissez une image ici · 10 Mo max · stockées localement, non synchronisées')}</span></div><p class="note-line" id="aErr" role="alert"></p>`;
 }
 
-export const lockedAttachNote = '<p class="note-line">Les pièces jointes ne sont pas disponibles sur une note chiffrée (elles ne seraient pas protégées).</p>';
+export const lockedAttachNote = () => `<p class="note-line">${tr('Les pièces jointes ne sont pas disponibles sur une note chiffrée (elles ne seraient pas protégées).')}</p>`;
 
 /** Identifiants référencés par l'état (pour le ménage des fichiers orphelins). */
 /**

@@ -6,6 +6,7 @@ import { snapshot } from '../core/history.js';
 import { COLORS } from '../core/schema.js';
 import { canDetach, upsertSticky, removeSticky, stickyPayload, samePayload } from '../core/stickies.js';
 import { toast } from './toast.js';
+import { t as tr, getLang } from '../i18n/index.js';
 
 let api = null;
 let hooks = { onFocus() {}, onEdit() {} };
@@ -16,17 +17,17 @@ const available = () => !!(api && api.sticky);
 const getNote = id => store.get().notes.find(n => n.id === id);
 const look = () => {
   const s = store.get().settings;
-  return { theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', accent: s.accent, fontSize: s.fontSize };
+  return { theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', accent: s.accent, fontSize: s.fontSize, lang: getLang() };
 };
 const change = fn => !store.isReadOnly() && store.mutate(fn);
 
 /** Détache une note : `drop` = fin d'un glisser hors du panneau (le main vérifie la position du curseur). */
 export function detach(id, how = 'button') {
-  if (!available()) { toast.show('Post-it indisponible ici'); return false; }
-  if (store.isReadOnly()) { toast.show('Mode lecture seule : post-it indisponibles'); return false; }
+  if (!available()) { toast.show(tr('Post-it indisponible ici')); return false; }
+  if (store.isReadOnly()) { toast.show(tr('Mode lecture seule : post-it indisponibles')); return false; }
   const n = getNote(id);
   if (!n) return false;
-  if (!canDetach(n)) { toast.show(n.locked ? 'Note verrouillée : elle ne peut pas être détachée en post-it' : 'Note archivée : désarchivez-la pour la détacher en post-it'); return false; }
+  if (!canDetach(n)) { toast.show(n.locked ? tr('Note verrouillée : elle ne peut pas être détachée en post-it') : tr('Note archivée : désarchivez-la pour la détacher en post-it')); return false; }
   if (how === 'drop') api.sticky.drop(id);
   else api.sticky.open(id, { beside: true });
   return true;

@@ -1,5 +1,6 @@
 import { createSeed, loadState } from './core/schema.js';
 import { capture, diff, apply, createHistory } from './core/undo.js';
+import { t, setLang, detectLang } from './i18n/index.js';
 
 // Store unique : état + sauvegarde fiable (debounce, file d'attente, ré-essais) + annuler / rétablir.
 let api = null;
@@ -31,6 +32,9 @@ export function emit() {
   raf(() => { renderQueued = false; renderSubs.forEach(f => f(state)); });
 }
 
+/** Données d'exemple dans la langue du système (nouveau profil, ou affichage en lecture seule). */
+const seed = () => { const lang = detectLang(); setLang(lang); return createSeed(new Date(), lang); };
+
 /** Charge l'état. Renvoie des infos pour l'UI : { recovered, source, newer, unreadable, fixes, first }. */
 export async function load() {
   const info = { recovered: false, source: null, newer: null, unreadable: false, fixes: 0, first: false };
@@ -38,22 +42,23 @@ export async function load() {
   // Un échec de lecture n'est JAMAIS une première exécution : écrire les données d'exemple écraserait le vrai fichier.
   try { res = await api.load(); } catch (e) { res = { text: null, error: String((e && e.message) || e) }; }
   if (res && res.error && !res.text) {
-    info.unreadable = true; info.error = res.error; readOnly = true; state = createSeed();
+    info.unreadable = true; info.error = res.error; readOnly = true; state = seed();
   } else if (res && res.text) {
     info.recovered = !!res.recovered;
     info.source = res.source;
     try {
       const r = loadState(res.text);
-      if (r.newer) { info.newer = r.version; readOnly = true; state = createSeed(); }
+      if (r.newer) { info.newer = r.version; readOnly = true; state = seed(); }
       else { state = r.state; info.fixes = r.fixes; }
     } catch {
-      info.unreadable = true; readOnly = true; state = createSeed();
+      info.unreadable = true; readOnly = true; state = seed();
     }
   } else {
     info.first = true;
-    state = createSeed();
+    state = seed();
     dirty = true; schedule();
   }
+  setLang(state.settings.lang); // fichier d'avant la 0.2.21 : français ; nouveau profil : langue du système
   return info;
 }
 
@@ -86,7 +91,7 @@ async function persist() {
       // Un rejet (IPC refusé, processus principal occupé…) doit laisser l'état « à écrire » : sinon le nouvel essai
       // ne réécrivait rien et la fermeture partait sans sauvegarde.
       try { r = await api.save(JSON.stringify(state)); } catch (e) { dirty = true; throw e; }
-      if (!r || !r.ok) { dirty = true; throw new Error((r && r.error) || 'écriture impossible'); }
+      if (!r || !r.ok) { dirty = true; throw new Error((r && r.error) || t('écriture impossible')); }
       notify({ kind: 'saved' });
     } while (again);
   } catch (e) {
@@ -153,7 +158,7 @@ export const canRedo = () => hist.size.redo > 0;
 export const lastAction = () => hist.top();
 
 /** Remplace tout le contenu (import) en conservant les réglages de cette machine ; annulable. */
-export function replaceContent(next, label = 'Import') {
+export function replaceContent(next, label = t('Import')) {
   return record(label, st => {
     const keep = st.settings;
     for (const k of Object.keys(st)) delete st[k];

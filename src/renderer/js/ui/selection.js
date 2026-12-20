@@ -8,13 +8,13 @@ import { ui } from './ui.js';
 import { $, $$ } from './dom.js';
 import { toast } from './toast.js';
 import { ico } from './icons.js';
+import { t as tr, tn } from '../i18n/index.js';
 
 /*
  * Sélection multiple : Ctrl+clic (ou la case en haut à gauche d'une carte), Maj+clic pour une plage, touche X au clavier.
  * Tant qu'une sélection existe, un clic simple sur une carte l'ajoute ou la retire. Échap vide la sélection.
  * La barre d'actions agit sur tous les éléments sélectionnés en UNE action annulable.
  */
-const noun = (kind, n) => `${n} ${kind === 'note' ? 'note' : 'tâche'}${n > 1 ? 's' : ''}`;
 const listOf = (st, kind) => (kind === 'note' ? st.notes : st.tasks);
 const visibleIds = kind => $$(`#list .${kind}`).map(c => c.dataset.id);
 
@@ -48,7 +48,7 @@ function bar() {
   let b = $('#selbar');
   if (!b) {
     b = document.createElement('div');
-    b.id = 'selbar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Actions sur la sélection'); b.hidden = true;
+    b.id = 'selbar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', tr('Actions sur la sélection')); b.hidden = true;
     $('#foot').before(b);
   }
   return b;
@@ -60,15 +60,15 @@ function drawBar(st) {
   const allArchived = items.length > 0 && items.every(x => x.archived);
   const focus = document.activeElement && b.contains(document.activeElement) ? document.activeElement.dataset.bulk || document.activeElement.id : null;
   b.hidden = false;
-  b.innerHTML = `<span class="selcount" role="status">${noun(kind, n)} sélectionnée${n > 1 ? 's' : ''}</span>
-    <button class="btn" data-bulk="archive">${allArchived ? 'Désarchiver' : 'Archiver'}</button>
-    <button class="btn" data-bulk="tags" aria-expanded="${!!ui.selTags}">Tags</button>
-    ${kind === 'note' ? `<span class="accents" role="group" aria-label="Couleur">${COLORS.map(c => `<button class="dot d-${c}" data-bulk="color:${c}" aria-label="Couleur ${accentLabel(c)}" title="Couleur ${accentLabel(c)}"></button>`).join('')}</span>` : ''}
-    <button class="btn danger" data-bulk="delete">Supprimer</button>
+  b.innerHTML = `<span class="selcount" role="status">${kind === 'note' ? tn(n, '{n} note sélectionnée', '{n} notes sélectionnées') : tn(n, '{n} tâche sélectionnée', '{n} tâches sélectionnées')}</span>
+    <button class="btn" data-bulk="archive">${allArchived ? tr('Désarchiver') : tr('Archiver')}</button>
+    <button class="btn" data-bulk="tags" aria-expanded="${!!ui.selTags}">${tr('Tags')}</button>
+    ${kind === 'note' ? `<span class="accents" role="group" aria-label="${tr('Couleur')}">${COLORS.map(c => `<button class="dot d-${c}" data-bulk="color:${c}" aria-label="${tr('Couleur : {nom}', { nom: accentLabel(c) })}" title="${tr('Couleur : {nom}', { nom: accentLabel(c) })}"></button>`).join('')}</span>` : ''}
+    <button class="btn danger" data-bulk="delete">${tr('Supprimer')}</button>
     <span class="sp"></span>
-    <button class="btn" data-bulk="all" title="Sélectionner toutes les cartes affichées">Tout</button>
-    <button class="ib" data-bulk="clear" title="Annuler la sélection (Échap)" aria-label="Annuler la sélection">${ico('x')}</button>
-    ${ui.selTags ? '<input id="selTag" class="s-in" autocomplete="off" spellcheck="false" placeholder="tag à ajouter, -tag à retirer · Entrée" aria-label="Tags à ajouter ou retirer (préfixe - pour retirer), puis Entrée">' : ''}`;
+    <button class="btn" data-bulk="all" title="${tr('Sélectionner toutes les cartes affichées')}">${tr('Tout')}</button>
+    <button class="ib" data-bulk="clear" title="${tr('Annuler la sélection (Échap)')}" aria-label="${tr('Annuler la sélection')}">${ico('x')}</button>
+    ${ui.selTags ? `<input id="selTag" class="s-in" autocomplete="off" spellcheck="false" placeholder="${tr('tag à ajouter, -tag à retirer · Entrée')}" aria-label="${tr('Tags à ajouter ou retirer (préfixe - pour retirer), puis Entrée')}">` : ''}`;
   if (focus) (b.querySelector(`[data-bulk="${focus}"]`) || b.querySelector(`#${focus}`))?.focus();
 }
 
@@ -92,14 +92,17 @@ export function runBulk(act, arg) {
     done(n ? archiveLabels(kind, n, on).done : '', entry);
   } else if (act === 'delete') {
     let n = 0, kept = false;
-    const entry = store.record(`Supprimer ${noun(kind, ids.length)}`, s => {
+    const entry = store.record(kind === 'note' ? tn(ids.length, 'Supprimer {n} note', 'Supprimer {n} notes') : tn(ids.length, 'Supprimer {n} tâche', 'Supprimer {n} tâches'), s => {
       for (const id of ids) { const it = listOf(s, kind).find(x => x.id === id); if (it) { kept = toTrash(s, kind, it); n++; } }
     });
-    done(n ? `${noun(kind, n)} ${kept ? 'mise' : 'supprimée'}${n > 1 ? 's' : ''}${kept ? ' à la corbeille' : ' définitivement'}` : '', entry);
+    const msg = kind === 'note'
+      ? (kept ? tn(n, '{n} note mise à la corbeille', '{n} notes mises à la corbeille') : tn(n, '{n} note supprimée définitivement', '{n} notes supprimées définitivement'))
+      : (kept ? tn(n, '{n} tâche mise à la corbeille', '{n} tâches mises à la corbeille') : tn(n, '{n} tâche supprimée définitivement', '{n} tâches supprimées définitivement'));
+    done(n ? msg : '', entry);
   } else if (act === 'color') {
     let n = 0;
-    const entry = store.record(`Couleur de ${noun(kind, ids.length)}`, s => { n = setColor(s.notes, ids, arg); });
-    done(n ? `Couleur changée : ${noun(kind, n)}` : '', entry, false);
+    const entry = store.record(tn(ids.length, 'Couleur de {n} note', 'Couleur de {n} notes'), s => { n = setColor(s.notes, ids, arg); });
+    done(n ? tn(n, 'Couleur changée : {n} note', 'Couleur changée : {n} notes') : '', entry, false);
   }
   return true;
 }
@@ -113,9 +116,9 @@ export function bulkTagKey(e) {
   const edit = parseTagEdit(e.target.value), kind = ui.sel.kind, ids = [...ui.sel.ids];
   if (!edit.add.length && !edit.remove.length) return true;
   let n = 0;
-  const entry = store.record(`Tags de ${noun(kind, ids.length)}`, s => { n = editTags(listOf(s, kind), ids, edit); });
+  const entry = store.record(kind === 'note' ? tn(ids.length, 'Tags de {n} note', 'Tags de {n} notes') : tn(ids.length, 'Tags de {n} tâche', 'Tags de {n} tâches'), s => { n = editTags(listOf(s, kind), ids, edit); });
   ui.selTags = false;
-  done(n ? `Tags modifiés : ${noun(kind, n)}` : 'Aucun changement', entry, false);
+  done(n ? (kind === 'note' ? tn(n, 'Tags modifiés : {n} note', 'Tags modifiés : {n} notes') : tn(n, 'Tags modifiés : {n} tâche', 'Tags modifiés : {n} tâches')) : tr('Aucun changement'), entry, false);
   return true;
 }
 

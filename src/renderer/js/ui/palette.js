@@ -1,8 +1,9 @@
 import * as store from '../store.js';
 import { esc } from '../core/util.js';
 import { rankCommands, findItems } from '../core/commands.js';
-import { keysFor, shortcutById } from '../core/keys.js';
+import { keysFor, shortcutById, displayCombo } from '../core/keys.js';
 import { $ } from './dom.js';
+import { t as tr, tk } from '../i18n/index.js';
 
 /*
  * Palette de commandes (Ctrl+K) : champ (combobox) + liste (listbox). ↑ ↓ Début Fin pour choisir, Entrée pour lancer,
@@ -17,9 +18,9 @@ function el() {
   if (!p) {
     p = document.createElement('div');
     p.id = 'palette'; p.hidden = true;
-    p.innerHTML = `<div class="pal" role="dialog" aria-modal="true" aria-label="Palette de commandes">
-      <input id="palQ" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Commande, note ou tâche…">
-      <ul id="palList" role="listbox" aria-label="Résultats"></ul></div>`;
+    p.innerHTML = `<div class="pal" role="dialog" aria-modal="true" aria-label="${tr('Palette de commandes')}">
+      <input id="palQ" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="${tr('Commande, note ou tâche…')}">
+      <ul id="palList" role="listbox" aria-label="${tr('Résultats')}"></ul></div>`;
     document.body.append(p);
     p.addEventListener('mousedown', e => { if (e.target === p) { e.preventDefault(); closePalette(); } }); // clic à côté
     p.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) choose(Number(o.dataset.i)); });
@@ -63,23 +64,23 @@ function update() {
   paint();
 }
 
-const KIND = { note: 'Note', task: 'Tâche' };
+const KIND = { note: tk('Note'), task: tk('Tâche') };
 function paint() {
   const list = $('#palList');
   if (!results.length) {
-    list.innerHTML = '<li class="pal-empty" role="presentation">Aucun résultat</li>';
+    list.innerHTML = `<li class="pal-empty" role="presentation">${tr('Aucun résultat')}</li>`;
     $('#palQ').removeAttribute('aria-activedescendant');
     return;
   }
   let lastGroup = '';
   list.innerHTML = results.map((r, i) => {
-    const group = r.type === 'cmd' ? 'Commandes' : 'Notes et tâches';
+    const group = r.type === 'cmd' ? tr('Commandes') : tr('Notes et tâches');
     const head = group !== lastGroup ? `<li class="pal-grp" role="presentation">${group}</li>` : '';
     lastGroup = group;
-    const label = r.type === 'cmd' ? esc(r.label) : `${KIND[r.kind]} · ${esc(r.title)}${r.archived ? ' <small>(archivée)</small>' : r.done ? ' <small>(terminée)</small>' : ''}`;
+    const label = r.type === 'cmd' ? esc(r.label) : `${tr(KIND[r.kind])} · ${esc(r.title)}${r.archived ? ` <small>${tr('(archivée)')}</small>` : r.done ? ` <small>${tr('(terminée)')}</small>` : ''}`;
     // raccourci en vigueur (personnalisé dans les paramètres) ; l'identifiant de commande est celui du raccourci
     const k = r.type === 'cmd' && r.keys ? keysFor(shortcutById(r.id), store.get().settings.keymap)[0] : '';
-    const keys = k ? `<kbd>${esc(k)}</kbd>` : '';
+    const keys = k ? `<kbd>${esc(displayCombo(k))}</kbd>` : '';
     return `${head}<li id="pal-${i}" role="option" data-i="${i}" aria-selected="${i === active}" class="${i === active ? 'on' : ''}"><span>${label}</span>${keys}</li>`;
   }).join('');
   $('#palQ').setAttribute('aria-activedescendant', `pal-${active}`);

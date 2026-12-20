@@ -7,7 +7,7 @@ import { setTaskStatus, repeatLabel, cleanRepeat } from '../core/repeat.js';
 import { toTrash, restore, daysLeft } from '../core/trash.js';
 import { attachHtml, lockedAttachNote, wireAttach, hydrateThumbs } from './attach.js';
 import { snapshot, versions, restoreVersion } from '../core/history.js';
-import { BUILTIN, instantiate, fromNote, fromTask } from '../core/templates.js';
+import { BUILTIN, instantiate, fromNote, fromTask, templateName } from '../core/templates.js';
 import { toLocalInput, fromLocalInput, setReminder, snoozeAt } from '../core/remindat.js';
 import * as store from '../store.js';
 import { ico } from './icons.js';
@@ -18,7 +18,8 @@ import { toast } from './toast.js';
 import { listKeys, applyFormat } from './textedit.js';
 import { wireLinkComplete } from './linkcomplete.js';
 import { TEXT_COLORS, HL_COLORS } from '../core/format.js';
-import { keysFor, shortcutById } from '../core/keys.js';
+import { keysFor, shortcutById, displayCombo } from '../core/keys.js';
+import { accentLabel } from '../core/settingsmeta.js';
 import { titleFromText as taskTitleFrom, renderBody, toggleLine } from '../core/markdown.js';
 import { resolveSubDates } from '../core/subtasks.js';
 import { taskVisible } from '../core/filters.js';
@@ -27,9 +28,10 @@ import { render } from './views.js';
 import { sheetGone } from '../core/guards.js';
 import { newPasswordError, passwordChangeError } from '../core/vaultpw.js';
 import { outLinks, backlinks, retitleLinks } from '../core/links.js';
+import { t as tr, tn, tk, locale } from '../i18n/index.js'; // « t » désigne une tâche dans ce fichier
 
 let draftColor = 'blue';
-let contactSearch = async () => { throw new Error('Recherche de contacts indisponible'); };
+let contactSearch = async () => { throw new Error(tr('Recherche de contacts indisponible')); };
 /** Injecté par main.js : (texte) -> Promise<[{id,name,email,phone,org}]>. */
 export const setContactSearch = fn => { contactSearch = fn; };
 let lastFocus = null; // sélecteur de l'élément qui avait le focus avant l'ouverture
@@ -51,7 +53,7 @@ function followLinks(id, oldTitle) {
   if (!n) return;
   const changes = retitleLinks(store.get(), id, oldTitle, n.title);
   if (!changes.length) return;
-  const e = store.record('Mettre à jour les liens', st => {
+  const e = store.record(tr('Mettre à jour les liens'), st => {
     for (const c of changes) {
       const o = (c.kind === 'note' ? st.notes : st.tasks).find(x => x.id === c.id);
       if (!o) continue;
@@ -59,7 +61,7 @@ function followLinks(id, oldTitle) {
       o.updated = now();
     }
   });
-  if (e) toast.show(`Liens vers « ${oldTitle} » mis à jour (${changes.length} élément${changes.length > 1 ? 's' : ''})`, { undo: e });
+  if (e) toast.show(tn(changes.length, 'Liens vers « {titre} » mis à jour ({n} élément)', 'Liens vers « {titre} » mis à jour ({n} éléments)', { titre: oldTitle }), { undo: e });
 }
 
 /** Instantané « avant édition » de la note si elle a changé pendant cette ouverture. */
@@ -99,7 +101,7 @@ export function closeSheet() {
   render(store.get()); // rendu immédiat pour pouvoir rendre le focus à l'élément d'origine
   if (lastFocus) $(lastFocus)?.focus();
   // Nouvelle tâche cachée par le filtre en cours (« Aujourd'hui » sans échéance…) : elle est bien enregistrée, on le dit.
-  if (hidden) toast.show('Tâche enregistrée, masquée par le filtre en cours', { actions: [['show-task', 'Afficher']] });
+  if (hidden) toast.show(tr('Tâche enregistrée, masquée par le filtre en cours'), { actions: [['show-task', 'Afficher']] });
 }
 
 /** Bouton « Enregistrer » (et Ctrl+Entrée) : ferme la fiche ; un élément vide est signalé au lieu d'être jeté sans un mot. */
@@ -108,10 +110,10 @@ export function saveSheet() {
   if (!s) return false;
   if (s.type === 'task') {
     const t = getTask(s.id);
-    if (t && !t.title.trim() && !taskTitleFrom(t.desc)) { toast.show('Donne un titre à la tâche pour l’enregistrer'); $('#sheet .s-title')?.focus(); return true; }
+    if (t && !t.title.trim() && !taskTitleFrom(t.desc)) { toast.show(tr('Donne un titre à la tâche pour l’enregistrer')); $('#sheet .s-title')?.focus(); return true; }
   } else if (s.type === 'note') {
     const n = getNote(s.id);
-    if (n && !n.locked && !n.title.trim() && !n.body.trim()) { toast.show('La note est vide : écris un titre ou du texte'); $('#sheet .s-title')?.focus(); return true; }
+    if (n && !n.locked && !n.title.trim() && !n.body.trim()) { toast.show(tr('La note est vide : écris un titre ou du texte')); $('#sheet .s-title')?.focus(); return true; }
   } else if (s.type === 'project') return saveProject();
   closeSheet();
   return true;
@@ -149,36 +151,37 @@ export function trapTab(e) {
 }
 
 /* ---------- gabarits ---------- */
-const dots = cur => COLORS.map(c => `<button class="dot d-${c}${c === cur ? ' on' : ''}" data-color="${c}" title="Couleur : ${c}" aria-pressed="${c === cur}"></button>`).join('');
-const keyHint = id => { const k = keysFor(shortcutById(id), store.get().settings.keymap); return k.length ? ` (${k[0]})` : ''; };
+const dots = cur => COLORS.map(c => `<button class="dot d-${c}${c === cur ? ' on' : ''}" data-color="${c}" title="${tr('Couleur : {nom}', { nom: accentLabel(c) })}" aria-pressed="${c === cur}"></button>`).join('');
+const keyHint = id => { const k = keysFor(shortcutById(id), store.get().settings.keymap); return k.length ? ` (${displayCombo(k[0])})` : ''; };
 const fmtBtn = (kind, label, glyph) => `<button class="ib fmt" data-fmt="${kind}" title="${label}${keyHint(`fmt-${kind}`)}" aria-label="${label}">${glyph}</button>`;
-const COLOR_NAMES = { rouge: 'Rouge', orange: 'Orange', vert: 'Vert', bleu: 'Bleu', violet: 'Violet', gris: 'Gris', jaune: 'Jaune', rose: 'Rose' };
-const swatches = (kind, colors, label) => `<div class="s-swatches" data-pal="${kind}" role="group" aria-label="${label}" hidden>${colors.map(c => `<button class="sw ${kind === 'color' ? 'tc' : 'hl'}-${c}" data-fmt="${kind}" data-c="${c}" title="${COLOR_NAMES[c]}" aria-label="${label} : ${COLOR_NAMES[c].toLowerCase()}">${kind === 'color' ? 'A' : ''}</button>`).join('')}${kind === 'color' ? '<button class="sw none" data-fmt="color" data-c="" title="Couleur normale" aria-label="Retirer la couleur">✕</button>' : ''}</div>`;
-const tools = () => `<div class="s-tools" role="toolbar" aria-label="Mise en forme">
-  ${fmtBtn('bold', 'Gras', '<b>B</b>')}${fmtBtn('italic', 'Italique', '<i>I</i>')}${fmtBtn('underline', 'Souligné', '<u>U</u>')}${fmtBtn('strike', 'Barré', '<s>S</s>')}
-  <span class="split"><button class="ib fmt" data-fmt="highlight" title="Surligner${keyHint('fmt-highlight')}" aria-label="Surligner"><span class="hlg">ab</span></button><button class="ib caret" data-pal-open="highlight" title="Couleur du surlignage" aria-label="Couleur du surlignage" aria-expanded="false">▾</button></span>
-  <button class="ib fmt" data-pal-open="color" title="Couleur du texte" aria-label="Couleur du texte" aria-expanded="false"><span class="tcg">A</span></button>
+// Noms des couleurs de mise en forme (les marqueurs {rouge}…{/} du texte restent en français : c'est le format des données).
+const COLOR_NAMES = { rouge: tk('Rouge'), orange: tk('Orange'), vert: tk('Vert'), bleu: tk('Bleu'), violet: tk('Violet'), gris: tk('Gris'), jaune: tk('Jaune'), rose: tk('Rose') };
+const swatches = (kind, colors, label) => `<div class="s-swatches" data-pal="${kind}" role="group" aria-label="${label}" hidden>${colors.map(c => `<button class="sw ${kind === 'color' ? 'tc' : 'hl'}-${c}" data-fmt="${kind}" data-c="${c}" title="${tr(COLOR_NAMES[c])}" aria-label="${label} : ${tr(COLOR_NAMES[c]).toLowerCase()}">${kind === 'color' ? 'A' : ''}</button>`).join('')}${kind === 'color' ? `<button class="sw none" data-fmt="color" data-c="" title="${tr('Couleur normale')}" aria-label="${tr('Retirer la couleur')}">✕</button>` : ''}</div>`;
+const tools = () => `<div class="s-tools" role="toolbar" aria-label="${tr('Mise en forme')}">
+  ${fmtBtn('bold', tr('Gras'), '<b>B</b>')}${fmtBtn('italic', tr('Italique'), '<i>I</i>')}${fmtBtn('underline', tr('Souligné'), '<u>U</u>')}${fmtBtn('strike', tr('Barré'), '<s>S</s>')}
+  <span class="split"><button class="ib fmt" data-fmt="highlight" title="${tr('Surligner')}${keyHint('fmt-highlight')}" aria-label="${tr('Surligner')}"><span class="hlg">ab</span></button><button class="ib caret" data-pal-open="highlight" title="${tr('Couleur du surlignage')}" aria-label="${tr('Couleur du surlignage')}" aria-expanded="false">▾</button></span>
+  <button class="ib fmt" data-pal-open="color" title="${tr('Couleur du texte')}" aria-label="${tr('Couleur du texte')}" aria-expanded="false"><span class="tcg">A</span></button>
   <span class="sep" aria-hidden="true"></span>
-  <button class="ib" data-ins="check" title="Case à cocher">${ico('checksq')}</button>
-  <button class="ib" data-ins="bullet" title="Puce">${ico('bullet')}</button>
-  <button class="ib" data-ins="head" title="Titre">${ico('head')}</button>
-  <button class="ib" data-ins="num" title="Liste numérotée">${ico('olist')}</button>
-  <button class="ib" data-ins="quote" title="Citation">${ico('quote')}</button>
-  <button class="ib" data-ins="code" title="Bloc de code">${ico('code')}</button>
+  <button class="ib" data-ins="check" title="${tr('Case à cocher')}">${ico('checksq')}</button>
+  <button class="ib" data-ins="bullet" title="${tr('Puce')}">${ico('bullet')}</button>
+  <button class="ib" data-ins="head" title="${tr('Titre')}">${ico('head')}</button>
+  <button class="ib" data-ins="num" title="${tr('Liste numérotée')}">${ico('olist')}</button>
+  <button class="ib" data-ins="quote" title="${tr('Citation')}">${ico('quote')}</button>
+  <button class="ib" data-ins="code" title="${tr('Bloc de code')}">${ico('code')}</button>
   <span class="grow"></span>
-  <button class="ib pvbtn" data-sa="preview" title="Aperçu mis en forme${keyHint('preview')}" aria-label="Aperçu mis en forme" aria-pressed="false">${ico('eye')}</button></div>
-  ${swatches('highlight', HL_COLORS, 'Surligner')}${swatches('color', TEXT_COLORS, 'Couleur du texte')}`;
+  <button class="ib pvbtn" data-sa="preview" title="${tr('Aperçu mis en forme')}${keyHint('preview')}" aria-label="${tr('Aperçu mis en forme')}" aria-pressed="false">${ico('eye')}</button></div>
+  ${swatches('highlight', HL_COLORS, tr('Surligner'))}${swatches('color', TEXT_COLORS, tr('Couleur du texte'))}`;
 /** Pied de fiche : l'enregistrement est automatique, le bouton ferme en vérifiant qu'il y a de quoi garder. */
 /** Aperçu mis en forme du texte (bouton œil, Ctrl+E) : cases cochables ; un clic ailleurs revient à l'édition. */
-const PREVIEW = '<div class="s-preview body" role="region" aria-label="Aperçu (cliquer pour modifier)" tabindex="0" hidden></div>';
-const saveRow = () => `<div class="row s-save"><span class="note-line grow">Enregistré automatiquement</span><button class="btn primary" data-sa="save" title="Enregistrer et fermer${keyHint('close-save')}">Enregistrer</button></div>`;
+const preview = () => `<div class="s-preview body" role="region" aria-label="${tr('Aperçu (cliquer pour modifier)')}" tabindex="0" hidden></div>`;
+const saveRow = () => `<div class="row s-save"><span class="note-line grow">${tr('Enregistré automatiquement')}</span><button class="btn primary" data-sa="save" title="${tr('Enregistrer et fermer')}${keyHint('close-save')}">${tr('Enregistrer')}</button></div>`;
 
 const contactHtml = o => (o && o.contact
-  ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="Retirer le contact" aria-label="Retirer le contact">${ico('x')}</button></div>`
-  : '<button class="btn" data-c="pick">＋ Lier un contact</button>');
-const pickerHtml = '<div class="row"><input class="s-in grow" id="cQ" autocomplete="off" spellcheck="false" placeholder="Nom, société, e-mail…" aria-label="Rechercher un contact"><button class="btn" data-c="cancel">Annuler</button></div><div id="cRes" class="cres" role="listbox" aria-live="polite"></div>';
-const attachSection = o => `<div class="lbl">Pièces jointes</div><div id="aBox">${o.locked ? lockedAttachNote : attachHtml(o)}</div>`;
-const contactSection = o => `<div class="lbl">Contact</div><div id="cBox">${contactHtml(o)}</div>`;
+  ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="${tr('Retirer le contact')}" aria-label="${tr('Retirer le contact')}">${ico('x')}</button></div>`
+  : `<button class="btn" data-c="pick">${tr('＋ Lier un contact')}</button>`);
+const pickerHtml = () => `<div class="row"><input class="s-in grow" id="cQ" autocomplete="off" spellcheck="false" placeholder="${tr('Nom, société, e-mail…')}" aria-label="${tr('Rechercher un contact')}"><button class="btn" data-c="cancel">${tr('Annuler')}</button></div><div id="cRes" class="cres" role="listbox" aria-live="polite"></div>`;
+const attachSection = o => `<div class="lbl">${tr('Pièces jointes')}</div><div id="aBox">${o.locked ? lockedAttachNote() : attachHtml(o)}</div>`;
+const contactSection = o => `<div class="lbl">${tr('Contact')}</div><div id="cBox">${contactHtml(o)}</div>`;
 
 /* ---------- Notes verrouillées (chiffrement dans le processus principal ; le mot de passe ne vit que dans la fiche ouverte) ---------- */
 let pendingVault = Promise.resolve();
@@ -193,43 +196,43 @@ export function persistVault(s) {
     try {
       const blob = await window.api.vault.encrypt(pw, text);
       store.mutate(st => { const n = st.notes.find(x => x.id === id); if (n && n.locked) { n.body = blob; n.updated = now(); } });
-    } catch (e) { s.dirty = true; toast.show('Échec du chiffrement : modifications non enregistrées'); }
+    } catch (e) { s.dirty = true; toast.show(tr('Échec du chiffrement : modifications non enregistrées')); }
   });
 }
 const vaultErr = m => { const e = $('#vErr'); if (e) e.textContent = m; };
 
 function vaultForm(n, s) {
-  const top = `<div class="s-top">${dots(n.color)}<span class="grow"></span><button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>`;
+  const top = `<div class="s-top">${dots(n.color)}<span class="grow"></span><button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>`;
   if (s.mode === 'lock') {
-    return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Verrouiller la note" tabindex="-1">${top}
-    <h3>${ico('lock')} Verrouiller cette note</h3>
-    <p class="note-line">Le contenu sera chiffré (AES-256-GCM, clé dérivée par scrypt) : illisible sur le disque, dans les sauvegardes et sur Google Drive. Le titre et les tags restent visibles. <b>Mot de passe oublié = note perdue</b> : il n’existe aucun moyen de la récupérer.</p>
-    <input class="s-in" id="vPw" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="Mot de passe (8 caractères minimum)" aria-label="Mot de passe">
-    <input class="s-in" id="vPw2" type="password" autocomplete="new-password" maxlength="256" placeholder="Confirmer le mot de passe" aria-label="Confirmer le mot de passe">
+    return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Verrouiller la note')}" tabindex="-1">${top}
+    <h3>${ico('lock')} ${tr('Verrouiller cette note')}</h3>
+    <p class="note-line">${tr('Le contenu sera chiffré (AES-256-GCM, clé dérivée par scrypt) : illisible sur le disque, dans les sauvegardes et sur Google Drive. Le titre et les tags restent visibles. <b>Mot de passe oublié = note perdue</b> : il n’existe aucun moyen de la récupérer.')}</p>
+    <input class="s-in" id="vPw" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="${tr('Mot de passe (8 caractères minimum)')}" aria-label="${tr('Mot de passe')}">
+    <input class="s-in" id="vPw2" type="password" autocomplete="new-password" maxlength="256" placeholder="${tr('Confirmer le mot de passe')}" aria-label="${tr('Confirmer le mot de passe')}">
     <p class="note-line" id="vErr" role="alert"></p>
-    <div class="row"><button class="btn" data-sa="lock-cancel">Annuler</button><span class="grow"></span><button class="btn primary" data-sa="lock-go">Verrouiller</button></div></div>`;
+    <div class="row"><button class="btn" data-sa="lock-cancel">${tr('Annuler')}</button><span class="grow"></span><button class="btn primary" data-sa="lock-go">${tr('Verrouiller')}</button></div></div>`;
   }
   if (s.mode === 'repw') {
-    return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Changer le mot de passe" tabindex="-1">${top}
-    <h3>${ico('lock')} Changer le mot de passe</h3>
-    <p class="note-line">La note sera rechiffrée avec le nouveau mot de passe. <b>L’ancien ne l’ouvrira plus</b> (les sauvegardes déjà faites gardent l’ancien).</p>
-    <input class="s-in" id="vPw" type="password" autocomplete="current-password" maxlength="256" placeholder="Mot de passe actuel" aria-label="Mot de passe actuel">
-    <input class="s-in" id="vPw2" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="Nouveau mot de passe (8 caractères minimum)" aria-label="Nouveau mot de passe">
-    <input class="s-in" id="vPw3" type="password" autocomplete="new-password" maxlength="256" placeholder="Confirmer le nouveau mot de passe" aria-label="Confirmer le nouveau mot de passe">
+    return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Changer le mot de passe')}" tabindex="-1">${top}
+    <h3>${ico('lock')} ${tr('Changer le mot de passe')}</h3>
+    <p class="note-line">${tr('La note sera rechiffrée avec le nouveau mot de passe. <b>L’ancien ne l’ouvrira plus</b> (les sauvegardes déjà faites gardent l’ancien).')}</p>
+    <input class="s-in" id="vPw" type="password" autocomplete="current-password" maxlength="256" placeholder="${tr('Mot de passe actuel')}" aria-label="${tr('Mot de passe actuel')}">
+    <input class="s-in" id="vPw2" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="${tr('Nouveau mot de passe (8 caractères minimum)')}" aria-label="${tr('Nouveau mot de passe')}">
+    <input class="s-in" id="vPw3" type="password" autocomplete="new-password" maxlength="256" placeholder="${tr('Confirmer le nouveau mot de passe')}" aria-label="${tr('Confirmer le nouveau mot de passe')}">
     <p class="note-line" id="vErr" role="alert"></p>
-    <div class="row"><button class="btn" data-sa="repw-cancel">Annuler</button><span class="grow"></span><button class="btn primary" data-sa="repw-go">Changer</button></div></div>`;
+    <div class="row"><button class="btn" data-sa="repw-cancel">${tr('Annuler')}</button><span class="grow"></span><button class="btn primary" data-sa="repw-go">${tr('Changer')}</button></div></div>`;
   }
-  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Note verrouillée" tabindex="-1">${top}
-    <h3>${ico('lock')} ${esc(n.title || 'Note verrouillée')}</h3>
-    <p class="note-line">Cette note est chiffrée. Saisissez son mot de passe pour la lire.</p>
-    <input class="s-in" id="vPw" type="password" autocomplete="off" maxlength="256" placeholder="Mot de passe" aria-label="Mot de passe">
+  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Note verrouillée')}" tabindex="-1">${top}
+    <h3>${ico('lock')} ${esc(n.title || tr('Note verrouillée'))}</h3>
+    <p class="note-line">${tr('Cette note est chiffrée. Saisissez son mot de passe pour la lire.')}</p>
+    <input class="s-in" id="vPw" type="password" autocomplete="off" maxlength="256" placeholder="${tr('Mot de passe')}" aria-label="${tr('Mot de passe')}">
     <p class="note-line" id="vErr" role="alert"></p>
-    <div class="row"><span class="grow"></span><button class="btn primary" data-sa="unlock-go">Déverrouiller</button></div></div>`;
+    <div class="row"><span class="grow"></span><button class="btn primary" data-sa="unlock-go">${tr('Déverrouiller')}</button></div></div>`;
 }
 
 async function lockGo() {
   const s = ui.sheet, n = getNote(s.id), a = $('#vPw').value, b = $('#vPw2').value;
-  if (n.files && n.files.length) return vaultErr('Retirez d’abord les pièces jointes : elles ne seraient pas chiffrées.');
+  if (n.files && n.files.length) return vaultErr(tr('Retirez d’abord les pièces jointes : elles ne seraient pas chiffrées.'));
   const bad = newPasswordError(a, b);
   if (bad) return vaultErr(bad);
   try {
@@ -237,7 +240,7 @@ async function lockGo() {
     const blob = await window.api.vault.encrypt(a, body);
     store.mutate(st => { const x = st.notes.find(y => y.id === s.id); if (!x) return; x.body = blob; x.locked = true; x.updated = now(); delete st.history[x.id]; });
     store.forgetUndo(s.id); // la pile d'annulation (mémoire) ne doit plus pouvoir réécrire le texte en clair
-    s.base = null; clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée');
+    s.base = null; clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show(tr('Note verrouillée'));
   } catch (e) { vaultErr(cleanErr(e)); }
 }
 /**
@@ -253,7 +256,7 @@ async function repwGo() {
   try {
     await pendingVault;
     const n = getNote(s.id);
-    if (!n || !n.locked) throw new Error('Note introuvable');
+    if (!n || !n.locked) throw new Error(tr('Note introuvable'));
     await window.api.vault.decrypt(cur, n.body); // « Mot de passe incorrect » sinon
     const text = s.plain;
     const blob = await window.api.vault.encrypt(a, text);
@@ -261,7 +264,7 @@ async function repwGo() {
     store.mutate(st => { const x = st.notes.find(y => y.id === s.id); if (x && x.locked) { x.body = blob; x.updated = now(); } });
     store.forgetUndo(s.id);
     s.pw = a; s.dirty = false; s.mode = null;
-    renderSheet(); toast.show('Mot de passe changé');
+    renderSheet(); toast.show(tr('Mot de passe changé'));
   } catch (e) {
     if (btn) btn.disabled = false;
     vaultErr(cleanErr(e)); $('#vPw')?.select();
@@ -275,8 +278,8 @@ async function unlockGo() {
 }
 
 /** Rappel à une heure précise (notes et tâches) : champ date-heure + raccourcis. */
-const remindRow = o => `<div class="row wrap s-rem"><input type="datetime-local" class="s-in grow" id="sRemind" value="${toLocalInput(o.remindAt)}" aria-label="Rappel à une heure précise" title="Rappel à une heure précise">
-    <div class="segb"><button data-rem="1h" title="Dans 1 heure">+1 h</button><button data-rem="tomorrow" title="Demain 9 h">Dem. 9 h</button><button data-rem="x" title="Retirer le rappel" aria-label="Retirer le rappel">✕</button></div></div>`;
+const remindRow = o => `<div class="row wrap s-rem"><input type="datetime-local" class="s-in grow" id="sRemind" value="${toLocalInput(o.remindAt)}" aria-label="${tr('Rappel à une heure précise')}" title="${tr('Rappel à une heure précise')}">
+    <div class="segb"><button data-rem="1h" title="${tr('Dans 1 heure')}">+1 h</button><button data-rem="tomorrow" title="${tr('Demain 9 h')}">${tr('Dem. 9 h')}</button><button data-rem="x" title="${tr('Retirer le rappel')}" aria-label="${tr('Retirer le rappel')}">✕</button></div></div>`;
 
 /**
  * Liens [[Titre]] de la note et rétroliens (notes qui pointent vers elle). Masqué s'il n'y a ni l'un ni l'autre.
@@ -288,29 +291,29 @@ function linksSection(n, text) {
   if (!out.length && !back.length) return '';
   const btn = (id, title, extra = '') => `<button type="button" class="wlink${id ? '' : ' missing'}" data-act="open-link"${id ? ` data-id="${esc(id)}"` : ''} data-title="${esc(title)}"${extra}>${esc(title)}</button>`;
   const row = (label, items) => (items.length ? `<div class="links"><span class="lk">${label}</span>${items.join('')}</div>` : '');
-  return `<div class="lbl">Liens</div>
-  ${row('Vers', out.map(l => btn(l.id, l.title, l.id ? '' : ' title="Note absente : cliquer pour la créer"')))}
-  ${row('Depuis', back.slice(0, 30).map(b => btn(b.id, b.title || 'Note sans titre')))}${back.length > 30 ? `<span class="lk">… et ${back.length - 30} autres</span>` : ''}`;
+  return `<div class="lbl">${tr('Liens')}</div>
+  ${row(tr('Vers'), out.map(l => btn(l.id, l.title, l.id ? '' : ` title="${tr('Note absente : cliquer pour la créer')}"`)))}
+  ${row(tr('Depuis'), back.slice(0, 30).map(b => btn(b.id, b.title || tr('Note sans titre'))))}${back.length > 30 ? `<span class="lk">${tn(back.length - 30, '… et {n} autre', '… et {n} autres')}</span>` : ''}`;
 }
 
 function noteSheet(n, s = {}) {
   if (s.mode === 'lock' || s.mode === 'repw' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
   const vaulted = n.locked;
-  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="Édition de la note" tabindex="-1">
+  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Édition de la note')}" tabindex="-1">
   <div class="s-top">${dots(n.color)}<span class="grow"></span>
-    <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="Épingler" aria-pressed="${n.pinned}">${ico('pin')}</button>
-    ${vaulted ? `<button class="ib on" data-sa="relock" title="Verrouiller maintenant">${ico('lock')}</button><button class="ib" data-sa="repw" title="Changer le mot de passe" aria-label="Changer le mot de passe">🔑</button><button class="ib" data-sa="unlock-perm" title="Retirer le verrouillage">🔓</button>`
-    : `<button class="ib" data-sa="sticky" title="Détacher en post-it (ou glisser la carte hors du panneau)">${ico('sticky')}</button><button class="ib" data-sa="lock" title="Verrouiller (chiffrer) la note">${ico('lock')}</button><button class="ib" data-sa="hist" title="Historique des versions">${ico('clock')}</button>
-    <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>`}
-    <button class="ib" data-sa="archive" title="${n.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
-    <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
-    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
-  <input class="s-title" placeholder="Titre" maxlength="300" value="${esc(n.title)}" aria-label="Titre">
+    <button class="ib${n.pinned ? ' on' : ''}" data-sa="pin" title="${tr('Épingler')}" aria-pressed="${n.pinned}">${ico('pin')}</button>
+    ${vaulted ? `<button class="ib on" data-sa="relock" title="${tr('Verrouiller maintenant')}">${ico('lock')}</button><button class="ib" data-sa="repw" title="${tr('Changer le mot de passe')}" aria-label="${tr('Changer le mot de passe')}">🔑</button><button class="ib" data-sa="unlock-perm" title="${tr('Retirer le verrouillage')}">🔓</button>`
+    : `<button class="ib" data-sa="sticky" title="${tr('Détacher en post-it (ou glisser la carte hors du panneau)')}">${ico('sticky')}</button><button class="ib" data-sa="lock" title="${tr('Verrouiller (chiffrer) la note')}">${ico('lock')}</button><button class="ib" data-sa="hist" title="${tr('Historique des versions')}">${ico('clock')}</button>
+    <button class="ib" data-sa="tpl" title="${tr('Enregistrer comme modèle')}">${ico('tpl')}</button>`}
+    <button class="ib" data-sa="archive" title="${n.archived ? tr('Désarchiver') : tr('Archiver')}">${ico('archive')}</button>
+    <button class="ib danger" data-sa="del" title="${tr('Supprimer (corbeille)')}">${ico('trash')}</button>
+    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  <input class="s-title" placeholder="${tr('Titre')}" maxlength="300" value="${esc(n.title)}" aria-label="${tr('Titre')}">
   ${tools()}
-  <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="Contenu" placeholder="Écris ici…  ( - [ ] = case à cocher · ${'```'} = bloc de code )">${esc(vaulted ? s.plain : n.body)}</textarea>
-  ${PREVIEW}
-  <input class="s-tags" placeholder="Tags : infra, urgent" value="${esc(n.tags.join(', '))}" aria-label="Tags">
-  <div class="lbl">Rappel</div>
+  <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="${tr('Contenu')}" placeholder="${tr('Écris ici…  ( - [ ] = case à cocher · ``` = bloc de code )')}">${esc(vaulted ? s.plain : n.body)}</textarea>
+  ${preview()}
+  <input class="s-tags" placeholder="${tr('Tags : infra, urgent')}" value="${esc(n.tags.join(', '))}" aria-label="${tr('Tags')}">
+  <div class="lbl">${tr('Rappel')}</div>
   ${remindRow(n)}
   ${linksSection(n, vaulted ? s.plain : n.body)}
   ${contactSection(n)}
@@ -319,64 +322,64 @@ function noteSheet(n, s = {}) {
 }
 
 function taskSheet(st, t) {
-  const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
-  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Édition de la tâche" tabindex="-1">
+  const seg = (key, items, cur) => `<div class="segb" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}" aria-pressed="${String(cur) === String(v)}">${tr(l)}</button>`).join('')}</div>`;
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Édition de la tâche')}" tabindex="-1">
   <div class="s-top"><span class="grow"></span>
-    <button class="ib${t.pinned ? ' on' : ''}" data-sa="pin" title="Épingler en haut de la liste" aria-pressed="${!!t.pinned}">${ico('pin')}</button>
-    <button class="ib" data-sa="tpl" title="Enregistrer comme modèle">${ico('tpl')}</button>
-    <button class="ib" data-sa="archive" title="${t.archived ? 'Désarchiver' : 'Archiver'}">${ico('archive')}</button>
-    <button class="ib danger" data-sa="del" title="Supprimer (corbeille)">${ico('trash')}</button>
-    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
-  <input class="s-title" placeholder="Titre de la tâche" maxlength="300" value="${esc(t.title)}" aria-label="Titre">
-  <div class="lbl">Statut</div>${seg('status', STATUS_LABELS, t.status)}
-  <div class="lbl">Priorité</div>${seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio)}
-  <div class="lbl">Échéance <small class="opt">facultative</small></div>
-  <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="Échéance">
-    <div class="segb"><button data-due="0">Auj.</button><button data-due="1">Dem.</button><button data-due="7">+7j</button><button data-due="x" title="Retirer l’échéance">✕</button></div></div>
-  <div class="lbl">Rappel</div>
+    <button class="ib${t.pinned ? ' on' : ''}" data-sa="pin" title="${tr('Épingler en haut de la liste')}" aria-pressed="${!!t.pinned}">${ico('pin')}</button>
+    <button class="ib" data-sa="tpl" title="${tr('Enregistrer comme modèle')}">${ico('tpl')}</button>
+    <button class="ib" data-sa="archive" title="${t.archived ? tr('Désarchiver') : tr('Archiver')}">${ico('archive')}</button>
+    <button class="ib danger" data-sa="del" title="${tr('Supprimer (corbeille)')}">${ico('trash')}</button>
+    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  <input class="s-title" placeholder="${tr('Titre de la tâche')}" maxlength="300" value="${esc(t.title)}" aria-label="${tr('Titre')}">
+  <div class="lbl">${tr('Statut')}</div>${seg('status', STATUS_LABELS, t.status)}
+  <div class="lbl">${tr('Priorité')}</div>${seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio)}
+  <div class="lbl">${tr('Échéance')} <small class="opt">${tr('facultative')}</small></div>
+  <div class="row"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="${tr('Échéance')}">
+    <div class="segb"><button data-due="0">${tr('Auj.')}</button><button data-due="1">${tr('Dem.')}</button><button data-due="7">${tr('+7j')}</button><button data-due="x" title="${tr('Retirer l’échéance')}">✕</button></div></div>
+  <div class="lbl">${tr('Rappel')}</div>
   ${remindRow(t)}
-  <div class="lbl">Répétition</div>
+  <div class="lbl">${tr('Répétition')}</div>
   ${repeatHtml(t)}
-  <div class="lbl">Projet</div>
-  <select id="sProj" aria-label="Projet"><option value="">Boîte de réception</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-  <div class="lbl">Description / sous-tâches</div>
+  <div class="lbl">${tr('Projet')}</div>
+  <select id="sProj" aria-label="${tr('Projet')}"><option value="">${tr('Boîte de réception')}</option>${st.projects.map(p => `<option value="${p.id}"${p.id === t.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+  <div class="lbl">${tr('Description / sous-tâches')}</div>
   ${tools()}
-  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="Description" placeholder="Notes, commandes… (- [ ] sous-tâche, @dem ou @2026-12-24 pour la dater) · facultatif">${esc(t.desc)}</textarea>
-  ${PREVIEW}
-  <input class="s-tags" placeholder="Tags : réseau, urgent" value="${esc(t.tags.join(', '))}" aria-label="Tags">
+  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="${tr('Description')}" placeholder="${tr('Notes, commandes… (- [ ] sous-tâche, @dem ou @2026-12-24 pour la dater) · facultatif')}">${esc(t.desc)}</textarea>
+  ${preview()}
+  <input class="s-tags" placeholder="${tr('Tags : réseau, urgent')}" value="${esc(t.tags.join(', '))}" aria-label="${tr('Tags')}">
   ${contactSection(t)}
   ${attachSection(t)}
   ${saveRow()}</div>`;
 }
 
-const REPEATS = [['', 'Jamais'], ['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'An']];
+const REPEATS = [['', tk('Jamais')], ['day', tk('Jour')], ['week', tk('Semaine')], ['month', tk('Mois')], ['year', tk('An')]];
 const repeatHtml = t => {
   const r = cleanRepeat(t.repeat);
-  return `<div class="row wrap"><div class="segb" role="group">${REPEATS.map(([v, l]) => `<button data-rep="${v}" class="${(r ? r.every : '') === v ? 'on' : ''}" aria-pressed="${(r ? r.every : '') === v}">${l}</button>`).join('')}</div>
-    ${r ? `<label class="note-line">tous les <input type="number" class="s-in" id="sRepN" min="1" max="99" value="${r.n}" style="width:4.5em" aria-label="Intervalle de répétition"></label>` : ''}</div>
-    ${r ? `<p class="note-line">${esc(repeatLabel(r))} : terminer la tâche avance l’échéance (${t.due ? '' : 'à partir d’aujourd’hui, '}sous-tâches décochées).</p>` : ''}`;
+  return `<div class="row wrap"><div class="segb" role="group">${REPEATS.map(([v, l]) => `<button data-rep="${v}" class="${(r ? r.every : '') === v ? 'on' : ''}" aria-pressed="${(r ? r.every : '') === v}">${tr(l)}</button>`).join('')}</div>
+    ${r ? `<label class="note-line">${tr('tous les')} <input type="number" class="s-in" id="sRepN" min="1" max="99" value="${r.n}" style="width:4.5em" aria-label="${tr('Intervalle de répétition')}"></label>` : ''}</div>
+    ${r ? `<p class="note-line">${esc(repeatLabel(r))} : ${t.due ? tr('terminer la tâche avance l’échéance (sous-tâches décochées).') : tr('terminer la tâche avance l’échéance (à partir d’aujourd’hui, sous-tâches décochées).')}</p>` : ''}`;
 };
 
-const fmtAt = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmtAt = ms => new Date(ms).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 function historySheet(st, n) {
   const vs = n ? versions(st, n.id) : [];
-  const rows = vs.map(v => `<div class="contact"><span class="cinfo"><b>${fmtAt(v.at)} · ${esc(v.title.trim() || '(sans titre)')}</b><small>${esc(v.body.replace(/\s+/g, ' ').slice(0, 140))}${v.body.length > 140 ? '…' : ''}</small></span>
-    <button class="btn" data-hv="${v.at}">Restaurer</button></div>`).join('');
-  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Historique" tabindex="-1"><div class="s-top"><b>Historique de la note</b><span class="grow"></span>
-    <button class="btn" data-sa="hist-back">Retour</button><button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
-  <p class="note-line">Une version est conservée à chaque fois que vous modifiez et fermez la note (20 versions max). Restaurer garde aussi la version actuelle.</p>
-  ${rows || '<div class="empty"><b>Pas encore d’historique</b><span>Modifiez la note puis fermez-la.</span></div>'}</div>`;
+  const rows = vs.map(v => `<div class="contact"><span class="cinfo"><b>${fmtAt(v.at)} · ${esc(v.title.trim() || tr('(sans titre)'))}</b><small>${esc(v.body.replace(/\s+/g, ' ').slice(0, 140))}${v.body.length > 140 ? '…' : ''}</small></span>
+    <button class="btn" data-hv="${v.at}">${tr('Restaurer')}</button></div>`).join('');
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Historique')}" tabindex="-1"><div class="s-top"><b>${tr('Historique de la note')}</b><span class="grow"></span>
+    <button class="btn" data-sa="hist-back">${tr('Retour')}</button><button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  <p class="note-line">${tr('Une version est conservée à chaque fois que vous modifiez et fermez la note (20 versions max). Restaurer garde aussi la version actuelle.')}</p>
+  ${rows || `<div class="empty"><b>${tr('Pas encore d’historique')}</b><span>${tr('Modifiez la note puis fermez-la.')}</span></div>`}</div>`;
 }
 
 function templatesSheet(st) {
   const kindIco = k => (k === 'note' ? '📝' : '✅');
-  const row = (t, own) => `<div class="contact"><span class="cinfo"><b>${kindIco(t.kind)} ${esc(t.name)}</b><small>${t.kind === 'note' ? 'Note' : 'Tâche'}${own ? ' · à vous' : ''}</small></span>
-    <button class="btn primary" data-tp="use" data-id="${esc(t.id)}">Créer</button>${own ? `<button class="ib danger" data-tp="del" data-id="${esc(t.id)}" title="Supprimer ce modèle" aria-label="Supprimer ce modèle">${ico('x')}</button>` : ''}</div>`;
-  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Modèles" tabindex="-1"><div class="s-top"><b>Nouveau depuis un modèle</b><span class="grow"></span>
-    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
-  ${st.templates.length ? `<div class="lbl">Mes modèles</div>${st.templates.map(t => row(t, true)).join('')}` : ''}
-  <div class="lbl">Intégrés</div>${BUILTIN.map(t => row(t, false)).join('')}
-  <p class="note-line">Astuce : le bouton modèle d’une note ou d’une tâche l’enregistre ici. <code>{{date}}</code> devient la date du jour.</p></div>`;
+  const row = (t, own) => `<div class="contact"><span class="cinfo"><b>${kindIco(t.kind)} ${esc(templateName(t))}</b><small>${t.kind === 'note' ? tr('Note') : tr('Tâche')}${own ? ` · ${tr('à vous')}` : ''}</small></span>
+    <button class="btn primary" data-tp="use" data-id="${esc(t.id)}">${tr('Créer')}</button>${own ? `<button class="ib danger" data-tp="del" data-id="${esc(t.id)}" title="${tr('Supprimer ce modèle')}" aria-label="${tr('Supprimer ce modèle')}">${ico('x')}</button>` : ''}</div>`;
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Modèles')}" tabindex="-1"><div class="s-top"><b>${tr('Nouveau depuis un modèle')}</b><span class="grow"></span>
+    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  ${st.templates.length ? `<div class="lbl">${tr('Mes modèles')}</div>${st.templates.map(t => row(t, true)).join('')}` : ''}
+  <div class="lbl">${tr('Intégrés')}</div>${BUILTIN.map(t => row(t, false)).join('')}
+  <p class="note-line">${tr('Astuce : le bouton modèle d’une note ou d’une tâche l’enregistre ici. <code>{{date}}</code> devient la date du jour.')}</p></div>`;
 }
 
 function useTemplate(id) {
@@ -396,22 +399,22 @@ function useTemplate(id) {
 
 function trashSheet(st) {
   const days = st.settings.trashDays;
-  const rows = st.trash.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<div class="contact"><span class="cinfo"><b>${e.kind === 'note' ? '📝' : '✅'} ${esc(e.item.title.trim() || '(sans titre)')}</b><small>${days ? `Supprimée définitivement dans ${daysLeft(e, days)} j` : ''}</small></span>
-    <button class="btn" data-tr="restore" data-i="${i}">Restaurer</button><button class="ib danger" data-tr="purge" data-i="${i}" title="Supprimer définitivement" aria-label="Supprimer définitivement">${ico('x')}</button></div>`).join('');
-  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Corbeille" tabindex="-1"><div class="s-top"><b>Corbeille</b><span class="grow"></span>
-    ${st.trash.length ? '<button class="btn danger" data-tr="empty">Vider</button>' : ''}<button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
-  <p class="note-line">${days ? `Les éléments supprimés sont conservés ${days} jours.` : 'La corbeille est désactivée : les suppressions sont définitives.'} Réglage dans Paramètres.</p>
-  ${rows || '<div class="empty"><b>Corbeille vide</b></div>'}</div>`;
+  const rows = st.trash.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<div class="contact"><span class="cinfo"><b>${e.kind === 'note' ? '📝' : '✅'} ${esc(e.item.title.trim() || tr('(sans titre)'))}</b><small>${days ? tr('Supprimée définitivement dans {n} j', { n: daysLeft(e, days) }) : ''}</small></span>
+    <button class="btn" data-tr="restore" data-i="${i}">${tr('Restaurer')}</button><button class="ib danger" data-tr="purge" data-i="${i}" title="${tr('Supprimer définitivement')}" aria-label="${tr('Supprimer définitivement')}">${ico('x')}</button></div>`).join('');
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Corbeille')}" tabindex="-1"><div class="s-top"><b>${tr('Corbeille')}</b><span class="grow"></span>
+    ${st.trash.length ? `<button class="btn danger" data-tr="empty">${tr('Vider')}</button>` : ''}<button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  <p class="note-line">${days ? tr('Les éléments supprimés sont conservés {n} jours.', { n: days }) : tr('La corbeille est désactivée : les suppressions sont définitives.')} ${tr('Réglage dans Paramètres.')}</p>
+  ${rows || `<div class="empty"><b>${tr('Corbeille vide')}</b></div>`}</div>`;
 }
 
 function projectSheet(p) {
   const cur = p ? p.color : COLORS[store.get().projects.length % COLORS.length];
   draftColor = cur;
-  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="Projet" tabindex="-1"><div class="s-top"><b>${p ? 'Modifier le projet' : 'Nouveau projet'}</b><span class="grow"></span>
-    <button class="ib" data-sa="close" title="Fermer (Échap)">${ico('x')}</button></div>
-  <input class="s-in" id="pName" maxlength="80" placeholder="Nom du projet" value="${esc(p ? p.name : '')}" aria-label="Nom du projet">
+  return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Projet')}" tabindex="-1"><div class="s-top"><b>${p ? tr('Modifier le projet') : tr('Nouveau projet')}</b><span class="grow"></span>
+    <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  <input class="s-in" id="pName" maxlength="80" placeholder="${tr('Nom du projet')}" value="${esc(p ? p.name : '')}" aria-label="${tr('Nom du projet')}">
   <div class="s-top" id="pDots">${dots(cur)}</div>
-  <div class="row">${p ? '<button class="btn danger" data-sa="del">Supprimer</button>' : ''}<span class="grow"></span><button class="btn primary" data-sa="psave">Enregistrer</button></div></div>`;
+  <div class="row">${p ? `<button class="btn danger" data-sa="del">${tr('Supprimer')}</button>` : ''}<span class="grow"></span><button class="btn primary" data-sa="psave">${tr('Enregistrer')}</button></div></div>`;
 }
 
 /* ---------- liaison des champs ---------- */
@@ -461,7 +464,7 @@ function wire() {
 function wireContact(box, find, edit) {
   let results = [], timer = null, seq = 0;
   const paint = () => { box.innerHTML = contactHtml(find()); };
-  const manual = q => (q ? `<button class="cr" data-c="manual" role="option">Utiliser « ${esc(q)} » comme nom<small>sans lien avec Google Contacts</small></button>` : '');
+  const manual = q => (q ? `<button class="cr" data-c="manual" role="option">${tr('Utiliser « {nom} » comme nom', { nom: esc(q) })}<small>${tr('sans lien avec Google Contacts')}</small></button>` : '');
   const list = (q, items, msg = '') => {
     $('#cRes', box).innerHTML = items.map((c, i) => `<button class="cr" data-c="use" data-i="${i}" role="option"><b>${esc(c.name || c.email)}</b><small>${esc([c.org, c.email, c.phone].filter(Boolean).join(' · '))}</small></button>`).join('')
       + (msg ? `<p class="note-line">${esc(msg)}</p>` : '') + manual(q);
@@ -470,7 +473,7 @@ function wireContact(box, find, edit) {
     const b = e.target.closest('[data-c]'); if (!b) return;
     const c = b.dataset.c;
     if (c === 'unlink') { edit(o => { o.contact = null; }); paint(); }
-    else if (c === 'pick') { box.innerHTML = pickerHtml; $('#cQ', box).focus(); }
+    else if (c === 'pick') { box.innerHTML = pickerHtml(); $('#cQ', box).focus(); }
     else if (c === 'cancel') paint();
     else if (c === 'use') { const ct = results[Number(b.dataset.i)]; if (ct) { edit(o => { o.contact = { ...ct }; }); paint(); } }
     else if (c === 'manual') { const name = $('#cQ', box).value.trim().slice(0, 200); if (name) { edit(o => { o.contact = { id: '', name, email: '', phone: '', org: '' }; }); paint(); } }
@@ -481,9 +484,9 @@ function wireContact(box, find, edit) {
     clearTimeout(timer);
     const q = e.target.value.trim(), my = ++seq;
     if (!q) { results = []; list('', []); return; }
-    list(q, [], 'Recherche…');
+    list(q, [], tr('Recherche…'));
     timer = setTimeout(async () => {
-      try { const r = await contactSearch(q); if (my === seq) { results = r; list(q, r, r.length ? '' : 'Aucun contact trouvé'); } }
+      try { const r = await contactSearch(q); if (my === seq) { results = r; list(q, r, r.length ? '' : tr('Aucun contact trouvé')); } }
       catch (err) { if (my === seq) { results = []; list(q, [], cleanErr(err)); } }
     }, 250);
   });
@@ -502,7 +505,7 @@ function paintPreview() {
   const s = ui.sheet, ta = $('#sheet .s-body'), pv = $('#sheet .s-preview');
   if (!s || !ta || !pv) return;
   const on = !!s.preview;
-  if (on) pv.innerHTML = ta.value.trim() ? renderBody(ta.value) : '<p class="note-line">Rien à afficher : cliquer pour écrire.</p>';
+  if (on) pv.innerHTML = ta.value.trim() ? renderBody(ta.value) : `<p class="note-line">${tr('Rien à afficher : cliquer pour écrire.')}</p>`;
   ta.hidden = on; pv.hidden = !on;
   const b = $('#sheet [data-sa=preview]'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
   for (const x of $$('#sheet [data-fmt], #sheet [data-ins], #sheet [data-pal-open]')) x.disabled = on; // pas de mise en forme sans le texte
@@ -584,7 +587,7 @@ export function dropGoneSheet({ quiet = false } = {}) {
   clearVault(s);
   ui.sheet = null;
   renderSheet();
-  if (!quiet) toast.show(s.type === 'task' ? 'Cette tâche n’existe plus (supprimée ailleurs)' : s.type === 'project' ? 'Ce projet n’existe plus' : 'Cette note n’existe plus (supprimée ailleurs)');
+  if (!quiet) toast.show(s.type === 'task' ? tr('Cette tâche n’existe plus (supprimée ailleurs)') : s.type === 'project' ? tr('Ce projet n’existe plus') : tr('Cette note n’existe plus (supprimée ailleurs)'));
   if (lastFocus) $(lastFocus)?.focus();
   return true;
 }
@@ -600,7 +603,7 @@ export function sheetClick(e) {
   if (col) {
     if (s.type === 'project') { draftColor = col.dataset.color; $$('#pDots .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); }); return true; }
     if (s.type === 'note') {
-      store.record('Couleur', () => { const n = getNote(s.id); n.color = col.dataset.color; n.updated = now(); });
+      store.record(tr('Couleur'), () => { const n = getNote(s.id); n.color = col.dataset.color; n.updated = now(); });
       $('#sheet .sheet').className = `sheet c-${col.dataset.color}`;
       $$('#sheet .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); });
       return true;
@@ -625,9 +628,9 @@ export function sheetClick(e) {
   const set = e.target.closest('[data-set]');
   if (set && s.type === 'task') {
     const [k, v] = set.dataset.set.split(':');
-    store.record(k === 'status' ? 'Changer le statut' : 'Changer la priorité', () => {
+    store.record(k === 'status' ? tr('Changer le statut') : tr('Changer la priorité'), () => {
       const t = getTask(s.id);
-      if (k === 'status') { const next = setTaskStatus(t, v); if (next) toast.show(`Tâche reconduite : prochaine échéance le ${next.split('-').reverse().join('/')}`); } else { t[k] = Number(v); t.updated = now(); }
+      if (k === 'status') { const next = setTaskStatus(t, v); if (next) toast.show(tr('Tâche reconduite : prochaine échéance le {date}', { date: new Date(`${next}T00:00:00`).toLocaleDateString(locale()) })); } else { t[k] = Number(v); t.updated = now(); }
     });
     renderSheet();
     return true;
@@ -642,7 +645,7 @@ export function sheetClick(e) {
   if (hv && s.type === 'history') {
     let ok = false;
     store.mutate(st => { const n = st.notes.find(x => x.id === s.id); ok = !!n && restoreVersion(st, n, Number(hv.dataset.hv)); });
-    if (ok) { openSheet({ type: 'note', id: s.id }); store.emit(); toast.show('Version restaurée'); }
+    if (ok) { openSheet({ type: 'note', id: s.id }); store.emit(); toast.show(tr('Version restaurée')); }
     return true;
   }
   const rem = e.target.closest('[data-rem]');
@@ -657,11 +660,11 @@ export function sheetClick(e) {
   const tp = e.target.closest('[data-tp]');
   if (tp && s.type === 'templates') {
     if (tp.dataset.tp === 'use') useTemplate(tp.dataset.id);
-    else { const e = store.record('Supprimer le modèle', st => { st.templates = st.templates.filter(x => x.id !== tp.dataset.id); }); renderSheet(); toast.show('Modèle supprimé', { undo: e }); }
+    else { const e = store.record(tr('Supprimer le modèle'), st => { st.templates = st.templates.filter(x => x.id !== tp.dataset.id); }); renderSheet(); toast.show(tr('Modèle supprimé'), { undo: e }); }
     return true;
   }
-  const tr = e.target.closest('[data-tr]');
-  if (tr && s.type === 'trash') { trashAction(tr.dataset.tr, Number(tr.dataset.i)); return true; }
+  const trb = e.target.closest('[data-tr]');
+  if (trb && s.type === 'trash') { trashAction(trb.dataset.tr, Number(trb.dataset.i)); return true; }
   const due = e.target.closest('[data-due]');
   if (due && s.type === 'task') {
     const v = due.dataset.due;
@@ -672,15 +675,15 @@ export function sheetClick(e) {
 }
 
 function trashAction(act, i) {
-  if (act === 'restore') { let kind; const e = store.record('Restaurer', st => { kind = restore(st, i); }); store.emit(); renderSheet(); toast.show(kind === 'note' ? 'Note restaurée' : 'Tâche restaurée', { undo: e }); }
-  else if (act === 'purge') { const e = store.record('Supprimer définitivement', st => { st.trash.splice(i, 1); }); renderSheet(); toast.show('Supprimé définitivement', { undo: e }); }
-  else if (act === 'empty') { if (window.confirm('Vider la corbeille définitivement ?')) { const e = store.record('Vider la corbeille', st => { st.trash.length = 0; }); renderSheet(); toast.show('Corbeille vidée', { undo: e }); } }
+  if (act === 'restore') { let kind; const e = store.record(tr('Restaurer'), st => { kind = restore(st, i); }); store.emit(); renderSheet(); toast.show(kind === 'note' ? tr('Note restaurée') : tr('Tâche restaurée'), { undo: e }); }
+  else if (act === 'purge') { const e = store.record(tr('Supprimer définitivement'), st => { st.trash.splice(i, 1); }); renderSheet(); toast.show(tr('Supprimé définitivement'), { undo: e }); }
+  else if (act === 'empty') { if (window.confirm(tr('Vider la corbeille définitivement ?'))) { const e = store.record(tr('Vider la corbeille'), st => { st.trash.length = 0; }); renderSheet(); toast.show(tr('Corbeille vidée'), { undo: e }); } }
 }
 
 function saveTemplate(t) {
   if (!t) return;
   store.mutate(st => { st.templates.push(t); st.templates = st.templates.slice(-200); });
-  toast.show(`Modèle « ${t.name} » enregistré`);
+  toast.show(tr('Modèle « {nom} » enregistré', { nom: t.name }));
 }
 
 function handleAction(act) {
@@ -695,7 +698,7 @@ function handleAction(act) {
   const finish = (msg, entry) => { ui.sheet = null; renderSheet(); store.emit(); toast.show(msg, { undo: entry }); };
   if (s.type === 'note') {
     const n = getNote(s.id);
-    if (act === 'pin') { store.record(n.pinned ? 'Désépingler' : 'Épingler', () => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
+    if (act === 'pin') { store.record(n.pinned ? tr('Désépingler') : tr('Épingler'), () => { n.pinned = !n.pinned; n.updated = now(); }); $('#sheet [data-sa=pin]').classList.toggle('on', n.pinned); }
     if (act === 'archive') {
       commitHistory(s); if (s.pw) persistVault(s);
       const on = !n.archived, l = archiveLabels('note', 1, on);
@@ -708,22 +711,22 @@ function handleAction(act) {
     if (act === 'repw-cancel') { s.mode = null; renderSheet(); }
     if (act === 'repw-go') repwGo();
     if (act === 'unlock-go') unlockGo();
-    if (act === 'relock') { persistVault(s); clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show('Note verrouillée'); }
-    if (act === 'unlock-perm' && window.confirm('Retirer le chiffrement ? Le contenu sera de nouveau stocké en clair (et synchronisé en clair sur Drive).')) {
+    if (act === 'relock') { persistVault(s); clearVault(s); ui.sheet = null; renderSheet(); store.emit(); toast.show(tr('Note verrouillée')); }
+    if (act === 'unlock-perm' && window.confirm(tr('Retirer le chiffrement ? Le contenu sera de nouveau stocké en clair (et synchronisé en clair sur Drive).'))) {
       const plain = s.plain; clearVault(s);
       store.mutate(() => { n.body = plain; n.locked = false; n.updated = now(); });
-      s.base = { title: n.title, body: n.body }; renderSheet(); store.emit(); toast.show('Verrouillage retiré');
+      s.base = { title: n.title, body: n.body }; renderSheet(); store.emit(); toast.show(tr('Verrouillage retiré'));
     }
     if (act === 'tpl' && !n.locked) saveTemplate(fromNote(n));
     if (act === 'sticky' && !n.locked) {
-      if (!n.title.trim() && !n.body.trim()) { toast.show('Écris quelque chose avant de détacher la note'); return; }
+      if (!n.title.trim() && !n.body.trim()) { toast.show(tr('Écris quelque chose avant de détacher la note')); return; }
       if (detach(n.id)) closeSheet();
     }
     if (act === 'hist') { commitHistory(s); ui.sheet = { type: 'history', id: s.id }; renderSheet(); }
-    if (act === 'del') { commitHistory(s); if (s.pw) persistVault(s); clearVault(s); finish('Note mise à la corbeille', store.record('Supprimer la note', st => { toTrash(st, 'note', n); })); }
+    if (act === 'del') { commitHistory(s); if (s.pw) persistVault(s); clearVault(s); finish(tr('Note mise à la corbeille'), store.record(tr('Supprimer la note'), st => { toTrash(st, 'note', n); })); }
   } else if (s.type === 'task' && act === 'pin') {
     const t = getTask(s.id);
-    store.record(t.pinned ? 'Désépingler' : 'Épingler', () => { t.pinned = !t.pinned; t.updated = now(); });
+    store.record(t.pinned ? tr('Désépingler') : tr('Épingler'), () => { t.pinned = !t.pinned; t.updated = now(); });
     const b = $('#sheet [data-sa=pin]'); b.classList.toggle('on', !!t.pinned); b.setAttribute('aria-pressed', String(!!t.pinned));
   } else if (s.type === 'task' && act === 'tpl') {
     saveTemplate(fromTask(getTask(s.id)));
@@ -731,10 +734,10 @@ function handleAction(act) {
     const on = !getTask(s.id).archived, l = archiveLabels('task', 1, on);
     finish(l.done, store.record(l.action, st => { setArchived(st.tasks, [s.id], on); }));
   } else if (s.type === 'task' && act === 'del') {
-    finish('Tâche mise à la corbeille', store.record('Supprimer la tâche', st => { toTrash(st, 'task', st.tasks.find(x => x.id === s.id)); }));
+    finish(tr('Tâche mise à la corbeille'), store.record(tr('Supprimer la tâche'), st => { toTrash(st, 'task', st.tasks.find(x => x.id === s.id)); }));
   } else if (s.type === 'project' && act === 'del') {
-    const e = store.record('Supprimer le projet', st => { st.tasks.forEach(t => { if (t.project === s.id) t.project = null; }); st.projects = st.projects.filter(p => p.id !== s.id); });
+    const e = store.record(tr('Supprimer le projet'), st => { st.tasks.forEach(t => { if (t.project === s.id) t.project = null; }); st.projects = st.projects.filter(p => p.id !== s.id); });
     ui.project = 'all';
-    finish('Projet supprimé (tâches conservées)', e);
+    finish(tr('Projet supprimé (tâches conservées)'), e);
   }
 }

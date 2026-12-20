@@ -9,6 +9,7 @@ const dockGeo = require('./dock');
 
 const KEEP_ZIP_MAX = 1024 * 1024 * 1024; // archive Takeout lue en mémoire : au-delà, importer les .json extraits
 const NOTE_COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
+const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it', 'nl', 'pl', 'ru']; // langues de l'interface (renderer/js/i18n)
 const TITLE_MAX = 300, BODY_MAX = 100000;
 const EXPORT_IDS_MAX = 50000;
 const ATTACH_ENTRY = /^attachments\/[0-9a-f]{64}\.[a-z0-9]{2,4}$/;
@@ -228,7 +229,8 @@ function cleanStickyNote(p) {
     color: NOTE_COLORS.includes(p.color) ? p.color : 'yellow',
     theme: p.theme === 'light' ? 'light' : 'dark',
     accent: NOTE_COLORS.includes(p.accent) ? p.accent : 'yellow',
-    fontSize: ['sm', 'md', 'lg'].includes(p.fontSize) ? p.fontSize : 'md'
+    fontSize: ['sm', 'md', 'lg'].includes(p.fontSize) ? p.fontSize : 'md',
+    ...(LANGS.includes(p.lang) ? { lang: p.lang } : {}) // langue de l'interface du post-it (absente : inchangée)
   };
 }
 

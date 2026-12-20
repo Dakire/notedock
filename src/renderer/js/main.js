@@ -1,4 +1,3 @@
-import { t } from './i18n/index.js';
 import { now, uid, errMsg as cleanErr } from './core/util.js';
 import { ymd } from './core/dates.js';
 import { parseCapture } from './core/quick.js';
@@ -15,7 +14,7 @@ import { render, NEXT_VIEW } from './ui/views.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault, saveSheet, formatKey, togglePreview } from './ui/sheet.js';
 import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel } from './ui/settings.js';
-import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel, comboFromEvent, shortcutConflict, shortcutById, setKeymap } from './core/keys.js';
+import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel, comboFromEvent, shortcutConflict, shortcutById, setKeymap, displayCombo } from './core/keys.js';
 import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
 import { runSync } from './core/gsync.js';
 import { runDriveSync } from './core/dsync.js';
@@ -37,6 +36,7 @@ import { pruneHistory } from './core/history.js';
 import { dueSummary, shouldRemind, reminderText } from './core/reminders.js';
 import { toast, setBanner } from './ui/toast.js';
 import { initStickies, syncStickies } from './ui/stickies.js';
+import { t as tr, tn, setLang, getLang, locale } from './i18n/index.js';
 
 /* ---------- API : Electron, ou repli localStorage pour développer dans un navigateur ---------- */
 const fallback = {
@@ -48,7 +48,7 @@ const fallback = {
   openExternal: u => window.open(u, '_blank', 'noopener'),
   exportFile: async (name, content) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content])); a.download = name; a.click(); return true; },
   importFile: () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => res(i.files[0] ? await i.files[0].text() : null); i.click(); }),
-  updateStatus: async () => ({ state: 'disabled', message: 'Indisponible dans le navigateur' }),
+  updateStatus: async () => ({ state: 'disabled', message: tr('Indisponible dans le navigateur') }),
   updateCheck: async () => ({ state: 'disabled' }), updateInstall: async () => {},
   onSettings: () => () => {}, onQuick: () => () => {}, onFlush: () => () => {}, onUpdate: () => () => {}
 };
@@ -97,7 +97,8 @@ function setSetting(key, value) {
   if (key === 'trashDays') purgeTrash();
   if (key === 'hotkeyShow' || key === 'hotkeyQuick') applyHotkeys();
   if ((key === 'googleTasks' || key === 'googleDrive' || key === 'googleCalendar') && value) syncNow();
-  if (key === 'googleCalendar' && !value && gStatus.calendar) runCalendarSync(store, capi, { enabled: false }).catch(e => toast.show(`Agenda : ${cleanErr(e)}`));
+  if (key === 'googleCalendar' && !value && gStatus.calendar) runCalendarSync(store, capi, { enabled: false }).catch(e => toast.show(tr('Agenda : {erreur}', { erreur: cleanErr(e) })));
+  if (key === 'lang') applyLang();
 }
 /** Rerend les paramètres en conservant défilement et focus. */
 function refreshSettings(focusSel) {
@@ -141,11 +142,11 @@ function settingsNavKey(e) {
 function resetCategory(cat) {
   const patch = resetPatch(store.get().settings, cat);
   const keys = Object.keys(patch);
-  if (!keys.length) return toast.show('Déjà aux valeurs par défaut');
-  if (!window.confirm(`Rétablir les valeurs par défaut de « ${catLabel(cat)} » ? (${keys.length} réglage${keys.length > 1 ? 's' : ''})`)) return;
+  if (!keys.length) return toast.show(tr('Déjà aux valeurs par défaut'));
+  if (!window.confirm(tn(keys.length, 'Rétablir les valeurs par défaut de « {cat} » ? ({n} réglage)', 'Rétablir les valeurs par défaut de « {cat} » ? ({n} réglages)', { cat: catLabel(cat) }))) return;
   for (const k of keys) setSetting(k, patch[k]);
   refreshSettings(`[data-sreset="${cat}"]`);
-  toast.show(`« ${catLabel(cat)} » : valeurs par défaut rétablies`);
+  toast.show(tr('« {cat} » : valeurs par défaut rétablies', { cat: catLabel(cat) }));
 }
 
 /* ---------- Données : emplacement, sauvegardes, restauration ---------- */
@@ -155,17 +156,17 @@ async function loadDataInfo() {
   if (ui.sheet && ui.sheet.type === 'settings' && (ui.settingsCat === 'data' || ui.settingsQ)) refreshSettings();
 }
 async function restoreBackup(name) {
-  if (store.isReadOnly()) return toast.show('Lecture seule : restauration impossible');
+  if (store.isReadOnly()) return toast.show(tr('Lecture seule : restauration impossible'));
   const it = (await api.backups.list()).items.find(x => x.name === name);
-  if (!it) { loadDataInfo(); return toast.show('Cette sauvegarde n’existe plus'); }
-  if (!window.confirm(`Restaurer : ${backupLabel(it)} ?\nVos données actuelles sont d’abord copiées (« Avant restauration »), et vous pourrez annuler juste après.`)) return;
+  if (!it) { loadDataInfo(); return toast.show(tr('Cette sauvegarde n’existe plus')); }
+  if (!window.confirm(tr('Restaurer : {nom} ?\nVos données actuelles sont d’abord copiées (« Avant restauration »), et vous pourrez annuler juste après.', { nom: backupLabel(it) }))) return;
   await store.flush(); // la copie de sécurité doit contenir les toutes dernières modifications
   let r;
-  try { r = loadState(await api.backups.restore(name)); } catch (e) { return toast.show(`Restauration impossible : ${cleanErr(e)}`); }
-  if (r.newer) return toast.show('Sauvegarde créée par une version plus récente de NoteDock');
-  const e = store.replaceContent(r.state, 'Restauration');
+  try { r = loadState(await api.backups.restore(name)); } catch (e) { return toast.show(tr('Restauration impossible : {erreur}', { erreur: cleanErr(e) })); }
+  if (r.newer) return toast.show(tr('Sauvegarde créée par une version plus récente de NoteDock'));
+  const e = store.replaceContent(r.state, tr('Restauration'));
   closeSheet();
-  toast.show(`Restauré : ${r.state.notes.length} notes, ${r.state.tasks.length} tâches`, { undo: e });
+  toast.show(tr('Restauré : {contenu}', { contenu: `${tn(r.state.notes.length, '{n} note', '{n} notes')}, ${tn(r.state.tasks.length, '{n} tâche', '{n} tâches')}` }), { undo: e });
 }
 
 /* ---------- Raccourcis globaux (personnalisables) ---------- */
@@ -199,8 +200,8 @@ async function setHotkey(key, h) {
   if (r && r[HK_ID[key]] === 'taken') {
     store.mutate(st => { st.settings[key] = prev; });
     await applyHotkeys();
-    toast.show(`${hotkeyLabel(h)} est déjà pris par une autre application : raccourci inchangé`);
-  } else toast.show(`Raccourci enregistré : ${hotkeyLabel(h)}`);
+    toast.show(tr('{touches} est déjà pris par une autre application : raccourci inchangé', { touches: displayCombo(hotkeyLabel(h)) }));
+  } else toast.show(tr('Raccourci enregistré : {touches}', { touches: displayCombo(hotkeyLabel(h)) }));
   refreshSettings(`[data-hk="${key}"]`);
 }
 /** Touche pendant la saisie d'un raccourci. Renvoie true si l'événement est consommé. */
@@ -213,7 +214,7 @@ function hotkeyKey(e) {
   const r = hotkeyFromEvent(e);
   if (!r) return true;
   const msg = r.error || hotkeyConflict(r.hotkey, key, store.get().settings);
-  if (msg) { ui.hkMsg = `${msg} · Échap : annuler`; refreshSettings(`[data-hk="${key}"]`); return true; }
+  if (msg) { ui.hkMsg = `${msg} · ${tr('Échap : annuler')}`; refreshSettings(`[data-hk="${key}"]`); return true; }
   setHotkey(key, r.hotkey);
   return true;
 }
@@ -224,8 +225,8 @@ function appShortcutKey(e, id) {
   const r = comboFromEvent(e, s?.where);
   if (!r || !s) return true;
   const msg = r.error || shortcutConflict(id, r.combo, store.get().settings);
-  if (msg) { ui.hkMsg = `${msg} · Échap : annuler`; refreshSettings(`[data-hk="kb:${id}"]`); return true; }
-  setAppShortcut(id, r.combo, `Raccourci enregistré : ${r.combo} (${s.label})`);
+  if (msg) { ui.hkMsg = `${msg} · ${tr('Échap : annuler')}`; refreshSettings(`[data-hk="kb:${id}"]`); return true; }
+  setAppShortcut(id, r.combo, tr('Raccourci enregistré : {touches} ({nom})', { touches: displayCombo(r.combo), nom: tr(s.label) }));
   return true;
 }
 /** combo : nouvelle combinaison, '' (désactivé) ou null (retour à l'origine). */
@@ -240,7 +241,7 @@ function setAppShortcut(id, combo, msg) {
 
 /* ---------- Google Tasks ---------- */
 const gapi = Object.fromEntries(['lists', 'defaultList', 'tasks', 'insert', 'patch', 'remove', 'insertList', 'patchList'].map(op => [op, (...a) => api.google.call(op, ...a)]));
-setContactSearch(q => (hasGoogle ? api.google.contacts(q) : Promise.reject(new Error('Connectez Google dans les paramètres pour chercher dans vos contacts'))));
+setContactSearch(q => (hasGoogle ? api.google.contacts(q) : Promise.reject(new Error(tr('Connectez Google dans les paramètres pour chercher dans vos contacts')))));
 const dapi = Object.fromEntries(['folder', 'list', 'get', 'create', 'update', 'trash'].map(op => [op, (...a) => api.google.drive(op, ...a)]));
 const capi = Object.fromEntries(['find', 'insert', 'patch', 'remove'].map(op => [op, (...a) => api.google.calendar(op, ...a)]));
 const gstate = { state: 'idle', message: '' };
@@ -272,8 +273,8 @@ function checkTaskReminders() {
   if (!fire.length) return;
   const more = fire.length > 1 ? ` (+${fire.length - 1})` : '';
   snoozeIds = fire.map(r => `${r.kind}:${r.id}`);
-  if (api.notify) api.notify(`⏰ ${fire[0].name}${more}`, fire.slice(0, 3).map(r => `• ${r.kind === 'note' ? 'Note · ' : ''}${r.name.slice(0, 60)}`).join('\n'));
-  toast.show(`⏰ ${fire[0].name}${more}`, { ms: 60000, actions: [['snooze:10m', 'Reporter 10 min'], ['snooze:1h', '1 h'], ['snooze:tomorrow', 'Demain 9 h'], ['snooze:ok', 'OK']] });
+  if (api.notify) api.notify(`⏰ ${fire[0].name}${more}`, fire.slice(0, 3).map(r => `• ${r.kind === 'note' ? `${tr('Note')} · ` : ''}${r.name.slice(0, 60)}`).join('\n'));
+  toast.show(`⏰ ${fire[0].name}${more}`, { ms: 60000, actions: [['snooze:10m', tr('Reporter 10 min')], ['snooze:1h', tr('1 h')], ['snooze:tomorrow', tr('Demain 9 h')], ['snooze:ok', 'OK']] });
 }
 setInterval(checkTaskReminders, 30 * 1000);
 function snoozeReminders(kind) {
@@ -301,7 +302,7 @@ async function syncNow() {
   const s = store.get().settings;
   const doTasks = s.googleTasks, doDrive = s.googleDrive && gStatus.drive, doCal = s.googleCalendar && gStatus.calendar;
   if (!hasGoogle || syncing || !(doTasks || doDrive || doCal) || !gStatus.connected || store.isReadOnly()) return;
-  if (navigator.onLine === false) { gstate.state = 'ok'; gstate.message = 'Hors ligne : synchronisation reportée'; paintGoogleLine(); return; }
+  if (navigator.onLine === false) { gstate.state = 'ok'; gstate.message = tr('Hors ligne : synchronisation reportée'); paintGoogleLine(); return; }
   syncing = true; gstate.state = 'syncing'; gstate.message = ''; paintGoogleLine();
   try {
     const errors = [];
@@ -309,7 +310,7 @@ async function syncNow() {
     if (doDrive) errors.push(...(await runDriveSync(store, dapi)).errors);
     if (doCal) errors.push(...(await runCalendarSync(store, capi)).errors);
     store.mutate(st => { st.settings.googleLast = Date.now(); });
-    gstate.state = 'ok'; gstate.message = errors.length ? `${errors.length} élément(s) en échec, nouvel essai au prochain passage` : '';
+    gstate.state = 'ok'; gstate.message = errors.length ? tn(errors.length, '{n} élément en échec, nouvel essai au prochain passage', '{n} éléments en échec, nouvel essai au prochain passage') : '';
     if (errors.length) console.error('Synchro Google :', errors.map(m => String(m).replace(/«[^»]*»/g, '«…»')).join(' | ')); // pas de contenu dans le journal
   } catch (e) {
     console.error('Synchro Google :', cleanErr(e).replace(/«[^»]*»/g, '«…»'));
@@ -337,10 +338,10 @@ function openLink(id, title) {
     const t = linkNoteTitle(title);
     if (!t) return;
     const fresh = { id: uid(), title: t, body: '', color: COLORS[st.notes.length % COLORS.length], pinned: false, archived: false, tags: [], order: topOrder(st.notes), created: now(), updated: now() };
-    const e = store.record(`Créer « ${t.slice(0, 40)} »`, s => { s.notes.push(fresh); });
+    const e = store.record(tr('Créer « {titre} »', { titre: t.slice(0, 40) }), s => { s.notes.push(fresh); });
     if (!e) return; // lecture seule
     n = fresh;
-    toast.show(`Note « ${t.slice(0, 40)} » créée`, { undo: e });
+    toast.show(tr('Note « {titre} » créée', { titre: t.slice(0, 40) }), { undo: e });
   }
   if (ui.sheet) closeSheet();
   openSheet({ type: 'note', id: n.id });
@@ -364,7 +365,7 @@ function quickAdd(open) {
     const t = { id: uid(), title: q.title, desc: '', project: pj, status: 'todo', prio: q.prio, due: q.due, tags: q.tags, order: topOrder(store.get().tasks), created: now(), updated: now(), completedAt: null };
     if (!store.mutate(st => { st.tasks.push(t); })) return;
     // Vue « Aujourd'hui » et tâche sans @auj… : enregistrée mais cachée par le filtre, on le dit.
-    if (ui.tab === 'tasks' && !taskVisible(t, ui)) toast.show('Tâche enregistrée, masquée par le filtre en cours', { actions: [['show-task', 'Afficher']] });
+    if (ui.tab === 'tasks' && !taskVisible(t, ui)) toast.show(tr('Tâche enregistrée, masquée par le filtre en cours'), { actions: [['show-task', 'Afficher']] });
   } else {
     const n = newNote(false);
     if (!n) return;
@@ -375,7 +376,7 @@ function quickAdd(open) {
 }
 const setStatus = (t, status) => {
   const next = setTaskStatus(t, status);
-  if (next) toast.show(`Tâche reconduite : prochaine échéance le ${next.split('-').reverse().join('/')}`);
+  if (next) toast.show(tr('Tâche reconduite : prochaine échéance le {date}', { date: new Date(`${next}T00:00:00`).toLocaleDateString(locale()) }));
 };
 
 /* ---------- Actions des paramètres ---------- */
@@ -390,14 +391,14 @@ const GOOGLE_ACTIONS = {
   'g-cancel'() { gStatus.editing = false; pushGoogleCtx(); refreshSettings(); },
   async 'g-connect'() {
     const wasConnected = gStatus.connected;
-    gstate.state = 'idle'; toast.show('Autorisez NoteDock dans la page Google ouverte…');
+    gstate.state = 'idle'; toast.show(tr('Autorisez NoteDock dans la page Google ouverte…'));
     try { gStatus = { ...(await api.google.connect()), editing: false }; } catch (e) { gstate.state = 'error'; gstate.message = cleanErr(e); pushGoogleCtx(); refreshSettings(); return toast.show(cleanErr(e)); }
     gstate.state = 'idle'; pushGoogleCtx();
     if (!wasConnected) setSetting('googleTasks', true);
     refreshSettings();
   },
   async 'g-disconnect'() {
-    if (!window.confirm('Se déconnecter de Google ? Vos tâches restent ici et dans Google, mais ne seront plus synchronisées. Les événements créés dans Google Agenda sont retirés.')) return;
+    if (!window.confirm(tr('Se déconnecter de Google ? Vos tâches restent ici et dans Google, mais ne seront plus synchronisées. Les événements créés dans Google Agenda sont retirés.'))) return;
     if (store.get().settings.googleCalendar && gStatus.calendar) { try { await runCalendarSync(store, capi, { enabled: false }); } catch (e) { console.error('Agenda :', e); } }
     try { gStatus = { ...(await api.google.disconnect()), editing: false }; } catch (e) { return toast.show(cleanErr(e)); }
     store.mutate(st => { // liens propres à ce compte : un autre compte repartirait de zéro
@@ -423,35 +424,35 @@ const SETTINGS_ACTIONS = {
   async 'export-json'() {
     await store.flush();
     const st = store.get();
-    if (!ui.exportFiles) { if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(st, null, 2))) toast.show('Export enregistré'); return; }
+    if (!ui.exportFiles) { if (await api.exportFile(`notedock-${stamp()}.json`, JSON.stringify(st, null, 2))) toast.show(tr('Export enregistré')); return; }
     const r = await api.exportZip(`notedock-${stamp()}.zip`, JSON.stringify(st, null, 2), referencedIds(st));
-    if (r) toast.show(`Export enregistré : données et ${r.files} pièce${r.files > 1 ? 's' : ''} jointe${r.files > 1 ? 's' : ''}${r.missing ? ` (${r.missing} introuvable${r.missing > 1 ? 's' : ''} sur le disque)` : ''}`);
+    if (r) toast.show(`${tn(r.files, 'Export enregistré : données et {n} pièce jointe', 'Export enregistré : données et {n} pièces jointes')}${r.missing ? ` (${tn(r.missing, '{n} introuvable sur le disque', '{n} introuvables sur le disque')})` : ''}`);
   },
-  async 'export-md'() { if (await api.exportFile(`notedock-${stamp()}.md`, toMarkdown(store.get()))) toast.show('Export enregistré'); },
+  async 'export-md'() { if (await api.exportFile(`notedock-${stamp()}.md`, toMarkdown(store.get()))) toast.show(tr('Export enregistré')); },
   async 'import-keep'() {
-    if (!api.importKeep) return toast.show('Import Keep indisponible dans le navigateur');
+    if (!api.importKeep) return toast.show(tr('Import Keep indisponible dans le navigateur'));
     let texts;
     try { texts = await api.importKeep(); } catch (e) { return toast.show(cleanErr(e)); }
     if (!texts) return;
     const r = importKeep(texts, store.get().notes);
-    if (!r.notes.length) return toast.show(r.skipped ? `Rien de nouveau (${r.skipped} déjà présentes)` : 'Aucune note Keep trouvée dans ce fichier');
-    const e = store.record('Import Keep', st => { st.notes.push(...r.notes); });
-    toast.show(`${r.notes.length} note${r.notes.length > 1 ? 's' : ''} importée${r.notes.length > 1 ? 's' : ''} depuis Keep${r.skipped ? ` (${r.skipped} déjà présente${r.skipped > 1 ? 's' : ''})` : ''}`, { undo: e });
+    if (!r.notes.length) return toast.show(r.skipped ? tn(r.skipped, 'Rien de nouveau ({n} déjà présente)', 'Rien de nouveau ({n} déjà présentes)') : tr('Aucune note Keep trouvée dans ce fichier'));
+    const e = store.record(tr('Import Keep'), st => { st.notes.push(...r.notes); });
+    toast.show(`${tn(r.notes.length, '{n} note importée depuis Keep', '{n} notes importées depuis Keep')}${r.skipped ? ` (${tn(r.skipped, '{n} déjà présente', '{n} déjà présentes')})` : ''}`, { undo: e });
   },
   async import() {
     let f;
-    try { f = await api.importFile(); } catch (e) { return toast.show(`Lecture du fichier impossible${/archive|zip/i.test(cleanErr(e)) ? ` : ${cleanErr(e)}` : ''}`); }
+    try { f = await api.importFile(); } catch (e) { return toast.show(`${tr('Lecture du fichier impossible')}${/archive|zip/i.test(cleanErr(e)) ? ` : ${cleanErr(e)}` : ''}`); }
     if (!f) return;
-    const extra = f.files || f.failed ? ` · ${f.files} pièce${f.files > 1 ? 's' : ''} jointe${f.files > 1 ? 's' : ''} restaurée${f.files > 1 ? 's' : ''}${f.failed ? `, ${f.failed} refusée${f.failed > 1 ? 's' : ''}` : ''}` : '';
+    const extra = f.files || f.failed ? ` · ${tn(f.files, '{n} pièce jointe restaurée', '{n} pièces jointes restaurées')}${f.failed ? `, ${tn(f.failed, '{n} refusée', '{n} refusées')}` : ''}` : '';
     try {
       const r = loadState(f.text);
-      if (r.newer) { attachImportDone(false, store.get()); return toast.show('Fichier créé par une version plus récente de NoteDock'); }
-      if (!window.confirm(`Remplacer vos données actuelles par ${r.state.notes.length} notes, ${r.state.tasks.length} tâches et ${r.state.projects.length} projets ?\n(Vous pourrez annuler juste après.)`)) return attachImportDone(false, store.get());
+      if (r.newer) { attachImportDone(false, store.get()); return toast.show(tr('Fichier créé par une version plus récente de NoteDock')); }
+      if (!window.confirm(tr('Remplacer vos données actuelles par {contenu} ?\n(Vous pourrez annuler juste après.)', { contenu: [tn(r.state.notes.length, '{n} note', '{n} notes'), tn(r.state.tasks.length, '{n} tâche', '{n} tâches'), tn(r.state.projects.length, '{n} projet', '{n} projets')].join(', ') }))) return attachImportDone(false, store.get());
       attachImportDone(true);
-      const e = store.replaceContent(r.state, 'Import de sauvegarde');
+      const e = store.replaceContent(r.state, tr('Import de sauvegarde'));
       closeSheet();
-      toast.show(`Import terminé${extra}`, { undo: e });
-    } catch { attachImportDone(false, store.get()); toast.show('Fichier invalide : import annulé'); }
+      toast.show(`${tr('Import terminé')}${extra}`, { undo: e });
+    } catch { attachImportDone(false, store.get()); toast.show(tr('Fichier invalide : import annulé')); }
   }
 };
 
@@ -464,14 +465,14 @@ function refreshAfterHistory() {
 /** `id` : entrée visée par le bouton d'un toast (refusée si d'autres actions ont suivi). */
 function undoAction(id = null) {
   const e = store.undo(id);
-  if (e) { refreshAfterHistory(); toast.show(`Annulé : ${e.label}`, { redo: true }); }
-  else if (id !== null && store.canUndo()) toast.show('D’autres modifications ont suivi : utilisez Ctrl+Z pour annuler pas à pas');
-  else toast.show('Rien à annuler');
+  if (e) { refreshAfterHistory(); toast.show(tr('Annulé : {action}', { action: e.label }), { redo: true }); }
+  else if (id !== null && store.canUndo()) toast.show(tr('D’autres modifications ont suivi : utilisez Ctrl+Z pour annuler pas à pas'));
+  else toast.show(tr('Rien à annuler'));
 }
 function redoAction() {
   const e = store.redo();
-  if (e) { refreshAfterHistory(); toast.show(`Rétabli : ${e.label}`, { undo: e }); }
-  else toast.show('Rien à rétablir');
+  if (e) { refreshAfterHistory(); toast.show(tr('Rétabli : {action}', { action: e.label }), { undo: e }); }
+  else toast.show(tr('Rien à rétablir'));
 }
 
 /* ---------- Clics (délégation) ---------- */
@@ -484,7 +485,7 @@ document.addEventListener('click', async e => {
   if (ck && card && !hasSelection() && !e.ctrlKey && !e.metaKey && !e.shiftKey) { // case à cocher directement sur la carte
     e.preventDefault(); e.stopPropagation();
     const line = Number(ck.dataset.line);
-    store.record('Cocher', st => { const n = st.notes.find(x => x.id === card.dataset.id); if (n) { n.body = toggleLine(n.body, line); n.updated = now(); } });
+    store.record(tr('Cocher'), st => { const n = st.notes.find(x => x.id === card.dataset.id); if (n) { n.body = toggleLine(n.body, line); n.updated = now(); } });
     return;
   }
 
@@ -513,14 +514,14 @@ document.addEventListener('click', async e => {
   if (kbo) {
     const id = kbo.dataset.kboff || kbo.dataset.kbreset, s = shortcutById(id);
     if (!s) return;
-    if (kbo.dataset.kboff) setAppShortcut(id, '', `Raccourci désactivé : ${s.label}`);
-    else setAppShortcut(id, null, `Raccourci d’origine rétabli : ${s.keys.join(' ou ')}`);
+    if (kbo.dataset.kboff) setAppShortcut(id, '', tr('Raccourci désactivé : {nom}', { nom: tr(s.label) }));
+    else setAppShortcut(id, null, tr('Raccourci d’origine rétabli : {touches}', { touches: s.keys.map(displayCombo).join(tr(' ou ')) }));
     return;
   }
   const hko = e.target.closest('[data-hkoff]');
   if (hko) { setSetting(hko.dataset.hkoff, ''); refreshSettings(`[data-hk="${hko.dataset.hkoff}"]`); return; }
   const rs = e.target.closest('[data-restore]');
-  if (rs) { try { await restoreBackup(rs.dataset.restore); } catch (err) { toast.show(`Restauration impossible : ${cleanErr(err)}`); } return; }
+  if (rs) { try { await restoreBackup(rs.dataset.restore); } catch (err) { toast.show(tr('Restauration impossible : {erreur}', { erreur: cleanErr(err) })); } return; }
   const sc = e.target.closest('[data-scat]');
   if (sc) { setCat(sc.dataset.scat); return; }
   const sr = e.target.closest('[data-sreset]');
@@ -532,7 +533,7 @@ document.addEventListener('click', async e => {
   const a2 = e.target.closest('[data-sa2]');
   if (a2) {
     // Aucune promesse rejetée sans retour : l'utilisateur voit l'échec, le journal en garde la cause (sans contenu).
-    try { await SETTINGS_ACTIONS[a2.dataset.sa2]?.(); } catch (err) { console.error('Action', a2.dataset.sa2, ':', cleanErr(err)); toast.show(`Action impossible : ${cleanErr(err)}`); }
+    try { await SETTINGS_ACTIONS[a2.dataset.sa2]?.(); } catch (err) { console.error('Action', a2.dataset.sa2, ':', cleanErr(err)); toast.show(tr('Action impossible : {erreur}', { erreur: cleanErr(err) })); }
     return;
   }
 
@@ -566,8 +567,8 @@ document.addEventListener('click', async e => {
     case 'open-note': openSheet({ type: 'note', id }); break;
     case 'open-link': e.preventDefault(); e.stopPropagation(); openLink(id, a.dataset.title); break;
     case 'open-task': openSheet({ type: 'task', id }); break;
-    case 'toggle-task': e.stopPropagation(); store.record('Terminer / rouvrir', st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
-    case 'start-task': e.stopPropagation(); store.record('Démarrer', st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;
+    case 'toggle-task': e.stopPropagation(); store.record(tr('Terminer / rouvrir'), st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
+    case 'start-task': e.stopPropagation(); store.record(tr('Démarrer'), st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;
   }
 });
 
@@ -578,6 +579,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'wRange') setSetting('width', Number(e.target.value));
+  else if (e.target.id === 'sLang') { setSetting('lang', e.target.value); refreshSettings('#sLang'); }
   else if (e.target.id === 'expFiles') { ui.exportFiles = e.target.checked; refreshSettings('#expFiles'); }
 });
 
@@ -662,10 +664,10 @@ function pinCard(card) {
   const kind = card.dataset.kind, item = store.get()[kind === 'note' ? 'notes' : 'tasks'].find(x => x.id === card.dataset.id);
   if (!item) return false;
   const on = !item.pinned, key = `#list .${kind}[data-id="${item.id}"]`;
-  const e = store.record(on ? 'Épingler' : 'Désépingler', st => { const x = st[kind === 'note' ? 'notes' : 'tasks'].find(y => y.id === item.id); if (x) { x.pinned = on; x.updated = now(); } });
+  const e = store.record(on ? tr('Épingler') : tr('Désépingler'), st => { const x = st[kind === 'note' ? 'notes' : 'tasks'].find(y => y.id === item.id); if (x) { x.pinned = on; x.updated = now(); } });
   if (!e) return true;
   focusAfter = key; // le focus reste sur la carte après le nouveau rendu
-  toast.show(on ? 'Épinglée en haut de la liste' : 'Désépinglée', { undo: e });
+  toast.show(on ? tr('Épinglée en haut de la liste') : tr('Désépinglée'), { undo: e });
 }
 function setTab(t) { if (ui.sheet) return false; ui.tab = t; ui.tag = null; store.emit(); }
 document.addEventListener('keydown', e => {
@@ -699,9 +701,9 @@ const COMMAND_ACTIONS = {
   templates: () => { if (ui.sheet) closeSheet(); openSheet({ type: 'templates' }); },
   'theme-light': () => setSetting('theme', 'light'), 'theme-dark': () => setSetting('theme', 'dark'), 'theme-system': () => setSetting('theme', 'system'),
   'dock-left': () => setSetting('dock', 'left'), 'dock-right': () => setSetting('dock', 'right'), 'dock-float': () => setSetting('dock', 'float'),
-  'next-display': async () => { if (!api.nextDisplay || !(await api.nextDisplay())) toast.show('Un seul écran détecté'); },
-  'on-top': () => { const on = !store.get().settings.alwaysOnTop; setSetting('alwaysOnTop', on); toast.show(on ? 'Toujours au premier plan' : 'Premier plan désactivé'); },
-  sync: () => { if (!gStatus.connected) return toast.show('Google n’est pas connecté : Paramètres → Google'); toast.show('Synchronisation…'); syncNow(); },
+  'next-display': async () => { if (!api.nextDisplay || !(await api.nextDisplay())) toast.show(tr('Un seul écran détecté')); },
+  'on-top': () => { const on = !store.get().settings.alwaysOnTop; setSetting('alwaysOnTop', on); toast.show(on ? tr('Toujours au premier plan') : tr('Premier plan désactivé')); },
+  sync: () => { if (!gStatus.connected) return toast.show(tr('Google n’est pas connecté : Paramètres → Google')); toast.show(tr('Synchronisation…')); syncNow(); },
   export: () => openSettingsAt('data'),
   'import-files': () => { if (ui.sheet) closeSheet(); pickFiles(api); },
   hide: () => api.hide(),
@@ -715,7 +717,7 @@ function openSettingsAt(cat) {
 initPalette(r => {
   if (r.type === 'open') { if (ui.sheet) closeSheet(); openSheet({ type: r.kind, id: r.id }); return; }
   if (r.id.startsWith('settings:')) return openSettingsAt(r.id.slice(9));
-  try { COMMAND_ACTIONS[r.id]?.(); } catch (e) { toast.show(`Action impossible : ${cleanErr(e)}`); }
+  try { COMMAND_ACTIONS[r.id]?.(); } catch (e) { toast.show(tr('Action impossible : {erreur}', { erreur: cleanErr(e) })); }
 });
 
 /* ---------- Contrôles statiques ---------- */
@@ -732,10 +734,9 @@ $('#btnAdd').onclick = () => {
 $('#quick').onkeydown = e => { if (e.key === 'Enter') quickAdd(e.shiftKey); };
 let searchT;
 $('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim(); store.emit(); }, 80); };
-$('#search').title = t('Recherche : {aide}', { aide: searchHelp() });
 
 /* ---------- Robustesse ---------- */
-window.addEventListener('error', e => { console.error('Erreur renderer:', e.message, e.filename, e.lineno); toast.show('Erreur inattendue (voir le journal)'); });
+window.addEventListener('error', e => { console.error('Erreur renderer:', e.message, e.filename, e.lineno); toast.show(tr('Erreur inattendue (voir le journal)')); });
 window.addEventListener('unhandledrejection', e => { console.error('Promesse rejetée:', e.reason && (e.reason.stack || e.reason.message || e.reason)); });
 window.addEventListener('pagehide', () => { store.flush(); });
 api.onFlush(async () => { if (ui.sheet && ui.sheet.pw) persistVault(ui.sheet); await flushVault(); await store.flush(); api.flushed(); });
@@ -752,19 +753,48 @@ api.onQuick(p => {
 api.onSettings(p => { store.mutate(st => { Object.assign(st.settings, p); }); applyAppearance(); });
 
 store.onStatus(s => {
-  if (s.kind === 'error') setBanner('save', { kind: 'error', text: `Sauvegarde impossible : ${s.message}. Nouvel essai automatique…`, actions: [{ id: 'retry', label: 'Réessayer' }] });
+  if (s.kind === 'error') setBanner('save', { kind: 'error', text: tr('Sauvegarde impossible : {erreur}. Nouvel essai automatique…', { erreur: s.message }), actions: [{ id: 'retry', label: tr('Réessayer') }] });
   else if (s.kind === 'saved') setBanner('save', null);
-  else if (s.kind === 'readonly') toast.show('Mode lecture seule : modifications désactivées');
+  else if (s.kind === 'readonly') toast.show(tr('Mode lecture seule : modifications désactivées'));
 });
 
 function onUpdate(u) {
   setContext({ update: u });
-  if (u.state === 'ready') setBanner('update', { kind: 'update', text: `Mise à jour ${u.version} prête.`, actions: [{ id: 'restart', label: 'Redémarrer et installer' }], dismiss: true });
+  if (u.state === 'ready') setBanner('update', { kind: 'update', text: tr('Mise à jour {version} prête.', { version: u.version }), actions: [{ id: 'restart', label: tr('Redémarrer et installer') }], dismiss: true });
   else setBanner('update', null);
   if (ui.sheet && ui.sheet.type === 'settings') {
     if (u.state === 'ready' || u.state === 'idle') refreshSettings();
     else { const l = $('#updLine'); if (l) l.innerHTML = updateLine(u); }
   }
+}
+
+/* ---------- Langue ---------- */
+// Textes fixes de index.html (titres, étiquettes, textes data-i18n) : le français d'origine est gardé pour retraduire.
+const ORIG = new Map();
+function translateStatic() {
+  if (!ORIG.size) {
+    for (const el of $$('[title], [placeholder], [aria-label], [data-i18n]')) {
+      const text = el.hasAttribute('data-i18n') ? el.firstChild : null;
+      ORIG.set(el, { title: el.getAttribute('title'), placeholder: el.getAttribute('placeholder'), aria: el.getAttribute('aria-label'), text: text && text.nodeType === 3 ? text.nodeValue : null });
+    }
+  }
+  document.documentElement.lang = getLang();
+  for (const [el, o] of ORIG) {
+    if (o.title) el.title = tr(o.title);
+    if (o.placeholder) el.placeholder = tr(o.placeholder);
+    if (o.aria) el.setAttribute('aria-label', tr(o.aria));
+    else if (o.title && el.hasAttribute('aria-label')) el.setAttribute('aria-label', tr(o.title)); // posée par labelize
+    if (o.text !== null) el.firstChild.nodeValue = o.text.replace(o.text.trim(), tr(o.text.trim()));
+  }
+  $('#search').title = tr('Recherche : {aide}', { aide: searchHelp() });
+}
+/** Langue changée dans les paramètres : textes fixes, liste, fiche ouverte, post-it et processus principal. */
+function applyLang() {
+  setLang(store.get().settings.lang);
+  translateStatic();
+  api.syncSettings({ lang: getLang() });
+  syncStickies();
+  store.emit();
 }
 
 /* ---------- Démarrage ---------- */
@@ -779,17 +809,18 @@ async function boot() {
   $('.sicon').innerHTML = ico('search');
 
   try { ui.settingsCat = validCat(localStorage.getItem(CAT_STORE)); } catch { /* première catégorie */ }
-  const [info, appInfo] = await Promise.all([store.load(), api.info().catch(() => null)]);
+  const [info, appInfo] = await Promise.all([store.load(), api.info().catch(() => null)]); // store.load choisit aussi la langue
+  translateStatic();
   await refreshGoogle();
   if (appInfo) setContext({ info: appInfo });
-  if (info.newer) setBanner('readonly', { kind: 'error', text: `Ces données viennent d’une version plus récente de NoteDock (format v${info.newer}). Mode lecture seule : mettez l’application à jour.` });
-  else if (info.unreadable && info.error) setBanner('readonly', { kind: 'error', text: 'Fichier de données inaccessible (un antivirus ou un logiciel de synchronisation le bloque peut-être). Lecture seule pour ne rien écraser : quittez NoteDock depuis l’icône de notification, puis relancez-le.' });
-  else if (info.unreadable) setBanner('readonly', { kind: 'error', text: 'Données illisibles : mode lecture seule pour ne rien écraser. Voir le dossier de données.' });
-  else if (info.recovered) setBanner('info', { kind: 'warn', text: 'Le fichier de données était corrompu : la dernière sauvegarde a été restaurée (l’ancien fichier est conservé).', dismiss: true });
+  if (info.newer) setBanner('readonly', { kind: 'error', text: tr('Ces données viennent d’une version plus récente de NoteDock (format v{n}). Mode lecture seule : mettez l’application à jour.', { n: info.newer }) });
+  else if (info.unreadable && info.error) setBanner('readonly', { kind: 'error', text: tr('Fichier de données inaccessible (un antivirus ou un logiciel de synchronisation le bloque peut-être). Lecture seule pour ne rien écraser : quittez NoteDock depuis l’icône de notification, puis relancez-le.') });
+  else if (info.unreadable) setBanner('readonly', { kind: 'error', text: tr('Données illisibles : mode lecture seule pour ne rien écraser. Voir le dossier de données.') });
+  else if (info.recovered) setBanner('info', { kind: 'warn', text: tr('Le fichier de données était corrompu : la dernière sauvegarde a été restaurée (l’ancien fichier est conservé).'), dismiss: true });
 
   applyAppearance();
   applyWin();
-  api.syncSettings({ autoUpdate: store.get().settings.autoUpdate });
+  api.syncSettings({ autoUpdate: store.get().settings.autoUpdate, lang: getLang() });
   applyHotkeys(); // état réel des raccourcis globaux (un autre logiciel a pu les prendre)
   store.onRender(render);
   store.onRender(() => { dropGoneSheet(); }); // fiche dont l'élément a été supprimé ailleurs (synchro, post-it)
