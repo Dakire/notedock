@@ -24,10 +24,14 @@ test('paramètres : catégories au clavier, recherche (Ctrl+F, Échap), rétabli
     assert.equal(await page.locator('#setPanel [data-setting^="taskSort"]').count(), 0);
     // Aperçu en direct + valeurs par défaut indiquées
     assert.equal(await page.locator('#setPanel .spreview').count(), 1);
-    assert.match(await page.locator('#setPanel').innerText(), /Par défaut : Système/);
+    // valeur par défaut et bouton « Rétablir » : seulement pour ce qui a été modifié
+    assert.doesNotMatch(await page.locator('#setPanel').innerText(), /Par défaut : Système/);
+    assert.equal(await page.locator('[data-sreset=appearance]').count(), 0);
+    await page.click('[data-setting="theme:dark"]');
+    await page.locator('#setPanel', { hasText: 'Par défaut : Système' }).waitFor();
+    await page.locator('[data-sreset=appearance]').waitFor();
 
     // Recherche : Ctrl+F dans les paramètres
-    await page.click('[data-setting="theme:dark"]');
     await page.keyboard.press('Control+f');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'setQ');
     await page.keyboard.type('echeance');

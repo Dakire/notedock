@@ -1,6 +1,7 @@
 import { esc } from '../core/util.js';
 import { COLORS, WIDTH } from '../core/schema.js';
-import { CATS, CAT_KEYS, CHOICES, catLabel, defaultLabel, accentLabel, matchSetting, validCat } from '../core/settingsmeta.js';
+import { CATS, CAT_KEYS, CHOICES, catLabel, defaultLabel, accentLabel, matchSetting, validCat, resetPatch } from '../core/settingsmeta.js';
+import { DEFAULT_SETTINGS } from '../core/schema.js';
 import { SHORTCUTS, WHERE_LABELS, HOTKEY_DEFAULTS, HOTKEY_LABELS, hotkeyLabel, keysFor, editableShortcut, displayCombo } from '../core/keys.js';
 import { ico } from './icons.js';
 import { ui } from './ui.js';
@@ -16,14 +17,17 @@ const ctx = {
 export const setContext = patch => Object.assign(ctx, patch);
 
 /* ---------- contrôles ---------- */
+let cur = {}; // réglages affichés (posés par settingsPanelHtml)
+/** « Par défaut : … » n'est indiqué que pour un réglage modifié (moins de bruit, et on voit ce qui a changé). */
+const changed = key => !!key && key in DEFAULT_SETTINGS && key in cur && cur[key] !== DEFAULT_SETTINGS[key];
 const help = (text, key) => {
-  const parts = [text, key ? tr('Par défaut : {valeur}', { valeur: defaultLabel(key) }) : ''].filter(Boolean);
+  const parts = [text, changed(key) ? tr('Par défaut : {valeur}', { valeur: defaultLabel(key) }) : ''].filter(Boolean);
   return parts.length ? `<small class="shelp">${parts.join(' · ')}</small>` : '';
 };
 const seg = (key, items, cur, labelId) =>
   `<div class="segb" role="group" aria-labelledby="${labelId}">${items.map(([v, l]) => `<button data-setting="${key}:${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${tr(l)}</button>`).join('')}</div>`;
 const sw = (key, on, label, hint = '', withDefault = true) =>
-  `<button class="mi" data-toggle="${key}" role="switch" aria-checked="${on}"><span>${label}${hint || withDefault ? `<small>${[hint, withDefault ? tr('Par défaut : {valeur}', { valeur: defaultLabel(key) }) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
+  `<button class="mi" data-toggle="${key}" role="switch" aria-checked="${on}"><span>${label}${hint || (withDefault && changed(key)) ? `<small>${[hint, withDefault && changed(key) ? tr('Par défaut : {valeur}', { valeur: defaultLabel(key) }) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
 
 /** Une ligne de réglage : `search` sert au filtre en direct, `html` est le rendu. */
 const row = (search, html) => ({ search, html });
@@ -123,8 +127,8 @@ function hotkeyRow(s, key) {
   const label = tr(HOTKEY_LABELS[key]);
   return row(`${tr('raccourci global personnaliser')} ${label} ${s[key]}`, `<div class="srow"><div class="slbl" id="l-${key}">${label}</div>
     <div class="row wrap"><button class="btn hkbtn${rec ? ' rec' : ''}" data-hk="${key}" aria-pressed="${rec}" aria-labelledby="l-${key} hk-${key}" aria-describedby="hs-${key}"><span id="hk-${key}">${rec ? tr('Appuyez…') : s[key] ? displayCombo(hotkeyLabel(s[key])).split('+').map(keyCap).join('+') : tr('Désactivé')}</span></button>
-    ${s[key] && !rec ? `<button class="btn" data-hkoff="${key}">${tr('Désactiver')}</button>` : ''}</div>
-    <small class="shelp" id="hs-${key}" role="status">${[status, tr('Par défaut : {valeur}', { valeur: displayCombo(hotkeyLabel(HOTKEY_DEFAULTS[key])) })].filter(Boolean).join(' · ')}</small></div>`);
+    ${s[key] && !rec ? `<button class="btn ghost sm" data-hkoff="${key}">${tr('Désactiver')}</button>` : ''}</div>
+    <small class="shelp" id="hs-${key}" role="status">${[status, s[key] !== HOTKEY_DEFAULTS[key] ? tr('Par défaut : {valeur}', { valeur: displayCombo(hotkeyLabel(HOTKEY_DEFAULTS[key])) }) : ''].filter(Boolean).join(' · ')}</small></div>`);
 }
 
 const keyCap = k => `<kbd>${esc(k)}</kbd>`;
@@ -215,6 +219,7 @@ function sections(st) {
 
 /** Contenu du panneau de droite : la catégorie active, ou les résultats de la recherche (toutes catégories). */
 export function settingsPanelHtml(st) {
+  cur = st.settings;
   const all = sections(st), q = ui.settingsQ || '';
   if (q.trim()) {
     const parts = CATS.map(([id]) => {
@@ -225,7 +230,8 @@ export function settingsPanelHtml(st) {
     return parts || `<div class="empty"><b>${tr('Aucun réglage ne correspond')}</b><span>${tr('Essayez un autre mot (ex. « thème », « largeur », « Keep »).')}</span></div>`;
   }
   const cat = validCat(ui.settingsCat);
-  const reset = CAT_KEYS[cat] ? `<button class="btn" data-sreset="${cat}" title="${tr('Remettre les réglages de cette catégorie à leur valeur par défaut')}">${tr('↺ Rétablir les valeurs par défaut')}</button>` : '';
+  // Bouton discret, et seulement s'il y a quelque chose à rétablir dans la catégorie.
+  const reset = CAT_KEYS[cat] && Object.keys(resetPatch(st.settings, cat)).length ? `<button class="btn ghost sm" data-sreset="${cat}" title="${tr('Remettre les réglages de cette catégorie à leur valeur par défaut')}">${ico('refresh')}${tr('Rétablir')}</button>` : '';
   return `<div class="scat-head"><h3 class="scat-title">${catLabel(cat)}</h3>${reset}</div>${all[cat].map(r => r.html).join('')}`;
 }
 
