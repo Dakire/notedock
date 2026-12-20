@@ -411,14 +411,14 @@ function historySheet(st, n) {
 }
 
 function templatesSheet(st) {
-  const kindIco = k => (k === 'note' ? '📝' : '✅');
+  const kindIco = k => `<span class="tico">${ico(k === 'note' ? 'tpl' : 'checksq')}</span>`;
   const row = (t, own) => `<div class="contact"><span class="cinfo"><b>${kindIco(t.kind)} ${esc(templateName(t))}</b><small>${t.kind === 'note' ? tr('Note') : tr('Tâche')}${own ? ` · ${tr('à vous')}` : ''}</small></span>
-    <button class="btn primary" data-tp="use" data-id="${esc(t.id)}">${tr('Créer')}</button>${own ? `<button class="ib danger" data-tp="del" data-id="${esc(t.id)}" title="${tr('Supprimer ce modèle')}" aria-label="${tr('Supprimer ce modèle')}">${ico('x')}</button>` : ''}</div>`;
+    <button class="btn" data-tp="use" data-id="${esc(t.id)}">${tr('Créer')}</button>${own ? `<button class="ib danger" data-tp="del" data-id="${esc(t.id)}" title="${tr('Supprimer ce modèle')}" aria-label="${tr('Supprimer ce modèle')}">${ico('x')}</button>` : ''}</div>`;
   return `<div class="sheet plain" role="dialog" aria-modal="true" aria-label="${tr('Modèles')}" tabindex="-1"><div class="s-top"><b>${tr('Nouveau depuis un modèle')}</b><span class="grow"></span>
     <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
   ${st.templates.length ? `<div class="lbl">${tr('Mes modèles')}</div>${st.templates.map(t => row(t, true)).join('')}` : ''}
   <div class="lbl">${tr('Intégrés')}</div>${BUILTIN.map(t => row(t, false)).join('')}
-  <p class="note-line">${tr('Astuce : le bouton modèle d’une note ou d’une tâche l’enregistre ici. <code>{{date}}</code> devient la date du jour.')}</p></div>`;
+  <p class="note-line">${tr('Astuce : « Enregistrer comme modèle », dans le menu « ⋯ » d’une note ou d’une tâche, l’ajoute ici. <code>{{date}}</code> devient la date du jour.')}</p></div>`;
 }
 
 function useTemplate(id) {
