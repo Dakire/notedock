@@ -37,8 +37,8 @@ export function updateLine(u = ctx.update) {
     case 'downloading': return tr('Téléchargement de la version {version}… {pct} %', { version: esc(u.version), pct: u.percent ?? 0 });
     case 'ready': return tr('Version {version} prête à être installée', { version: esc(u.version) });
     case 'none': return tr('NoteDock est à jour ✓');
-    case 'error': return `⚠ ${esc(u.message || tr('Échec de la vérification'))}`;
-    case 'disabled': return esc(u.message || tr('Indisponible'));
+    case 'error': return `⚠ ${esc(tr(u.message || 'Échec de la vérification'))}`;
+    case 'disabled': return esc(u.message ? tr(u.message) : tr('Indisponible'));
     default: return tr('Aucune vérification effectuée');
   }
 }

@@ -1,4 +1,5 @@
 'use strict';
+const { t: tr } = require('../i18n');
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -11,7 +12,8 @@ const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/tasks', 'htt
 const TIMEOUT_MS = 30000;
 const b64url = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-const PAGE = (title, msg) => `<!doctype html><meta charset="utf-8"><title>NoteDock</title><body style="font:16px system-ui;margin:12vh auto;max-width:28em;text-align:center"><h2>${title}</h2><p>${msg}</p>`;
+// textes traduits dans la langue de l'interface (titre et message : constantes, sans donnée extérieure)
+const PAGE = (title, msg) => `<!doctype html><meta charset="utf-8"><title>NoteDock</title><body style="font:16px system-ui;margin:12vh auto;max-width:28em;text-align:center"><h2>${tr(title)}</h2><p>${tr(msg)}</p>`;
 
 /**
  * Connexion OAuth « application de bureau » (redirection loopback + PKCE) et jetons Google.

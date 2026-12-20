@@ -1,4 +1,4 @@
-import { now, uid, errMsg as cleanErr } from './core/util.js';
+import { now, uid, errMsg as cleanErr, rawErrMsg } from './core/util.js';
 import { ymd } from './core/dates.js';
 import { parseCapture } from './core/quick.js';
 import { taskVisible } from './core/filters.js';
@@ -313,8 +313,8 @@ async function syncNow() {
     gstate.state = 'ok'; gstate.message = errors.length ? tn(errors.length, '{n} élément en échec, nouvel essai au prochain passage', '{n} éléments en échec, nouvel essai au prochain passage') : '';
     if (errors.length) console.error('Synchro Google :', errors.map(m => String(m).replace(/«[^»]*»/g, '«…»')).join(' | ')); // pas de contenu dans le journal
   } catch (e) {
-    console.error('Synchro Google :', cleanErr(e).replace(/«[^»]*»/g, '«…»'));
-    gstate.state = 'error'; gstate.message = googleErrorText(cleanErr(e));
+    console.error('Synchro Google :', rawErrMsg(e).replace(/«[^»]*»/g, '«…»'));
+    gstate.state = 'error'; gstate.message = googleErrorText(rawErrMsg(e));
     await refreshGoogle(); // jeton révoqué -> l'interface propose de se reconnecter
   } finally { syncing = false; paintGoogleLine(); }
 }

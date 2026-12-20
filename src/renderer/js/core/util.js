@@ -1,4 +1,6 @@
 // Utilitaires purs (sans DOM) : utilisables dans le renderer ET dans les tests Node.
+import { t } from '../i18n/index.js';
+import './maintexts.js'; // messages du processus principal traduits par errMsg (relevé des clés)
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -18,4 +20,6 @@ export function uid() {
 export const now = () => Date.now();
 
 /** Message lisible d'une erreur, sans le préfixe technique ajouté par Electron aux erreurs IPC. */
-export const errMsg = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Message d'une erreur, sans le préfixe ajouté par Electron aux erreurs IPC : tel quel (pour le reconnaître) ou traduit (pour l'afficher). */
+export const rawErrMsg = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+export const errMsg = e => t(rawErrMsg(e));

@@ -65,7 +65,7 @@ export function titleFromText(text) {
 // [[Titre]] : lien vers une note (ouvert par main.js, data-act="open-link"). Le texte brut est découpé AUTOUR des liens
 // avant toute mise en forme : le titre est échappé seul et aucune autre règle ne s'applique à l'intérieur.
 const WIKI = /\[\[([^[\]\n]{1,200})\]\]/g;
-const wlink = t => `<button type="button" class="wlink" data-act="open-link" data-title="${esc(t)}" title="Ouvrir la note « ${esc(t)} »">${esc(t)}</button>`;
+const wlink = ti => `<button type="button" class="wlink" data-act="open-link" data-title="${esc(ti)}" title="${t('Ouvrir la note « {titre} »', { titre: esc(ti) })}">${esc(ti)}</button>`;
 function inline(s) {
   if (!s.includes('[[')) return fmt(s);
   let out = '', last = 0;

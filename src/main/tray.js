@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 
 /**
  * Icône de la zone de notification + menu rapide. `refresh()` met à jour l'état coché du dock et les raccourcis affichés.
@@ -17,19 +18,19 @@ function createTray({ Tray, Menu, nativeImage, iconPath, wm, screen = null, onQu
     // raccourci affiché seulement (déjà enregistré globalement ailleurs)
     const shown = accel => (accel ? { accelerator: accel, registerAccelerator: false } : {});
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Afficher / masquer', click: () => wm.toggle(), ...shown(keys.show) },
+      { label: t('Afficher / masquer'), click: () => wm.toggle(), ...shown(keys.show) },
       { type: 'separator' },
-      { label: 'Nouvelle note', click: () => onQuick('note') },
-      { label: 'Nouvelle tâche', click: () => onQuick('task') },
-      { label: 'Capture rapide', click: () => onQuick(null), ...shown(keys.quick) },
+      { label: t('Nouvelle note'), click: () => onQuick('note') },
+      { label: t('Nouvelle tâche'), click: () => onQuick('task') },
+      { label: t('Capture rapide'), click: () => onQuick(null), ...shown(keys.quick) },
       { type: 'separator' },
-      radio('Docker à gauche', 'left'),
-      radio('Docker à droite', 'right'),
-      radio('Fenêtre flottante', 'float'),
+      radio(t('Docker à gauche'), 'left'),
+      radio(t('Docker à droite'), 'right'),
+      radio(t('Fenêtre flottante'), 'float'),
       // plusieurs écrans seulement (le menu est reconstruit à chaque refresh et à chaque branchement d'écran)
-      ...(screen && screen.getAllDisplays().length > 1 ? [{ label: 'Écran suivant', click: () => wm.nextDisplay() }] : []),
+      ...(screen && screen.getAllDisplays().length > 1 ? [{ label: t('Écran suivant'), click: () => wm.nextDisplay() }] : []),
       { type: 'separator' },
-      { label: 'Quitter NoteDock', click: onQuit }
+      { label: t('Quitter NoteDock'), click: onQuit }
     ]));
   }
   refresh();

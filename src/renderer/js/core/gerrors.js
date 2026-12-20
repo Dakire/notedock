@@ -15,5 +15,5 @@ const RULES = [
 export function googleErrorText(msg) {
   const s = String(msg || '');
   for (const [re, text] of RULES) if (re.test(s)) return t(text);
-  return s || t('Erreur inconnue');
+  return s ? t(s) : t('Erreur inconnue'); // message fixe du processus principal : traduit
 }

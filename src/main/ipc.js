@@ -6,6 +6,7 @@ const { readZip, writeZip } = require('./zip');
 const { validHotkey } = require('./hotkeys');
 const vault = require('./vault');
 const dockGeo = require('./dock');
+const { t: tr } = require('./i18n');
 
 const KEEP_ZIP_MAX = 1024 * 1024 * 1024; // archive Takeout lue en mémoire : au-delà, importer les .json extraits
 const NOTE_COLORS = ['yellow', 'blue', 'green', 'pink', 'purple', 'gray'];
@@ -76,7 +77,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     return attachments.add(name, Buffer.from(bytes));
   });
   handle('attach:pick', async () => {
-    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images et documents', extensions: attachments.ALLOWED }] });
+    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile', 'multiSelections'], filters: [{ name: tr('Images et documents'), extensions: attachments.ALLOWED }] });
     if (r.canceled) return { added: [], errors: [] };
     const added = [], errors = [];
     for (const f of r.filePaths.slice(0, 20)) {
@@ -132,7 +133,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('file:import-keep', async () => {
     const r = await dialog.showOpenDialog(getWindow(), {
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Export Google Keep (Takeout)', extensions: ['zip', 'json'] }]
+      filters: [{ name: tr('Export Google Keep (Takeout)'), extensions: ['zip', 'json'] }]
     });
     if (r.canceled || !r.filePaths.length) return null;
     const texts = [];
@@ -155,7 +156,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
     if (!Array.isArray(ids) || ids.length > EXPORT_IDS_MAX) throw new Error('Liste de pièces jointes invalide');
     const { files, missing } = await attachments.collect(ids);
     const zip = writeZip([{ name: 'data.json', data: Buffer.from(json, 'utf8') }, ...files.map(f => ({ name: `attachments/${f.name}`, data: f.data }))]);
-    const r = await dialog.showSaveDialog(getWindow(), { defaultPath: safeName(name, 'notedock.zip').replace(/(\.zip)?$/i, '.zip'), filters: [{ name: 'Archive ZIP', extensions: ['zip'] }] });
+    const r = await dialog.showSaveDialog(getWindow(), { defaultPath: safeName(name, 'notedock.zip').replace(/(\.zip)?$/i, '.zip'), filters: [{ name: tr('Archive ZIP'), extensions: ['zip'] }] });
     if (r.canceled || !r.filePath) return null;
     await fs.promises.writeFile(r.filePath, zip);
     return { files: files.length, missing };
@@ -169,7 +170,7 @@ function registerIpc({ attachments, Notification, ipcMain, dialog, shell, app, s
   handle('attach:import-kept', () => { importFresh = []; return true; });
   handle('file:import', async () => {
     importFresh = [];
-    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: 'Sauvegarde NoteDock', extensions: ['json', 'zip'] }] });
+    const r = await dialog.showOpenDialog(getWindow(), { properties: ['openFile'], filters: [{ name: tr('Sauvegarde NoteDock'), extensions: ['json', 'zip'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
     const f = r.filePaths[0], { size } = await fs.promises.stat(f);
     if (!/\.zip$/i.test(f)) {

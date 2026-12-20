@@ -6,6 +6,7 @@ const { createStorage } = require('./storage');
 const { createWindowManager } = require('./window');
 const { createStickies } = require('./stickies');
 const { createTray } = require('./tray');
+const i18n = require('./i18n');
 const { createAppBar } = require('./appbar');
 const { loadNative } = require('./appbar-win32');
 const { createGoogleAuth } = require('./google/oauth');
@@ -73,6 +74,10 @@ function boot() {
   });
   let trayCtl = null;
   let autoUpdate = saved.autoUpdate !== false;
+  // langue : celle des réglages ; fichier existant sans langue = français ; profil neuf = langue du système, lue une fois
+  // l'application prête (la page confirme ensuite par settings:sync)
+  const freshProfile = !saved.lang && !(initialLoad && initialLoad.text);
+  i18n.setLang(saved.lang || 'fr');
   const updater = createUpdater({ app, logger, send: s => send('update:status', s), getAutoUpdate: () => autoUpdate });
 
   /* ---- Fermeture : on laisse le renderer écrire ses dernières modifications ---- */
@@ -111,7 +116,10 @@ function boot() {
     Notification,
     ipcMain, dialog, shell, app, storage, wm, updater, logger, rendererDir, openExternal, takeInitialLoad,
     onFlushed: () => { if (flushWaiter) flushWaiter(); else if (flushing) finishFlush(); },
-    onSettingsSync: s => { if (typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); } },
+    onSettingsSync: s => {
+      if (typeof s.autoUpdate === 'boolean') { autoUpdate = s.autoUpdate; updater.reschedule(); }
+      if (typeof s.lang === 'string' && i18n.setLang(s.lang) && trayCtl) trayCtl.refresh(); // menu dans la nouvelle langue
+    },
     onDockChanged: () => { if (trayCtl) trayCtl.refresh(); },
     requestQuit, installUpdate, getWindow: () => wm.win, google, stickies, screen, hotkeys
   });
@@ -128,6 +136,7 @@ function boot() {
     const flushNow = why => { logger.info('écriture demandée :', why); send('app:flush'); };
     for (const ev of ['query-session-end', 'session-end']) win.on(ev, () => flushNow(ev));
     for (const ev of ['suspend', 'lock-screen', 'shutdown']) { try { powerMonitor.on(ev, () => flushNow(ev)); } catch { /* événement absent sur cette plateforme */ } }
+    if (freshProfile) i18n.setLang(i18n.detect([app.getLocale(), ...(app.getPreferredSystemLanguages ? app.getPreferredSystemLanguages() : [])]));
     try { trayCtl = createTray({ Tray, Menu, nativeImage, iconPath, wm, screen, onQuit: requestQuit, onQuick: quick, getHotkeys: () => hotkeys.active() }); } catch (e) { logger.warn('zone de notification indisponible', e); }
     // « Écran suivant » n'apparaît dans le menu qu'avec plusieurs écrans
     for (const ev of ['display-added', 'display-removed']) screen.on(ev, () => { if (trayCtl) trayCtl.refresh(); });
