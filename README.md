@@ -8,7 +8,7 @@ Notes + tâches + projets dans un panneau **dockable** sur le bord de l'écran (
   <img src="docs/images/agenda.png" alt="Vue Agenda des tâches : en retard, aujourd'hui, demain et jours suivants" width="230">
 </p>
 
-**Fonctions** : page unifiée (tâches + notes), **post-it** (glisser une note hors du panneau), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON / `.zip` (avec pièces jointes) / Markdown · restauration d'une sauvegarde automatique · réservation d'espace écran sous Windows (option) · largeur réglable à la poignée du bord intérieur · plusieurs écrans (écran retenu, « Écran suivant ») · mises à jour automatiques · thèmes clair/sombre/système.
+**Fonctions** : page unifiée (tâches + notes), **post-it** (glisser une note hors du panneau), listes à cases, glisser-déposer, Kanban, projets, tags, recherche · bouton « Tout afficher » sur les notes longues · corbeille avec rétention · archivage notes/tâches · tâches récurrentes · modèles · historique des versions · notes chiffrées (mot de passe) · images et pièces jointes · rappels à l'heure avec report · contacts liés aux notes/tâches · rappel quotidien des échéances · synchro **Google Tasks** (tâches), **Google Agenda** (échéances), **Google Drive** (notes en `.md` dans `NoteDock/`) et **Google Contacts** · import **Google Keep** (Takeout) · export JSON / `.zip` (avec pièces jointes) / Markdown · restauration d'une sauvegarde automatique · réservation d'espace écran sous Windows (option) · largeur réglable à la poignée du bord intérieur · plusieurs écrans (écran retenu, « Écran suivant ») · mises à jour automatiques · thèmes clair/sombre/système · **9 langues** (français, anglais, espagnol, allemand, portugais, italien, néerlandais, polonais, russe).
 
 ## Utilisation
 | | |
@@ -36,6 +36,11 @@ Tous les raccourcis ci-dessous, sauf `Entrée` / `Espace` / `Échap`, se modifie
 Saisie rapide des tâches : `Migrer le NAS #stockage !2 @dem` (`#tag`, `!1-3` priorité, `@auj` `@dem` `@+3` `@2026-12-25`).
 Markdown léger : cases `- [ ]` (cochables sur la carte, = sous-tâches ; datables avec `@dem`, `@+3`, `@2026-12-24`), listes `1.`, citations `>`, ```` ``` ```` code, `##` titres, liens.
 Texte enrichi (boutons de la fiche ou raccourcis) : `**gras**`, `*italique*`, `++souligné++`, `~~barré~~`, `==surligné==` (`=={vert}…==` : vert, bleu, rose), `{rouge}couleur{/}` (rouge, orange, vert, bleu, violet, gris). Le texte reste lisible tel quel (Drive, Keep, export Markdown) et la mise en forme s'affiche sur les cartes.
+
+## Langues
+Français, anglais, espagnol, allemand, portugais (Brésil), italien, néerlandais, polonais et russe. Au premier lancement, NoteDock prend la langue du système (anglais si elle n'est pas traduite). Les données créées avant la 0.2.21 restent en français. On change de langue dans *Paramètres → Apparence → Langue*, sans redémarrer.
+Les mots-clés de saisie (`@dem`, `@today`, `@mañana`…) et de recherche (`is:terminée`, `is:done`, `due:heute`…) de toutes les langues sont compris en même temps.
+Les traductions sont automatiques : les corrections sont bienvenues (dictionnaires dans `src/renderer/js/i18n/`, contrôle avec `node scripts/i18n-keys.js`).
 
 ## Fonctions détaillées
 - **Recherche** sans accents, avec opérateurs : `"phrase exacte"`, `-mot`, `tag:x` / `#x`, `is:archivée` · `is:terminée` · `is:ouverte` · `is:épinglée` (et `-is:…`), `due:<7j` · `due:>3j` · `due:auj` · `due:demain` · `due:retard` · `due:aucune` · `due:AAAA-MM-JJ`. `is:archivée` / `is:terminée` / `is:ouverte` passent outre la vue en cours. Mots trouvés surlignés. **Palette** `Ctrl+K` : commandes et ouverture d'une note ou d'une tâche par son titre.
@@ -82,6 +87,7 @@ src/renderer/   UI (modules ES, bundlée par esbuild -> build/renderer)
   js/core/      logique pure, sans DOM : schema (versionné + migrations), markdown, filtres, dates…
   js/store.js   état + sauvegarde fiable (debounce, file d’attente, ré-essais) + annuler/rétablir (core/undo.js)
   js/ui/        vues, fiches, paramètres
+  js/i18n/      traductions : le texte français du code sert de clé (t, tn pour les pluriels) ; src/main/i18n.js pour le processus principal
 test/unit       node:test (core + main) ·  test/e2e : Electron réel via playwright-core
 ```
 Choix : logique métier pure et testée à part ; `main.js` ne fait que de la délégation d'événements ; dépendances runtime : `electron-updater` et `koffi` (liaison Win32 pour la réservation d'espace écran, chargée seulement sous Windows).

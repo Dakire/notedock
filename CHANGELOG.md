@@ -5,6 +5,18 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
+## 0.2.21 (non publiée)
+Application multilingue.
+- **9 langues** : français, anglais, espagnol, allemand, portugais (Brésil), italien, néerlandais, polonais, russe. Choix dans *Paramètres → Apparence → Langue* : le changement est immédiat, sans redémarrage, et s'applique aussi aux post-it et au menu de l'icône de notification.
+- **Langue par défaut** : un profil neuf prend la langue du système (anglais si elle n'est pas traduite). Les données existantes restent en français.
+- **Saisie et recherche** : chaque langue a ses mots-clés (`@today`, `@mañana`, `is:erledigt`, `due:сегодня`…) et les mots français restent toujours compris. Les aides affichées utilisent ceux de la langue choisie.
+- Dates, nombres et pluriels selon la langue (pluriels russes et polonais compris).
+- Traductions automatiques, à faire relire : les corrections sont bienvenues.
+- Messages venus du processus principal (erreurs, état des mises à jour) traduits à l'affichage. Ceux qui contiennent une valeur (extension de fichier, code d'erreur) restent en français.
+- « À propos » indiquait encore « licence MIT » : corrigé en GNU GPL v3.
+- Format des données inchangé (v13) : réglage `lang` facultatif, `fr` quand il manque.
+- Tests : 262 unitaires, 72 e2e. Les tests e2e lancent l'application en français (`--lang=fr-FR`), quelle que soit la langue de la machine.
+
 ## 0.2.20
 Deux corrections.
 - **Mises à jour** : une version déjà téléchargée n'arrête plus la recherche. Si une version plus récente sort pendant que NoteDock reste ouvert, elle est téléchargée et c'est elle que « Redémarrer et installer » installe. Sans réseau, la version prête reste installable.

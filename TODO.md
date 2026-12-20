@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.20. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.21 (non publiée). Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -17,6 +17,15 @@ Dernière mise à jour : 0.2.20. Les cases cochées sont faites ; le reste atten
 - [x] Description et sujets du dépôt GitHub (faits le 20/12/2026 ; à revoir quand l'application sera multilingue : retirer le sujet `french`).
 - [ ] **(à faire par toi, action publique)** Présenter le projet : Reddit (r/selfhosted, r/opensource, r/electronjs), Show HN, communautés francophones.
 - [ ] Citer les chiffres de téléchargement des releases GitHub dans la candidature.
+
+## Multilingue (0.2.21)
+- [x] Interface en 9 langues (FR, EN, ES, DE, PT, IT, NL, PL, RU), langue du système pour un profil neuf, français pour les données existantes.
+- [ ] **Relecture par des locuteurs natifs** : les traductions sont automatiques. Les dictionnaires sont dans `src/renderer/js/i18n/<langue>.js` (et `src/main/i18n.js` pour le menu de l'icône de notification, les boîtes de dialogue et la page Google). Contrôle : `node scripts/i18n-keys.js`.
+- [ ] Portugais : variante brésilienne retenue (la plus répandue). Ajouter `pt-PT` si on le demande.
+- [ ] Messages du processus principal qui contiennent une valeur (extension refusée, code d'erreur, délai Google) : encore en français. Il faudrait des clés avec paramètres côté processus principal.
+- [ ] Gardés en français parce qu'ils font partie du format des données : la syntaxe des couleurs (`{rouge}`, `=={vert}…==`), le nom « Sans titre » des fichiers Drive et le nom « Projet » donné à un projet sans nom par la réparation des données.
+- [ ] README et documentation : versions anglaises.
+- [ ] Après la publication : retirer le sujet `french` du dépôt GitHub et traduire la description.
 
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).
