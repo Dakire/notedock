@@ -5,7 +5,7 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
-## 0.2.21 (non publiée)
+## 0.2.21
 Application multilingue.
 - **9 langues** : français, anglais, espagnol, allemand, portugais (Brésil), italien, néerlandais, polonais, russe. Choix dans *Paramètres → Apparence → Langue* : le changement est immédiat, sans redémarrage, et s'applique aussi aux post-it et au menu de l'icône de notification.
 - **Langue par défaut** : un profil neuf prend la langue du système (anglais si elle n'est pas traduite). Les données existantes restent en français.

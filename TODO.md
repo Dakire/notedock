@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.21 (non publiée). Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.2.21. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
