@@ -40,9 +40,12 @@ test('poignée de largeur : bord intérieur selon le côté, absente en flottant
     // un attribut data-dock hors des boutons de position ferait de chaque clic un « changer de bord »
     assert.equal(await page.locator('[data-dock]').count(), 3);
     await page.click('.tab[data-tab="tasks"]');
+    await page.locator('.tab[data-tab="tasks"][aria-selected=true]').waitFor(); // rendu terminé (CI plus lente)
     const before = await page.locator('#btnView').getAttribute('title');
     await page.click('#btnView');
-    assert.notEqual(await page.locator('#btnView').getAttribute('title'), before, 'le bouton de vue doit agir');
+    // le titre doit changer ; on attend le rendu au lieu de le lire aussitôt (échouait sur la CI)
+    const acted = await page.waitForFunction(b => document.querySelector('#btnView')?.title !== b, before, { timeout: 5000 }).then(() => true, () => false);
+    assert.ok(acted, `le bouton de vue doit agir (titre resté « ${before} »)`);
     await page.click('#dockSeg [data-dock="left"]');
     await page.waitForTimeout(300);
     r = await rect();
