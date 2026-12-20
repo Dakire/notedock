@@ -5,7 +5,7 @@ Règle de versionnement : on incrémente à chaque lot de corrections/fonctionna
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
 
-## 0.2.24 (non publiée)
+## 0.2.24
 Mise en page : Kanban en panneau étroit, palette plus lisible, bouton « + » à menu ; glisser vers un champ de texte.
 - **Kanban dans un panneau étroit** (moins de 540 px de liste) : une seule colonne, en pleine largeur, choisie par des onglets avec compteurs. Une carte lâchée sur un onglet prend ce statut ; un onglet survolé un instant pendant le glisser affiche sa colonne, pour déposer la carte à une place précise. Panneau large : inchangé (colonnes côte à côte).
 - **Palette `Ctrl+K`** : une icône devant chaque ligne (commande, réglage, note, tâche).
