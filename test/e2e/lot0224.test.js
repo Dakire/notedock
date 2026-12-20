@@ -1,6 +1,6 @@
 'use strict';
 // Lot 0.2.24 : Kanban une colonne à la fois en panneau étroit, icônes de la palette, menu du bouton « + »,
-// texte de la carte glissée (accepté par un champ de texte).
+// note lâchée sur un champ de texte : post-it quand même.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -108,38 +108,28 @@ test('bouton « + » : clic inchangé, flèche et clic droit ouvrent le menu (cl
   } finally { await closeApp(app); }
 });
 
-test('carte glissée : son texte voyage avec elle (champ de texte), jamais le contenu d’une note verrouillée', async () => {
+test('note lâchée sur un champ de texte d’une autre application : post-it quand même, aucun texte transmis', async () => {
   const dir = tmpDir();
-  seed(dir, [note('n1', 'Courses', '- [ ] lait\n- [ ] pain', { order: 1 }), note('n2', 'Coffre', 'nd1:AAAA', { locked: true, order: 2 })], [task('t1', 'Appeler Paul', 'todo', 1, 'avant midi')]);
+  seed(dir, [note('n1', 'Courses', '- [ ] lait\n- [ ] pain')]);
   const { app, page } = await launch(dir);
   try {
     await expectCount(page, '.note', 1, 'Courses');
-    // Curseur hors du panneau : sans dépôt accepté, ce serait un post-it.
+    // Curseur hors du panneau, au-dessus d'un champ de texte d'une autre application qui accepte le dépôt (copie).
     await app.evaluate(({ BrowserWindow, screen }) => {
       const b = BrowserWindow.getAllWindows()[0].getBounds(), wa = screen.getDisplayMatching(b).workArea;
       const p = { x: b.x + b.width + 120 <= wa.x + wa.width ? b.x + b.width + 120 : b.x - 200, y: b.y + 200 };
       screen.getCursorScreenPoint = () => p;
     });
-    const textOf = sel => page.evaluate(s => {
-      const dt = new DataTransfer(), card = document.querySelector(s);
-      // effectAllowed n'est modifiable que pendant un vrai glisser : la valeur demandée est relevée au passage.
-      let allowed = null;
-      Object.defineProperty(dt, 'effectAllowed', { configurable: true, get: () => allowed, set: v => { allowed = v; } });
+    const types = await page.evaluate(() => {
+      const dt = new DataTransfer(), card = document.querySelector('.note[data-id=n1]');
       card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
-      const r = { text: dt.getData('text/plain'), allowed };
-      Object.defineProperty(dt, 'dropEffect', { configurable: true, get: () => 'copy', set() {} }); // champ de texte : copie acceptée
+      const t = [...dt.types];
+      // dropEffect n'est modifiable que pendant un vrai glisser : la copie acceptée par le champ est simulée.
+      Object.defineProperty(dt, 'dropEffect', { configurable: true, get: () => 'copy', set() {} });
       card.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
-      return r;
-    }, sel);
-    const n1 = await textOf('.note[data-id=n1]');
-    assert.equal(n1.text, 'Courses\n- [ ] lait\n- [ ] pain');
-    assert.equal(n1.allowed, 'copyMove');
-    assert.equal((await textOf('.note[data-id=n2]')).text, 'Coffre');
-    // Déposée dans un champ de texte (copie acceptée) : pas de post-it.
-    await new Promise(r => setTimeout(r, 400));
-    assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => w.webContents.getURL().endsWith('sticky.html')).length), 0);
-    await page.click('[data-tab=tasks]');
-    await expectCount(page, '.task', 1, 'Appeler Paul');
-    assert.equal((await textOf('.task[data-id=t1]')).text, 'Appeler Paul\navant midi');
+      return t;
+    });
+    assert.deepEqual(types, ['application/x-notedock-card'], 'ni titre ni texte transmis (pas de text/plain)');
+    await waitFor(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(w => w.webContents.getURL().endsWith('sticky.html'))));
   } finally { await closeApp(app); }
 });

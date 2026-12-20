@@ -121,18 +121,6 @@ function hideHint() {
 }
 
 /**
- * Texte glissé : titre puis contenu de chaque note (titre seul pour une note verrouillée : jamais le contenu chiffré),
- * titre puis description de chaque tâche ; éléments séparés par une ligne vide.
- */
-export function dragText(kind, ids, st = store.get()) {
-  const arr = kind === 'note' ? st.notes : st.tasks;
-  return ids.map(id => arr.find(x => x.id === id)).filter(Boolean).map(x => {
-    const body = kind === 'note' ? (x.locked ? '' : x.body) : x.desc;
-    return [x.title, body].map(v => (v || '').trim()).filter(Boolean).join('\n');
-  }).filter(Boolean).join('\n\n');
-}
-
-/**
  * Kanban étroit : un onglet survolé un instant pendant le glisser affiche sa colonne (le rendu est suspendu
  * pendant le glisser : on bascule les classes directement), pour déposer la carte à une place précise.
  */
@@ -223,14 +211,9 @@ export function initReorder() {
     ui.dragging = true;
     card.classList.add('dragging');
     if (drag.ids) $$('#list .sel').forEach(el => el.classList.add('dragging'));
-    e.dataTransfer.effectAllowed = 'copyMove';
-    // Type propre à NoteDock : une autre application (éditeur, navigateur) n'accepte pas ce dépôt, si bien qu'une
-    // carte lâchée hors du panneau termine sans cible (dropEffect « none ») et devient un post-it.
+    e.dataTransfer.effectAllowed = 'move';
+    // Type propre à NoteDock, sans texte : un champ de texte (ici ou dans une autre application) n'y insère rien.
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
-    // Le texte de la carte voyage aussi : un champ de texte (ici ou dans une autre application) l'accepte et l'insère.
-    // Lâchée là où rien n'accepte de texte (bureau, vide), la carte termine toujours sans cible et devient un post-it.
-    const txt = dragText(drag.kind, drag.ids || [drag.id]);
-    if (txt) e.dataTransfer.setData('text/plain', txt);
     dragImage(e, card, drag.ids ? drag.ids.length : 1);
     drag.detachable = drag.kind === 'note' && !drag.ids && stickyReady(drag.id);
     clearTimeout(hintTimer);
@@ -280,10 +263,12 @@ export function initReorder() {
     if (card && !onCard && !col) return; // déposé sur lui-même (ou sur un membre du groupe) : rien ne bouge
     reorder(d.kind, d.ids || d.id, target, after, { status });
   });
-  document.addEventListener('dragend', e => {
+  document.addEventListener('dragend', () => {
     const d = drag;
     endDrag();
-    // Carte note lâchée sans cible : le main n'ouvre le post-it que si le curseur est hors du panneau.
-    if (d && !d.ids && d.kind === 'note' && e.dataTransfer && e.dataTransfer.dropEffect === 'none') detach(d.id, 'drop');
+    // Note lâchée hors du panneau : post-it, même au-dessus d'un champ de texte ou d'une application qui aurait
+    // accepté le dépôt (le résultat du dépôt n'est donc pas consulté). Un dépôt dans NoteDock est déjà traité par
+    // `drop` (drag remis à null) ; le main n'ouvre le post-it que si le curseur est hors du panneau.
+    if (d && !d.ids && d.kind === 'note') detach(d.id, 'drop');
   });
 }
