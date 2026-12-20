@@ -17,7 +17,7 @@ export const MAIN_TEXTS = [
   tk('Archive ZIP invalide'), tk('Archive ZIP64 non prise en charge (importez les fichiers .json)'), tk('Archive ZIP corrompue'),
   tk('Archive ZIP chiffrée non prise en charge'), tk('Trop de fichiers pour une archive'), tk('Nom de fichier invalide dans l’archive'),
   // données et sauvegardes
-  tk('Sauvegarde inconnue'), tk('Sauvegarde introuvable'), tk('Sauvegarde trop volumineuse'), tk('Sauvegarde illisible'),
+  tk('Sauvegarde inconnue'), tk('Sauvegarde introuvable'), tk('Sauvegarde trop volumineuse'), tk('Sauvegarde illisible'), tk('Copie de l’état actuel impossible : restauration annulée'),
   tk('Disque plein : libérez de l’espace'), tk('Fichier de données verrouillé par un autre programme (antivirus ?)'),
   tk('Données invalides (type)'), tk('Données trop volumineuses'), tk('Données invalides (JSON)'),
   // notes chiffrées
