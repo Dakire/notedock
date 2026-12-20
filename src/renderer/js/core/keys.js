@@ -1,3 +1,4 @@
+import { t, tk } from '../i18n/index.js';
 // Raccourcis clavier : UNE seule table, utilisée à la fois pour traiter les touches (main.js) et pour la liste
 // affichée dans les paramètres. Pur (sans DOM) : testable.
 
@@ -7,33 +8,39 @@
  * 'sheet' (fiche ouverte).
  */
 export const SHORTCUTS = [
-  { id: 'toggle', keys: ['Ctrl+Alt+N'], label: 'Afficher / masquer NoteDock', where: 'global' },
-  { id: 'capture', keys: ['Ctrl+Alt+Q'], label: 'Capture rapide', where: 'global' },
-  { id: 'new', keys: ['Ctrl+N'], label: 'Nouvelle note / tâche', where: 'app' },
-  { id: 'search', keys: ['Ctrl+F'], label: 'Rechercher (dans les paramètres : un réglage)', where: 'app' },
-  { id: 'settings', keys: ['Ctrl+,'], label: 'Paramètres', where: 'app' },
-  { id: 'palette', keys: ['Ctrl+K'], label: 'Palette de commandes (actions, notes, tâches)', where: 'app' },
-  { id: 'tab-all', keys: ['Ctrl+1'], label: 'Onglet Tout', where: 'app' },
-  { id: 'tab-notes', keys: ['Ctrl+2'], label: 'Onglet Notes', where: 'app' },
-  { id: 'tab-tasks', keys: ['Ctrl+3'], label: 'Onglet Tâches', where: 'app' },
-  { id: 'undo', keys: ['Ctrl+Z'], label: 'Annuler la dernière action de liste', where: 'app' },
-  { id: 'redo', keys: ['Ctrl+Maj+Z', 'Ctrl+Y'], label: 'Rétablir', where: 'app' },
-  { id: 'open', keys: ['Entrée', 'Espace'], label: 'Ouvrir la carte sélectionnée', where: 'card' },
-  { id: 'move-up', keys: ['Alt+↑'], label: 'Monter la carte', where: 'card' },
-  { id: 'move-down', keys: ['Alt+↓'], label: 'Descendre la carte', where: 'card' },
-  { id: 'archive', keys: ['E'], label: 'Archiver / désarchiver la carte (ou la sélection)', where: 'card' },
-  { id: 'pin', keys: ['P'], label: 'Épingler / désépingler la carte (note ou tâche)', where: 'card' },
-  { id: 'select', keys: ['X'], label: 'Sélectionner / désélectionner la carte (Ctrl+clic, Maj+clic : plage)', where: 'card' },
-  { id: 'close-save', keys: ['Ctrl+Entrée'], label: 'Enregistrer et fermer la fiche', where: 'sheet' },
-  { id: 'preview', keys: ['Ctrl+E'], label: 'Aperçu mis en forme / retour à l’édition du texte', where: 'sheet' },
-  { id: 'fmt-bold', keys: ['Ctrl+B'], label: 'Gras (dans le texte)', where: 'sheet' },
-  { id: 'fmt-italic', keys: ['Ctrl+I'], label: 'Italique (dans le texte)', where: 'sheet' },
-  { id: 'fmt-underline', keys: ['Ctrl+U'], label: 'Souligné (dans le texte)', where: 'sheet' },
-  { id: 'fmt-strike', keys: ['Ctrl+Maj+X'], label: 'Barré (dans le texte)', where: 'sheet' },
-  { id: 'fmt-highlight', keys: ['Ctrl+Maj+H'], label: 'Surligner (dans le texte)', where: 'sheet' },
-  { id: 'close', keys: ['Échap'], label: 'Fermer / effacer la recherche', where: 'app' }
+  { id: 'toggle', keys: ['Ctrl+Alt+N'], label: tk('Afficher / masquer NoteDock'), where: 'global' },
+  { id: 'capture', keys: ['Ctrl+Alt+Q'], label: tk('Capture rapide'), where: 'global' },
+  { id: 'new', keys: ['Ctrl+N'], label: tk('Nouvelle note / tâche'), where: 'app' },
+  { id: 'search', keys: ['Ctrl+F'], label: tk('Rechercher (dans les paramètres : un réglage)'), where: 'app' },
+  { id: 'settings', keys: ['Ctrl+,'], label: tk('Paramètres'), where: 'app' },
+  { id: 'palette', keys: ['Ctrl+K'], label: tk('Palette de commandes (actions, notes, tâches)'), where: 'app' },
+  { id: 'tab-all', keys: ['Ctrl+1'], label: tk('Onglet Tout'), where: 'app' },
+  { id: 'tab-notes', keys: ['Ctrl+2'], label: tk('Onglet Notes'), where: 'app' },
+  { id: 'tab-tasks', keys: ['Ctrl+3'], label: tk('Onglet Tâches'), where: 'app' },
+  { id: 'undo', keys: ['Ctrl+Z'], label: tk('Annuler la dernière action de liste'), where: 'app' },
+  { id: 'redo', keys: ['Ctrl+Maj+Z', 'Ctrl+Y'], label: tk('Rétablir'), where: 'app' },
+  { id: 'open', keys: ['Entrée', 'Espace'], label: tk('Ouvrir la carte sélectionnée'), where: 'card' },
+  { id: 'move-up', keys: ['Alt+↑'], label: tk('Monter la carte'), where: 'card' },
+  { id: 'move-down', keys: ['Alt+↓'], label: tk('Descendre la carte'), where: 'card' },
+  { id: 'archive', keys: ['E'], label: tk('Archiver / désarchiver la carte (ou la sélection)'), where: 'card' },
+  { id: 'pin', keys: ['P'], label: tk('Épingler / désépingler la carte (note ou tâche)'), where: 'card' },
+  { id: 'select', keys: ['X'], label: tk('Sélectionner / désélectionner la carte (Ctrl+clic, Maj+clic : plage)'), where: 'card' },
+  { id: 'close-save', keys: ['Ctrl+Entrée'], label: tk('Enregistrer et fermer la fiche'), where: 'sheet' },
+  { id: 'preview', keys: ['Ctrl+E'], label: tk('Aperçu mis en forme / retour à l’édition du texte'), where: 'sheet' },
+  { id: 'fmt-bold', keys: ['Ctrl+B'], label: tk('Gras (dans le texte)'), where: 'sheet' },
+  { id: 'fmt-italic', keys: ['Ctrl+I'], label: tk('Italique (dans le texte)'), where: 'sheet' },
+  { id: 'fmt-underline', keys: ['Ctrl+U'], label: tk('Souligné (dans le texte)'), where: 'sheet' },
+  { id: 'fmt-strike', keys: ['Ctrl+Maj+X'], label: tk('Barré (dans le texte)'), where: 'sheet' },
+  { id: 'fmt-highlight', keys: ['Ctrl+Maj+H'], label: tk('Surligner (dans le texte)'), where: 'sheet' },
+  { id: 'close', keys: ['Échap'], label: tk('Fermer / effacer la recherche'), where: 'app' }
 ];
-export const WHERE_LABELS = { global: 'Partout (système)', app: 'Dans le panneau', card: 'Sur une carte sélectionnée', sheet: 'Dans une fiche' };
+// Libellés en français (clés) : t(s.label), t(WHERE_LABELS[w]) à l'affichage.
+export const WHERE_LABELS = { global: tk('Partout (système)'), app: tk('Dans le panneau'), card: tk('Sur une carte sélectionnée'), sheet: tk('Dans une fiche') };
+
+// Les combinaisons sont stockées avec les noms français des touches (« Ctrl+Maj+Z », « Entrée ») ; affichage traduit.
+const KEY_WORDS = { Maj: tk('Maj'), Shift: tk('Maj'), 'Entrée': tk('Entrée'), Espace: tk('Espace'), Space: tk('Espace'), 'Échap': tk('Échap') };
+/** Combinaison telle qu'affichée dans la langue choisie : « Ctrl+Maj+Z » -> « Ctrl+Shift+Z » en anglais. */
+export const displayCombo = c => String(c || '').split('+').map(p => (KEY_WORDS[p] ? t(KEY_WORDS[p]) : p)).join('+');
 
 const KEY_NAMES = { 'entrée': 'Enter', espace: ' ', 'échap': 'Escape', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' };
 /** « Ctrl+Maj+Z » -> { ctrl, alt, shift, key } (touche en minuscules). */
@@ -120,10 +127,10 @@ export function comboFromEvent(e, where) {
   else if (ARROWS[e.key]) key = ARROWS[e.key];
   else if (e.key === 'Enter') key = 'Entrée';
   else if (/^[,;.=-]$/.test(e.key || '')) key = e.key;
-  if (!key) return { error: 'Touche non prise en charge : lettre, chiffre, F1 à F12, flèche, Entrée ou , ; . - =' };
+  if (!key) return { error: t('Touche non prise en charge : lettre, chiffre, F1 à F12, flèche, Entrée ou , ; . - =') };
   const combo = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Maj' : '', key].filter(Boolean).join('+');
   if (!validAppCombo(combo, where)) {
-    return { error: where === 'card' ? 'Entrée et les flèches seules sont réservées : ajoutez Ctrl, Alt ou Maj' : 'Ajoutez Ctrl ou Alt (sinon la frappe dans un champ le déclencherait)' };
+    return { error: where === 'card' ? t('Entrée et les flèches seules sont réservées : ajoutez Ctrl, Alt ou Maj') : t('Ajoutez Ctrl ou Alt (sinon la frappe dans un champ le déclencherait)') };
   }
   return { combo };
 }
@@ -135,11 +142,11 @@ const overlaps = (a, b) => a === b || a === 'app' || b === 'app';
  */
 export function shortcutConflict(id, combo, settings = {}) {
   if (!combo) return '';
-  if (RESERVED.includes(combo)) return `${combo} est réservé (copier, coller, fermer…)`;
-  for (const g of Object.keys(HOTKEY_DEFAULTS)) if (settings[g] && hotkeyLabel(settings[g]) === combo) return `Déjà utilisé par le raccourci global « ${HOTKEY_LABELS[g]} »`;
+  if (RESERVED.includes(combo)) return t('{combo} est réservé (copier, coller, fermer…)', { combo: displayCombo(combo) });
+  for (const g of Object.keys(HOTKEY_DEFAULTS)) if (settings[g] && hotkeyLabel(settings[g]) === combo) return t('Déjà utilisé par le raccourci global « {nom} »', { nom: t(HOTKEY_LABELS[g]) });
   const me = shortcutById(id);
   const other = SHORTCUTS.find(s => s.id !== id && s.where !== 'global' && overlaps(s.where, me?.where) && keysFor(s, settings.keymap).includes(combo));
-  return other ? `Déjà utilisé par « ${other.label} »` : '';
+  return other ? t('Déjà utilisé par « {nom} »', { nom: t(other.label) }) : '';
 }
 
 /** Réglage `keymap` nettoyé : identifiants modifiables seulement, combinaisons valides ou '' (désactivé). */
@@ -167,7 +174,7 @@ export function setKeymap(keymap, id, combo) {
 // Même règle que src/main/hotkeys.js (vérifié par un test commun).
 const HOTKEY_RE = /^(Ctrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F[1-9]|F1[0-2]|Space)$/;
 export const HOTKEY_DEFAULTS = Object.freeze({ hotkeyShow: 'Ctrl+Alt+N', hotkeyQuick: 'Ctrl+Alt+Q' });
-export const HOTKEY_LABELS = { hotkeyShow: 'Afficher / masquer NoteDock', hotkeyQuick: 'Capture rapide' };
+export const HOTKEY_LABELS = { hotkeyShow: tk('Afficher / masquer NoteDock'), hotkeyQuick: tk('Capture rapide') };
 
 /** Au moins Ctrl ou Alt ; pour une lettre, un chiffre ou Espace, au moins deux modificateurs. */
 export function validHotkey(h) {
@@ -192,14 +199,14 @@ export function hotkeyFromEvent(e) {
   else if (/^(Digit|Numpad)\d$/.test(code)) key = code.slice(-1);
   else if (/^F([1-9]|1[0-2])$/.test(e.key || '')) key = e.key;
   else if (e.key === ' ' || code === 'Space') key = 'Space';
-  if (!key) return { error: 'Touche non prise en charge : lettre, chiffre, F1 à F12 ou Espace' };
+  if (!key) return { error: t('Touche non prise en charge : lettre, chiffre, F1 à F12 ou Espace') };
   const h = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', key].filter(Boolean).join('+');
-  if (!validHotkey(h)) return { error: 'Ajoutez des touches : au moins deux parmi Ctrl, Alt, Maj (ou Ctrl / Alt avec F1 à F12)' };
+  if (!validHotkey(h)) return { error: t('Ajoutez des touches : au moins deux parmi Ctrl, Alt, Maj (ou Ctrl / Alt avec F1 à F12)') };
   return { hotkey: h };
 }
 
-/** Libellé affiché : « Ctrl+Maj+K », « Ctrl+Alt+Espace », « Désactivé ». */
-export const hotkeyLabel = h => (h ? h.replace('Shift', 'Maj').replace('Space', 'Espace') : 'Désactivé');
+/** Libellé au format des raccourcis du panneau : « Ctrl+Maj+K », « Ctrl+Alt+Espace » ; « Désactivé » (traduit) si vide. Afficher avec displayCombo. */
+export const hotkeyLabel = h => (h ? h.replace('Shift', 'Maj').replace('Space', 'Espace') : t('Désactivé'));
 
 /**
  * Conflit avec l'autre raccourci global ou avec un raccourci du panneau (qui ne marcherait plus dans NoteDock).
@@ -207,7 +214,7 @@ export const hotkeyLabel = h => (h ? h.replace('Shift', 'Maj').replace('Space', 
  */
 export function hotkeyConflict(h, key, settings) {
   if (!h) return '';
-  for (const other of Object.keys(HOTKEY_DEFAULTS)) if (other !== key && settings[other] === h) return `Déjà utilisé par « ${HOTKEY_LABELS[other]} »`;
+  for (const other of Object.keys(HOTKEY_DEFAULTS)) if (other !== key && settings[other] === h) return t('Déjà utilisé par « {nom} »', { nom: t(HOTKEY_LABELS[other]) });
   const same = SHORTCUTS.find(s => s.where !== 'global' && keysFor(s, settings.keymap).some(k => k === hotkeyLabel(h)));
-  return same ? `Déjà utilisé dans NoteDock : « ${same.label} »` : '';
+  return same ? t('Déjà utilisé dans NoteDock : « {nom} »', { nom: t(same.label) }) : '';
 }

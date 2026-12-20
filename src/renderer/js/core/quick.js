@@ -1,9 +1,13 @@
 import { addDays, isYmd, ymd } from './dates.js';
+import { REL_WORDS, relDays } from './keywords.js';
 
 /**
  * Saisie rapide : "Migrer le NAS #stockage !2 @dem"
  *  #tag · !1..!3 (priorité) · @auj · @dem · @+N (jours) · @YYYY-MM-DD
  */
+// @auj, @dem (et leurs équivalents dans les autres langues : core/keywords.js), @+N, @AAAA-MM-JJ.
+const QUICK_DUE = new RegExp(`(^|\\s)@(${REL_WORDS}|\\+\\d{1,3}|\\d{4}-\\d{2}-\\d{2})(?=\\s|$)`, 'giu');
+
 export function parseQuick(input, today = new Date()) {
   let prio = 0;
   let due = null;
@@ -11,9 +15,9 @@ export function parseQuick(input, today = new Date()) {
   const title = String(input)
     .replace(/(^|\s)!([1-3])(?=\s|$)/g, (_m, a, n) => { prio = Number(n); return a; })
     .replace(/(^|\s)#([^\s#]+)/g, (_m, a, t) => { tags.push(t.toLowerCase().slice(0, 40)); return a; })
-    .replace(/(^|\s)@(auj|dem|\+\d{1,3}|\d{4}-\d{2}-\d{2})(?=\s|$)/g, (m, a, d) => {
-      if (d === 'auj') due = ymd(today);
-      else if (d === 'dem') due = ymd(addDays(today, 1));
+    .replace(QUICK_DUE, (m, a, d) => {
+      const rel = relDays(d);
+      if (rel !== null) due = ymd(addDays(today, rel));
       else if (d[0] === '+') due = ymd(addDays(today, Number(d.slice(1))));
       else if (isYmd(d)) due = d;
       else return m; // date invalide : laissée dans le titre

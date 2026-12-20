@@ -1,6 +1,7 @@
 import { uid } from './util.js';
 import { parseTags } from './quick.js';
 import { COLORS } from './schema.js';
+import { t as tr } from '../i18n/index.js'; // « t » désigne souvent une tâche ici
 
 /**
  * Synchronisation bidirectionnelle notes NoteDock <-> fichiers Markdown dans « Mon Drive / NoteDock » (logique pure, `api` injecté).
@@ -121,7 +122,7 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
     let n = byFid.get(f.id);
     if (!n) {
       if (knownNotes.has(f.id)) { // supprimée ici depuis le dernier passage
-        const ok = await safe(`corbeille « ${f.name} »`, async () => { await api.trash(f.id); return true; });
+        const ok = await safe(tr('corbeille « {nom} »', { nom: f.name }), async () => { await api.trash(f.id); return true; });
         if (ok) stats.removedRemote++; else carry.add(f.id);
         continue;
       }
@@ -129,7 +130,7 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
       const twin = nd && W.notes.find(x => !x.fid && x.id === nd && !removeLocal.has(x.id));
       if (twin) { n = twin; n.fid = f.id; byFid.set(f.id, n); } // même note copiée d'un autre appareil : on relie au lieu de dupliquer
       else {
-        const created = await safe(`import « ${f.name} »`, async () => {
+        const created = await safe(tr('import « {nom} »', { nom: f.name }), async () => {
           const nn = { id: uid(), title: '', body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: maxOrder() + 1, created: now, updated: now, locked: false, contact: null, fid: f.id, fname: f.name, fmd5: null, fhash: null };
           await fromFile(f, nn);
           return nn;
@@ -142,10 +143,10 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
     const localChanged = hashLocalNote(n) !== n.fhash;
     const remoteChanged = (f.md5Checksum || null) !== n.fmd5 || f.name !== n.fname;
     if (!localChanged && !remoteChanged) continue;
-    if (localChanged && !remoteChanged) { const ok = await safe(`envoi « ${n.title} »`, async () => { await toFile(n, f); return true; }); if (ok) stats.pushed++; continue; }
-    if (!localChanged) { const ok = await safe(`lecture « ${f.name} »`, async () => { await fromFile(f, n); return true; }); if (ok) stats.pulled++; continue; }
+    if (localChanged && !remoteChanged) { const ok = await safe(tr('envoi « {nom} »', { nom: n.title }), async () => { await toFile(n, f); return true; }); if (ok) stats.pushed++; continue; }
+    if (!localChanged) { const ok = await safe(tr('lecture « {nom} »', { nom: f.name }), async () => { await fromFile(f, n); return true; }); if (ok) stats.pulled++; continue; }
     // modifiée des deux côtés : même contenu final -> rien à faire ; sinon le plus récent gagne
-    await safe(`conflit « ${n.title} »`, async () => {
+    await safe(tr('conflit « {nom} »', { nom: n.title }), async () => {
       const remoteNote = { ...clone(n) }; const before = hashLocalNote(n);
       await fromFile(f, remoteNote);
       if (hashLocalNote(remoteNote) === before) { n.fid = f.id; n.fname = f.name; n.fmd5 = f.md5Checksum || null; n.fhash = before; return; }
@@ -157,7 +158,7 @@ export async function mergeDriveNotes(state, api, { now = Date.now() } = {}) {
 
   for (const n of W.notes) {
     if (n.fid) continue;
-    const meta = await safe(`création « ${n.title} »`, () => api.create(folder.id, { name: fileName(n.title), content: serialize(n), nd: n.id }));
+    const meta = await safe(tr('création « {nom} »', { nom: n.title }), () => api.create(folder.id, { name: fileName(n.title), content: serialize(n), nd: n.id }));
     if (meta && meta.id) { n.fid = meta.id; n.fname = meta.name || fileName(n.title); n.fmd5 = meta.md5Checksum || null; n.fhash = hashLocalNote(n); stats.created++; }
   }
 

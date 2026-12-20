@@ -1,3 +1,4 @@
+import { t, locale } from '../i18n/index.js';
 const pad = n => String(n).padStart(2, '0');
 
 /** Date locale -> 'YYYY-MM-DD'. */
@@ -20,9 +21,9 @@ export function isYmd(s) {
 /** Libellé + classe d'urgence d'une échéance. `today` est injectable pour les tests. */
 export function dueInfo(due, today = new Date()) {
   if (!due) return null;
-  const t = ymd(today);
-  const label = due === t ? 'Aujourd’hui'
-    : due === ymd(addDays(today, 1)) ? 'Demain'
-    : new Date(due + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  return { label, cls: due < t ? 'late' : due === t ? 'today' : '' };
+  const day = ymd(today);
+  const label = due === day ? t('Aujourd’hui')
+    : due === ymd(addDays(today, 1)) ? t('Demain')
+    : new Date(due + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  return { label, cls: due < day ? 'late' : due === day ? 'today' : '' };
 }

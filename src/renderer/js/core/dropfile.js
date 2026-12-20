@@ -1,5 +1,6 @@
 // Fichiers déposés sur le panneau (ou choisis avec « Importer des fichiers… ») : classement et conversion (pur).
 import { LIMITS } from './schema.js';
+import { t, tn } from '../i18n/index.js';
 
 export const DROP_MAX_FILES = 50;
 export const DROP_LIMITS = { text: 5 * 1024 * 1024, json: 64 * 1024 * 1024, zip: 200 * 1024 * 1024 };
@@ -38,12 +39,11 @@ export function noteFromText(name, text) {
 
 /** Résumé lisible d'un dépôt : « 2 notes créées · 5 notes Keep importées (1 déjà présente) · 1 fichier ignoré ». */
 export function dropSummary({ notes = 0, keep = 0, keepSkipped = 0, ignored = 0, truncated = 0 }) {
-  const pl = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
   return [
-    notes ? `${pl(notes, 'note')} créée${notes > 1 ? 's' : ''}` : '',
-    keep ? `${pl(keep, 'note')} Keep importée${keep > 1 ? 's' : ''}` : '',
-    keepSkipped ? `${keepSkipped} déjà présente${keepSkipped > 1 ? 's' : ''}` : '',
-    truncated ? `${pl(truncated, 'note')} tronquée${truncated > 1 ? 's' : ''} (trop longue${truncated > 1 ? 's' : ''})` : '',
-    ignored ? `${pl(ignored, 'fichier')} ignoré${ignored > 1 ? 's' : ''}` : ''
-  ].filter(Boolean).join(' · ') || 'Rien à importer';
+    notes ? tn(notes, '{n} note créée', '{n} notes créées') : '',
+    keep ? tn(keep, '{n} note Keep importée', '{n} notes Keep importées') : '',
+    keepSkipped ? tn(keepSkipped, '{n} déjà présente', '{n} déjà présentes') : '',
+    truncated ? tn(truncated, '{n} note tronquée (trop longue)', '{n} notes tronquées (trop longues)') : '',
+    ignored ? tn(ignored, '{n} fichier ignoré', '{n} fichiers ignorés') : ''
+  ].filter(Boolean).join(' · ') || t('Rien à importer');
 }

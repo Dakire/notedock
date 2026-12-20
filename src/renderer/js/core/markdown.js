@@ -1,5 +1,6 @@
 import { esc } from './util.js';
 import { HL_COLORS, TEXT_COLORS } from './format.js';
+import { t, getLang, locale } from '../i18n/index.js';
 
 // Mini-markdown volontairement limité : cases à cocher, listes, titres, code, liens http(s) et mise en forme
 // (**gras**, *italique*, ++souligné++, ~~barré~~, ==surligné==, =={vert}surligné==, {rouge}couleur{/} : core/format.js).
@@ -81,9 +82,13 @@ const QUOTE = /^> ?(.*)$/;             // > citation
 // Date d'une sous-tâche (« @2026-12-19 », core/subtasks.js) : affichée en court, sans rien de relatif au jour
 // (les cartes sont mises en cache d'un jour à l'autre).
 const SUBDATE = /(^|\s)@(\d{4})-(\d{2})-(\d{2})(?=\s|<|$)/g;
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+let shortFmt = null, shortLang = null;
+const short = (y, mo, d) => {
+  if (shortLang !== getLang()) { shortLang = getLang(); shortFmt = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }); }
+  return shortFmt.format(new Date(Number(y), Number(mo) - 1, Number(d)));
+};
 const subDate = h => (h.includes('@') ? h.replace(SUBDATE, (m, a, y, mo, d) => (Number(mo) >= 1 && Number(mo) <= 12
-  ? `${a}<span class="sdue" title="Échéance : ${d}/${mo}/${y}">📅 ${Number(d)} ${MONTHS[Number(mo) - 1]}</span>` : m)) : h);
+  ? `${a}<span class="sdue" title="${t('Échéance : {date}', { date: `${d}/${mo}/${y}` })}">📅 ${short(y, mo, d)}</span>` : m)) : h);
 
 export function renderBody(text) {
   const out = [];

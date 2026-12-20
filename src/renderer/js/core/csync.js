@@ -1,4 +1,5 @@
 import { addDays, isYmd, ymd } from './dates.js';
+import { t as tr } from '../i18n/index.js'; // « t » désigne souvent une tâche ici
 
 /**
  * Tâches -> Google Agenda (sens unique). Une tâche ouverte, non archivée et avec échéance devient un événement « journée entière »
@@ -27,7 +28,7 @@ export function eventBody(t) {
   const [y, m, d] = t.due.split('-').map(Number);
   const at = eventTime(t), tz = at && zone();
   return {
-    summary: clip(String(t.title ?? '').trim() || '(sans titre)', 200),
+    summary: clip(String(t.title ?? '').trim() || tr('(sans titre)'), 200),
     description: clip(t.desc, 8000),
     ...(at
       ? { start: { dateTime: localIso(at), timeZone: tz }, end: { dateTime: localIso(new Date(at.getTime() + EVENT_MIN * 60000)), timeZone: tz } }
@@ -74,15 +75,15 @@ export async function mergeCalendar(snap, api, { enabled = true } = {}) {
 
   for (const t of tasks) {
     if (wantsEvent(t, enabled)) {
-      if (!t.calId) await safe(`événement « ${t.title} »`, () => create(t));
+      if (!t.calId) await safe(tr('événement « {nom} »', { nom: t.title }), () => create(t));
       else if (t.calHash !== hashEvent(t) && wasTimed(t.calHash) !== !!eventTime(t)) {
         // journée entière <-> heure précise : retiré puis recréé (une modification devrait effacer l'ancien champ)
-        await safe(`événement « ${t.title} »`, async () => {
+        await safe(tr('événement « {nom} »', { nom: t.title }), async () => {
           await drop(t.calId, true); t.calId = null; t.calHash = null;
           await create(t);
         });
       } else if (t.calHash !== hashEvent(t)) {
-        await safe(`événement « ${t.title} »`, async () => {
+        await safe(tr('événement « {nom} »', { nom: t.title }), async () => {
           try { await api.patch(t.calId, eventBody(t)); t.calHash = hashEvent(t); stats.updated++; }
           catch (e) { // supprimé dans Agenda : on le recrée
             if (!GONE.test(String(e && e.message))) throw e;
@@ -92,13 +93,13 @@ export async function mergeCalendar(snap, api, { enabled = true } = {}) {
       }
     } else if (t.calId) {
       const id = t.calId;
-      const ok = await safe(`retrait « ${t.title} »`, () => drop(id, true));
+      const ok = await safe(tr('retrait « {nom} »', { nom: t.title }), () => drop(id, true));
       if (ok) { t.calId = null; t.calHash = null; }
     }
   }
   // Événements dont la tâche a disparu (supprimée, corbeille) : retirés.
   const linked = new Set(tasks.map(t => t.calId).filter(Boolean));
-  for (const id of [...known]) if (!linked.has(id)) await safe('événement orphelin', () => drop(id, true));
+  for (const id of [...known]) if (!linked.has(id)) await safe(tr('événement orphelin'), () => drop(id, true));
 
   return { work: { tasks, cknown: [...known] }, stats };
 }

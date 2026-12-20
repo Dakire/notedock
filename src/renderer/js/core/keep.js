@@ -1,5 +1,6 @@
 import { uid } from './util.js';
 import { COLORS } from './schema.js';
+import { tn } from '../i18n/index.js';
 
 /**
  * Import Google Keep (export Google Takeout : un fichier .json par note).
@@ -25,7 +26,7 @@ export function parseKeepNote(text, now = Date.now()) {
   const links = (Array.isArray(k.annotations) ? k.annotations : []).filter(a => a && typeof a.url === 'string' && /^https?:\/\//i.test(a.url));
   if (links.length) lines.push('', ...links.map(a => `🔗 ${a.title ? `${String(a.title).replace(/[\r\n]+/g, ' ')} — ` : ''}${a.url}`));
   const attachments = Array.isArray(k.attachments) ? k.attachments.length : 0;
-  if (attachments) lines.push('', `📎 ${attachments} pièce${attachments > 1 ? 's jointes' : ' jointe'} (non importée${attachments > 1 ? 's' : ''})`);
+  if (attachments) lines.push('', `📎 ${tn(attachments, '{n} pièce jointe (non importée)', '{n} pièces jointes (non importées)')}`);
   const created = usec(k.createdTimestampUsec, now), updated = usec(k.userEditedTimestampUsec, created);
   const tags = [...new Set((Array.isArray(k.labels) ? k.labels : []).map(l => slug(l && l.name)).filter(Boolean))].slice(0, 20);
   const title = typeof k.title === 'string' ? k.title.slice(0, 300) : '';

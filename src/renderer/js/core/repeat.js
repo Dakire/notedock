@@ -1,4 +1,5 @@
 import { isYmd, ymd } from './dates.js';
+import { tn } from '../i18n/index.js';
 
 /** Récurrence : { every: 'day'|'week'|'month'|'year', n: 1..99 } ou null. */
 export const REPEAT_UNITS = ['day', 'week', 'month', 'year'];
@@ -13,8 +14,11 @@ export function cleanRepeat(r) {
 export const repeatLabel = r => {
   const c = cleanRepeat(r);
   if (!c) return '';
-  const u = REPEAT_LABELS[c.every];
-  return c.n === 1 ? `Chaque ${u}` : `Tous les ${c.n} ${c.every === 'month' ? 'mois' : u + 's'}`;
+  const n = c.n;
+  if (c.every === 'day') return tn(n, 'Chaque jour', 'Tous les {n} jours');
+  if (c.every === 'week') return tn(n, 'Chaque semaine', 'Toutes les {n} semaines');
+  if (c.every === 'month') return tn(n, 'Chaque mois', 'Tous les {n} mois');
+  return tn(n, 'Chaque année', 'Tous les {n} ans');
 };
 
 /** Date suivante (YYYY-MM-DD). Fin de mois : le 31 janvier + 1 mois = 28/29 février (jamais de débordement). */

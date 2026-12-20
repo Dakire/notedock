@@ -4,6 +4,7 @@
 //   - rappels à heure précise en attente (tâches et notes non archivées).
 import { addDays, ymd } from './dates.js';
 import { datedSubtasks } from './subtasks.js';
+import { t, locale } from '../i18n/index.js';
 
 const DAY_FMT = { weekday: 'short', day: 'numeric', month: 'short' };
 
@@ -38,8 +39,8 @@ export function buildAgenda(state, { today = new Date(), days = 7, taskOk = () =
   return [...groups.keys()].sort((a, b) => (a === 'late' ? -1 : b === 'late' ? 1 : a.localeCompare(b))).map(key => ({
     key,
     late: key === 'late',
-    label: key === 'late' ? 'En retard' : key === t0 ? 'Aujourd’hui' : key === tomorrow ? 'Demain'
-      : new Date(`${key}T00:00:00`).toLocaleDateString('fr-FR', DAY_FMT),
+    label: key === 'late' ? t('En retard') : key === t0 ? t('Aujourd’hui') : key === tomorrow ? t('Demain')
+      : new Date(`${key}T00:00:00`).toLocaleDateString(locale(), DAY_FMT),
     items: groups.get(key).sort((a, b) => a.sort.localeCompare(b.sort) || (b.task?.prio || 0) - (a.task?.prio || 0)).map(({ sort: _sort, ...x }) => x)
   }));
 }

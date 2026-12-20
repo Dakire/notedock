@@ -2,17 +2,16 @@
 // Syntaxe : mots (tous requis, sans accents ni casse), "phrase exacte", -mot (exclu), tag:x ou #x, -tag:x,
 // is:archived|done|open|pinned (alias français), due:<7j | >3j | auj | demain | retard | aucune | AAAA-MM-JJ.
 import { addDays, ymd, isYmd } from './dates.js';
+import { IS_WORDS, DUE_WORDS_BY_KIND } from './keywords.js';
+import { t } from '../i18n/index.js';
 
 /** Minuscules sans accents. */
 export const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-const IS = {
-  archived: 'archived', archive: 'archived', archivee: 'archived', archivees: 'archived', archives: 'archived',
-  done: 'done', fait: 'done', faite: 'done', faites: 'done', termine: 'done', terminee: 'done', terminees: 'done',
-  open: 'open', ouvert: 'open', ouverte: 'open', ouvertes: 'open', active: 'open', actives: 'open', afaire: 'open', todo: 'open',
-  pinned: 'pinned', epingle: 'pinned', epinglee: 'pinned', epinglees: 'pinned'
-};
-const DUE_WORDS = { auj: 'today', aujourdhui: 'today', today: 'today', demain: 'tomorrow', tomorrow: 'tomorrow', retard: 'late', overdue: 'late', late: 'late', aucune: 'none', sans: 'none', none: 'none', semaine: '<7', week: '<7' };
+// Valeurs de is: et due: dans toutes les langues (core/keywords.js) : mot replié -> sens.
+const invert = groups => Object.fromEntries(Object.entries(groups).flatMap(([k, words]) => words.map(w => [fold(w), k])));
+const IS = invert(IS_WORDS);
+const DUE_WORDS = invert(DUE_WORDS_BY_KIND);
 
 /** Une échéance : { kind: 'le'|'gt'|'eq'|'late'|'none', days|date }, ou null si le texte n'est pas reconnu. */
 function parseDue(v) {
@@ -22,7 +21,7 @@ function parseDue(v) {
   if (w === 'tomorrow') return { kind: 'eq', days: 1 };
   if (w === 'late') return { kind: 'late' };
   if (w === 'none') return { kind: 'none' };
-  const m = /^(<=?|>=?)(\d{1,3})(j|d|jours?|days?)?$/.exec(s);
+  const m = /^(<=?|>=?)(\d{1,3})(j|d|jours?|days?|t|tage?|dias?|giorni|g|dagen|dni|дн|д)?$/.exec(s);
   if (m) {
     const n = Number(m[2]);
     // « <7j » comme « <=7j » : d'ici 7 jours, retards compris (comme le filtre « 7 jours ») ; « >=7j » : dans 7 jours ou plus
@@ -141,5 +140,5 @@ export function hitRanges(text, words) {
   return merged;
 }
 
-/** Aide affichée sous le champ de recherche (titre) et dans la documentation. */
-export const SEARCH_HELP = 'Mots (sans accents) · "phrase" · -exclu · tag:x ou #x · is:archivée · is:terminée · is:ouverte · is:épinglée · due:<7j · due:auj · due:retard · due:aucune';
+/** Aide affichée sous le champ de recherche (titre) : les mots-clés de la langue choisie. */
+export const searchHelp = () => t('Mots (sans accents) · "phrase" · -exclu · tag:x ou #x · is:archivée · is:terminée · is:ouverte · is:épinglée · due:<7j · due:auj · due:retard · due:aucune');

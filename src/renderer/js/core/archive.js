@@ -1,3 +1,4 @@
+import { tn } from '../i18n/index.js';
 // Archivage / désarchivage (pur, sans DOM) : utilisé par la fiche, le glisser-déposer sur les puces et la touche E.
 
 /**
@@ -17,10 +18,13 @@ export function setArchived(arr, ids, on, at = Date.now()) {
 
 /** Libellés (historique d'annulation et toast) : « Note archivée », « 3 tâches désarchivées »… */
 export function archiveLabels(kind, n, on) {
-  const noun = kind === 'note' ? 'note' : 'tâche';
-  const verb = on ? 'archivée' : 'désarchivée';
-  return {
-    action: `${on ? 'Archiver' : 'Désarchiver'} ${n > 1 ? `${n} ${noun}s` : `la ${noun}`}`,
-    done: n > 1 ? `${n} ${noun}s ${verb}s` : `${noun[0].toUpperCase()}${noun.slice(1)} ${verb}`
-  };
+  // Phrases entières (accords et ordre des mots propres à chaque langue).
+  if (kind === 'note') {
+    return on
+      ? { action: tn(n, 'Archiver la note', 'Archiver {n} notes'), done: tn(n, 'Note archivée', '{n} notes archivées') }
+      : { action: tn(n, 'Désarchiver la note', 'Désarchiver {n} notes'), done: tn(n, 'Note désarchivée', '{n} notes désarchivées') };
+  }
+  return on
+    ? { action: tn(n, 'Archiver la tâche', 'Archiver {n} tâches'), done: tn(n, 'Tâche archivée', '{n} tâches archivées') }
+    : { action: tn(n, 'Désarchiver la tâche', 'Désarchiver {n} tâches'), done: tn(n, 'Tâche désarchivée', '{n} tâches désarchivées') };
 }

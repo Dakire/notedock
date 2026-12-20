@@ -1,4 +1,5 @@
 import { uid } from './util.js';
+import { t as tr } from '../i18n/index.js'; // « t » désigne souvent une tâche ici
 
 /**
  * Synchronisation bidirectionnelle tâches NoteDock <-> Google Tasks (logique pure, `api` injecté).
@@ -59,14 +60,14 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
     if (remoteChanged && list.title && (!localChanged || hashName(list.title) !== hashName(p.name))) {
       p.name = list.title; p.ghash = hashName(list.title); stats.pulled++;
     } else if (localChanged) {
-      const r = await safe(`renommage « ${p.name} »`, () => api.patchList(p.gid, p.name));
+      const r = await safe(tr('renommage « {nom} »', { nom: p.name }), () => api.patchList(p.gid, p.name));
       if (r) { p.ghash = hashName(p.name); stats.pushed++; }
     } else p.ghash = hashName(p.name);
   }
   for (const p of W.projects.filter(x => !x.gid)) {
     const match = remoteLists.find(l => l.id !== def.id && !linked.has(l.id) && !knownProjects.has(l.id) && lc(l.title) === lc(p.name));
     if (match) { p.gid = match.id; p.ghash = hashName(match.title); linked.add(match.id); continue; }
-    const r = await safe(`création de la liste « ${p.name} »`, () => api.insertList(p.name));
+    const r = await safe(tr('création de la liste « {nom} »', { nom: p.name }), () => api.insertList(p.name));
     if (r && r.id) { p.gid = r.id; p.ghash = hashName(p.name); linked.add(r.id); stats.created++; }
   }
   for (const l of remoteLists) {
@@ -82,7 +83,7 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
   for (const t of W.tasks) {
     const want = desiredList(t);
     if (t.gid && want && want !== t.glist) {
-      await safe(`déplacement « ${t.title} »`, async () => { await api.remove(t.glist, t.gid); });
+      await safe(tr('déplacement « {nom} »', { nom: t.title }), async () => { await api.remove(t.glist, t.gid); });
       unlink(t);
     }
   }
@@ -93,7 +94,7 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
   const maxOrder = () => W.tasks.reduce((m, t) => Math.max(m, Number.isFinite(t.order) ? t.order : 0), -1);
   for (const list of remoteLists) {
     if (ignoredProjects.has(list.id)) continue;
-    const remote = await safe(`lecture de « ${list.title} »`, () => api.tasks(list.id));
+    const remote = await safe(tr('lecture de « {nom} »', { nom: list.title }), () => api.tasks(list.id));
     if (!remote) continue; // jamais de suppression sur la foi d'une lecture échouée
     const seen = new Set();
     const projectId = list.id === def.id ? null : (W.projects.find(p => p.gid === list.id)?.id ?? null);
@@ -108,7 +109,7 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
       }
       if (!t) {
         if (knownTasks.has(r.id)) { // supprimée ici depuis le dernier passage
-          const ok = await safe(`suppression « ${r.title} »`, async () => { await api.remove(list.id, r.id); return true; });
+          const ok = await safe(tr('suppression « {nom} »', { nom: r.title }), async () => { await api.remove(list.id, r.id); return true; });
           if (ok) stats.removedRemote++; else carry.add(r.id); // échec : on s'en souvient pour ne pas la réimporter
           continue;
         }
@@ -137,7 +138,7 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
         t.updated = now; t.ghash = hr; t.gupdated = r.updated || null; stats.pulled++;
       };
       const push = async () => {
-        const res = await safe(`envoi « ${t.title} »`, () => api.patch(list.id, t.gid, bodyOf(t)));
+        const res = await safe(tr('envoi « {nom} »', { nom: t.title }), () => api.patch(list.id, t.gid, bodyOf(t)));
         if (res) { t.ghash = hl; t.gupdated = res.updated || r.updated || null; stats.pushed++; }
       };
       if (!localChanged && !remoteChanged) { t.gupdated = r.updated || t.gupdated; continue; }
@@ -160,7 +161,7 @@ export async function mergeGoogleTasks(state, api, { now = Date.now() } = {}) {
     if (t.gid) continue;
     const want = desiredList(t);
     if (!want || ignoredProjects.has(want)) continue;
-    const res = await safe(`création « ${t.title} »`, () => api.insert(want, bodyOf(t)));
+    const res = await safe(tr('création « {nom} »', { nom: t.title }), () => api.insert(want, bodyOf(t)));
     if (res && res.id) { t.gid = res.id; t.glist = want; t.ghash = hashLocal(t); t.gupdated = res.updated || null; stats.created++; }
   }
 

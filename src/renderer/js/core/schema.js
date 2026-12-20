@@ -3,6 +3,7 @@ import { isYmd, ymd } from './dates.js';
 import { cleanRepeat } from './repeat.js';
 import { cleanTemplate } from './templates.js';
 import { HOTKEY_DEFAULTS, validHotkey, cleanKeymap } from './keys.js';
+import { t, LANG_IDS } from '../i18n/index.js';
 
 /**
  * Format de données NoteDock.
@@ -26,6 +27,7 @@ export const LIMITS = { title: 300, text: 100000, tag: 40, tags: 20, name: 80, i
 export const WIDTH = { min: 240, max: 900, def: 400 };
 
 export const DEFAULT_SETTINGS = Object.freeze({
+  lang: 'fr', // langue de l'interface ; absente des fichiers d'avant la 0.2.21 : français (un nouveau profil prend celle du système)
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
   autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false,
@@ -106,6 +108,7 @@ export function sanitizeSettings(raw) {
   const s = isObj(raw) ? raw : {};
   const d = DEFAULT_SETTINGS;
   return {
+    lang: oneOf(s.lang, LANG_IDS, d.lang),
     theme: oneOf(s.theme, THEMES, d.theme),
     accent: oneOf(s.accent, COLORS, d.accent),
     density: oneOf(s.density, DENSITIES, d.density),
@@ -239,19 +242,20 @@ export function loadState(text) {
   return { newer: false, ...sanitize(m.data) };
 }
 
-export function createSeed(today = new Date()) {
-  const t = Date.now(), pid = uid();
+/** Données d'un nouveau profil, dans la langue `lang` (textes traduits par t() : appeler setLang(lang) avant). */
+export function createSeed(today = new Date(), lang = 'fr') {
+  const at = Date.now(), pid = uid();
   return {
-    v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS, stickies: [] },
+    v: SCHEMA_VERSION, settings: { ...DEFAULT_SETTINGS, lang: LANG_IDS.includes(lang) ? lang : 'fr', stickies: [] },
     notes: [{
-      id: uid(), title: 'Bienvenue 👋', color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: ['aide'], remindAt: null, remindFired: false, order: 0, created: t, updated: t, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
-      body: 'NoteDock reste sur le bord de l’écran :\n- **Ctrl+Alt+N** : afficher ou masquer le panneau, depuis n’importe quelle application\n- **Ctrl+K** : chercher une note, une tâche ou une commande\n- **⚙** en haut : position, largeur, thème, raccourcis\n\n## Premiers pas\n- [ ] Écrire une note : champ du bas, puis Entrée (ou Ctrl+N)\n- [ ] Ajouter une tâche : onglet Tâches, puis le champ du bas\n- [ ] Glisser une carte hors du panneau : elle devient un post-it\n- [x] Ouvrir NoteDock\n\nCochez les cases au fil de l’eau, puis supprimez cette note quand vous voulez.'
+      id: uid(), title: t('Bienvenue 👋'), color: 'yellow', pinned: true, archived: false, locked: false, files: [], tags: [t('aide')], remindAt: null, remindFired: false, order: 0, created: at, updated: at, contact: null, fid: null, fname: null, fmd5: null, fhash: null,
+      body: t('NoteDock reste sur le bord de l’écran :\n- **Ctrl+Alt+N** : afficher ou masquer le panneau, depuis n’importe quelle application\n- **Ctrl+K** : chercher une note, une tâche ou une commande\n- **⚙** en haut : position, largeur, thème, raccourcis\n\n## Premiers pas\n- [ ] Écrire une note : champ du bas, puis Entrée (ou Ctrl+N)\n- [ ] Ajouter une tâche : onglet Tâches, puis le champ du bas\n- [ ] Glisser une carte hors du panneau : elle devient un post-it\n- [x] Ouvrir NoteDock\n\nCochez les cases au fil de l’eau, puis supprimez cette note quand vous voulez.')
     }],
-    projects: [{ id: pid, name: 'Personnel', color: 'blue', ...gfields({}) }],
+    projects: [{ id: pid, name: t('Personnel'), color: 'blue', ...gfields({}) }],
     gknown: [], trash: [], templates: [], history: {}, cknown: [],
     tasks: [{
-      id: uid(), title: 'Découvrir NoteDock', desc: '- [ ] Cocher la case ronde pour terminer une tâche\n- [ ] Ouvrir la tâche pour lui donner une échéance ou un rappel',
-      project: pid, status: 'todo', prio: 2, due: ymd(today), tags: ['aide'], order: 0, created: t, updated: t, completedAt: null, contact: null, archived: false, pinned: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
+      id: uid(), title: t('Découvrir NoteDock'), desc: t('- [ ] Cocher la case ronde pour terminer une tâche\n- [ ] Ouvrir la tâche pour lui donner une échéance ou un rappel'),
+      project: pid, status: 'todo', prio: 2, due: ymd(today), tags: [t('aide')], order: 0, created: at, updated: at, completedAt: null, contact: null, archived: false, pinned: false, repeat: null, remindAt: null, remindFired: false, files: [], calId: null, calHash: null, ...gfields({})
     }]
   };
 }

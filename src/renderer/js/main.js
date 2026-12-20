@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js';
 import { now, uid, errMsg as cleanErr } from './core/util.js';
 import { ymd } from './core/dates.js';
 import { parseCapture } from './core/quick.js';
@@ -29,7 +30,7 @@ import { referencedIds, importDone as attachImportDone } from './ui/attach.js';
 import { archiveItems } from './ui/archive.js';
 import { initFileDrop, pickFiles } from './ui/filedrop.js';
 import { initPalette, openPalette, closePalette, paletteOpen, paletteKey } from './ui/palette.js';
-import { SEARCH_HELP } from './core/search.js';
+import { searchHelp } from './core/search.js';
 import { findByTitle, linkNoteTitle } from './core/links.js';
 import { selectClick, toggleCard, clearSelection, hasSelection, selected, bulkClick, bulkTagKey, runBulk } from './ui/selection.js';
 import { pruneHistory } from './core/history.js';
@@ -731,7 +732,7 @@ $('#btnAdd').onclick = () => {
 $('#quick').onkeydown = e => { if (e.key === 'Enter') quickAdd(e.shiftKey); };
 let searchT;
 $('#search').oninput = e => { clearTimeout(searchT); searchT = setTimeout(() => { ui.q = e.target.value.trim(); store.emit(); }, 80); };
-$('#search').title = `Recherche : ${SEARCH_HELP}`;
+$('#search').title = t('Recherche : {aide}', { aide: searchHelp() });
 
 /* ---------- Robustesse ---------- */
 window.addEventListener('error', e => { console.error('Erreur renderer:', e.message, e.filename, e.lineno); toast.show('Erreur inattendue (voir le journal)'); });

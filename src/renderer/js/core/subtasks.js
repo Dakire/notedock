@@ -3,8 +3,9 @@
 // (resolveSubDates), sinon « @dem » glisserait chaque jour.
 import { CHECKBOX } from './markdown.js';
 import { addDays, isYmd, ymd } from './dates.js';
+import { REL_WORDS, relDays } from './keywords.js';
 
-const REL = /(^|\s)@(auj|dem|\+\d{1,3})(?=\s|$)/g;
+const REL = new RegExp(`(^|\\s)@(${REL_WORDS}|\\+\\d{1,3})(?=\\s|$)`, 'giu'); // @auj, @dem (toutes langues : core/keywords.js), @+N
 const ABS = /(^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)/;
 
 /** Remplace @auj / @dem / @+N des lignes à cocher par la date (AAAA-MM-JJ). Le reste du texte est inchangé. */
@@ -13,7 +14,7 @@ export function resolveSubDates(text, today = new Date()) {
   if (!s.includes('@')) return s;
   return s.split('\n').map(ln => {
     if (!CHECKBOX.test(ln)) return ln;
-    return ln.replace(REL, (_m, a, d) => `${a}@${ymd(d === 'auj' ? today : d === 'dem' ? addDays(today, 1) : addDays(today, Number(d.slice(1))))}`);
+    return ln.replace(REL, (_m, a, d) => `${a}@${ymd(addDays(today, relDays(d) ?? Number(d.slice(1))))}`);
   }).join('\n');
 }
 

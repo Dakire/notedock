@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /** Rappels à heure précise (`remindAt` en ms, `remindFired` une fois notifié). */
 const DAY = 86400000, STALE = DAY;
 
@@ -14,8 +15,8 @@ export function dueReminders(tasks, now = Date.now()) {
 
 /** Nom affiché dans la notification (une note verrouillée : son titre seul, jamais son contenu chiffré). */
 export function reminderName(o, kind) {
-  if (kind === 'task') return o.title.trim() || '(sans titre)';
-  return o.title.trim() || (o.locked ? 'Note verrouillée' : o.body.split('\n').find(l => l.trim())?.trim().slice(0, 60)) || '(note sans titre)';
+  if (kind === 'task') return o.title.trim() || t('(sans titre)');
+  return o.title.trim() || (o.locked ? t('Note verrouillée') : o.body.split('\n').find(l => l.trim())?.trim().slice(0, 60)) || t('(note sans titre)');
 }
 
 /**

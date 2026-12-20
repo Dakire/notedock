@@ -1,19 +1,21 @@
 // Structure des paramètres (pure) : catégories, réglages rangés par catégorie, recherche, valeurs par défaut.
 import { DEFAULT_SETTINGS } from './schema.js';
-import { hotkeyLabel } from './keys.js';
+import { hotkeyLabel, displayCombo } from './keys.js';
+import { t, tk } from '../i18n/index.js';
 
 /** [id, libellé] dans l'ordre de la navigation. */
+// Libellés en français (clés de traduction) : passer par catLabel / choiceLabel pour l'affichage.
 export const CATS = [
-  ['general', 'Général'], ['appearance', 'Apparence'], ['window', 'Fenêtre & dock'], ['items', 'Notes & tâches'],
-  ['reminders', 'Rappels'], ['google', 'Google'], ['data', 'Données & sauvegardes'], ['shortcuts', 'Raccourcis'], ['about', 'À propos']
+  ['general', tk('Général')], ['appearance', tk('Apparence')], ['window', tk('Fenêtre & dock')], ['items', tk('Notes & tâches')],
+  ['reminders', tk('Rappels')], ['google', 'Google'], ['data', tk('Données & sauvegardes')], ['shortcuts', tk('Raccourcis')], ['about', tk('À propos')]
 ];
 export const CAT_IDS = CATS.map(c => c[0]);
-export const catLabel = id => (CATS.find(c => c[0] === id) || CATS[0])[1];
+export const catLabel = id => t((CATS.find(c => c[0] === id) || CATS[0])[1]);
 
 /** Réglages remis à leur valeur par défaut par « Rétablir » (les autres catégories n'ont que des actions). */
 export const CAT_KEYS = {
   general: ['openAtLogin', 'autoUpdate'],
-  appearance: ['theme', 'accent', 'density', 'fontSize'],
+  appearance: ['theme', 'accent', 'density', 'fontSize'], // la langue n'est jamais « rétablie »
   window: ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'],
   items: ['taskSort'],
   reminders: ['reminders'],
@@ -23,25 +25,27 @@ export const CAT_KEYS = {
 
 /** Libellés des valeurs (pour « Par défaut : … » et les contrôles segmentés). */
 export const CHOICES = {
-  theme: [['system', 'Système'], ['light', 'Clair'], ['dark', 'Sombre']],
-  density: [['comfortable', 'Confortable'], ['compact', 'Compact']],
-  fontSize: [['sm', 'Petit'], ['md', 'Normal'], ['lg', 'Grand']],
-  dock: [['left', 'Gauche'], ['float', 'Flottante'], ['right', 'Droite']],
-  taskSort: [['manual', 'Manuel (glisser-déposer)'], ['smart', 'Priorité puis échéance']],
-  trashDays: [[0, 'Jamais'], [7, '7 jours'], [30, '30 jours'], [90, '90 jours']]
+  theme: [['system', tk('Système')], ['light', tk('Clair')], ['dark', tk('Sombre')]],
+  density: [['comfortable', tk('Confortable')], ['compact', tk('Compact')]],
+  fontSize: [['sm', tk('Petit')], ['md', tk('Normal')], ['lg', tk('Grand')]],
+  dock: [['left', tk('Gauche')], ['float', tk('Flottante')], ['right', tk('Droite')]],
+  taskSort: [['manual', tk('Manuel (glisser-déposer)')], ['smart', tk('Priorité puis échéance')]],
+  trashDays: [[0, tk('Jamais')], [7, tk('7 jours')], [30, tk('30 jours')], [90, tk('90 jours')]]
 };
-const ACCENTS = { yellow: 'jaune', blue: 'bleu', green: 'vert', pink: 'rose', purple: 'violet', gray: 'gris' };
-export const accentLabel = c => ACCENTS[c] || c;
+/** Choix traduits : [[valeur, libellé]]. */
+export const choices = key => CHOICES[key].map(([v, l]) => [v, t(l)]);
+const ACCENTS = { yellow: tk('jaune'), blue: tk('bleu'), green: tk('vert'), pink: tk('rose'), purple: tk('violet'), gray: tk('gris') };
+export const accentLabel = c => (ACCENTS[c] ? t(ACCENTS[c]) : c);
 
 /** Valeur par défaut lisible d'un réglage. */
 export function defaultLabel(key) {
   const d = DEFAULT_SETTINGS[key];
   if (key === 'accent') return accentLabel(d);
   if (key === 'width') return `${d} px`;
-  if (key.startsWith('hotkey')) return hotkeyLabel(d);
-  if (key === 'keymap') return 'raccourcis d’origine';
-  if (CHOICES[key]) return (CHOICES[key].find(([v]) => v === d) || [d, String(d)])[1];
-  if (typeof d === 'boolean') return d ? 'activé' : 'désactivé';
+  if (key.startsWith('hotkey')) return displayCombo(hotkeyLabel(d));
+  if (key === 'keymap') return t('raccourcis d’origine');
+  if (CHOICES[key]) return t((CHOICES[key].find(([v]) => v === d) || [d, String(d)])[1]);
+  if (typeof d === 'boolean') return d ? t('activé') : t('désactivé');
   return String(d);
 }
 
@@ -61,8 +65,8 @@ export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(
 export function matchSetting(text, q) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const t = norm(text);
-  return words.every(w => t.includes(w));
+  const hay = norm(text);
+  return words.every(w => hay.includes(w));
 }
 
 /** Catégorie valide (mémorisée d'une session à l'autre) ; sinon la première. */
