@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, expectCount, launch, readData, tmpDir, waitFor } = require('./helpers');
+const { closeApp, expectCount, launch, readData, tmpDir, waitFor, sheetAction } = require('./helpers');
 
 const errorsOf = page => { const errs = []; page.on('pageerror', e => errs.push(e.message)); return errs; };
 const stickyPages = app => app.windows().filter(w => w.url().endsWith('sticky.html'));
@@ -91,10 +91,10 @@ test('post-it : archiver la note ferme son post-it', async () => {
   try {
     await page.fill('#quick', 'n: À archiver'); await page.press('#quick', 'Enter');
     await page.locator('.note', { hasText: 'À archiver' }).click();
-    await page.click('.sheet [data-sa=sticky]');
+    await sheetAction(page, 'sticky');
     await waitFor(() => stickyPages(app).length === 1);
     await page.locator('.note', { hasText: 'À archiver' }).click();
-    await page.click('.sheet [data-sa=archive]');
+    await sheetAction(page, 'archive');
     await waitFor(() => stickyPages(app).length === 0);
     await waitFor(() => { try { const d = readData(dir); return d.settings.stickies.length === 0 && d.notes.find(n => n.title === 'À archiver').archived; } catch { return false; } });
   } finally { await closeApp(app); }

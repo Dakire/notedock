@@ -46,4 +46,15 @@ const count = (page, sel, text) => (text ? page.locator(sel, { hasText: text }) 
 /** Attend qu'un sélecteur ait exactement n occurrences (le rendu est groupé sur requestAnimationFrame). */
 const expectCount = (page, sel, n, text) => waitFor(async () => (await count(page, sel, text)) === n);
 
-module.exports = { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root };
+/** Action du menu « ⋯ » de la fiche ouverte (le menu est ouvert s'il ne l'est pas). */
+async function sheetAction(page, act) {
+  const b = page.locator(`#sheet .s-menu [data-sa="${act}"]`);
+  if (!(await b.isVisible())) await page.click('#sheet [data-sa=more]');
+  await b.click();
+}
+/** Panneau d'une propriété de la fiche (échéance, rappel, contact…) : ouvert par sa puce s'il ne l'est pas. */
+async function openProp(page, id) {
+  if (!(await page.locator(`#sheet [data-panel="${id}"]`).isVisible())) await page.click(`#sheet [data-panel-open="${id}"]`);
+}
+
+module.exports = { sheetAction, openProp, closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root };

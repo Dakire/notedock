@@ -2,7 +2,7 @@
 // 0.2.2 — annuler / rétablir à plusieurs niveaux (Electron réel).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { closeApp, expectCount, launch, readData, tmpDir, waitFor } = require('./helpers');
+const { closeApp, expectCount, launch, readData, tmpDir, waitFor, sheetAction } = require('./helpers');
 
 test('Ctrl+Z / Ctrl+Maj+Z : plusieurs niveaux (corbeille puis tâche terminée), persistés ; Ctrl+Z dans un champ = texte', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
@@ -11,7 +11,7 @@ test('Ctrl+Z / Ctrl+Maj+Z : plusieurs niveaux (corbeille puis tâche terminée),
     await expectCount(page, '.note', 1, 'Alpha');
     // 1) Alpha à la corbeille
     await page.locator('.note', { hasText: 'Alpha' }).click();
-    await page.click('.sheet [data-sa=del]');
+    await sheetAction(page, 'del');
     await expectCount(page, '.note', 0, 'Alpha');
     // 2) la tâche d'exemple terminée
     const task = page.locator('.task').first();

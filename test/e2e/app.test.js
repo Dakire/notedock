@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root } = require('./helpers');
+const { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root, sheetAction, openProp } = require('./helpers');
 
 // Sous Windows à mise à l'échelle fractionnaire (125 %, 175 %…), getBounds() d'une fenêtre sans cadre peut différer de 1 à 2 px.
 const near = (a, b) => Math.abs(a - b) <= 3;
@@ -139,7 +139,7 @@ test('parcours complet : tâche, projet, kanban, suppression + annulation', asyn
     });
     await expectCount(page, '.col[data-col=done] .task', 1, 'Proxmox');
     await page.locator('.task', { hasText: 'Proxmox' }).click();
-    await page.click('[data-sa=del]');
+    await sheetAction(page, 'del');
     await expectCount(page, '.task', 0, 'Proxmox');
     await page.click('[data-sa=undo]');
     await expectCount(page, '.task', 1, 'Proxmox');
@@ -263,6 +263,7 @@ test('contacts : lier un client à une tâche (saisie libre sans Google), badge,
     await page.click('[data-tab=tasks]');
     await page.fill('#quick', 'Envoyer le devis'); await page.press('#quick', 'Enter');
     await page.locator('.task', { hasText: 'Envoyer le devis' }).click();
+    await openProp(page, 'contact');
     await page.click('[data-c=pick]');
     await page.fill('#cQ', 'Dupont SARL');
     await page.click('[data-c=manual]'); // pas de compte Google : option de saisie libre
@@ -274,7 +275,9 @@ test('contacts : lier un client à une tâche (saisie libre sans Google), badge,
     await expectCount(page, '.task', 1);
     await page.fill('#search', '');
     await page.locator('.task', { hasText: 'Envoyer le devis' }).click();
+    await openProp(page, 'contact');
     await page.click('[data-c=unlink]');
+    await openProp(page, 'contact');
     await page.locator('[data-c=pick]').waitFor();
   } finally { await closeApp(app); }
 });
@@ -307,6 +310,7 @@ test('corbeille, archivage et récurrence des tâches', async () => {
     await page.fill('#quick', 'Sauvegarde hebdo @auj'); await page.press('#quick', 'Enter');
     const card = () => page.locator('.task', { hasText: 'Sauvegarde hebdo' });
     await card().click();
+    await openProp(page, 'repeat');
     await page.click('[data-rep=week]');
     await page.click('.sheet [data-sa=close]');
     // terminer = reconduire : la tâche reste à faire, échéance repoussée
@@ -314,12 +318,12 @@ test('corbeille, archivage et récurrence des tâches', async () => {
     await page.locator('#toast', { hasText: 'reconduite' }).waitFor();
     await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Sauvegarde hebdo'); return t && t.status === 'todo' && t.repeat && t.repeat.every === 'week' && t.due > new Date().toISOString().slice(0, 10); });
     // archiver : disparaît des actives, visible dans « Archivées »
-    await card().click(); await page.click('[data-sa=archive]');
+    await card().click(); await sheetAction(page, 'archive');
     await expectCount(page, '.task', 0, 'Sauvegarde hebdo');
     await page.click('[data-act=smart][data-v=archived]');
     await expectCount(page, '.task', 1, 'Sauvegarde hebdo');
     // supprimer -> corbeille -> restaurer
-    await card().click(); await page.click('[data-sa=del]');
+    await card().click(); await sheetAction(page, 'del');
     await waitFor(async () => readData(dir).trash.length === 1 && readData(dir).tasks.every(x => x.title !== 'Sauvegarde hebdo'));
     await page.click('#btnSettings'); await page.click('[data-scat=data]'); await page.click('[data-sa2=open-trash]');
     await page.locator('.contact', { hasText: 'Sauvegarde hebdo' }).locator('[data-tr=restore]').click();
@@ -337,7 +341,7 @@ test('modèles (intégré + perso) et rappel à heure précise avec report', asy
     assert.match(await page.inputValue('.sheet .s-title'), /^Réunion \d{2}\/\d{2}\/\d{4}$/);
     assert.match(await page.inputValue('.sheet .s-body'), /## Décisions/);
     // enregistrer comme modèle perso
-    await page.click('.sheet [data-sa=tpl]');
+    await sheetAction(page, 'tpl');
     await waitFor(async () => readData(dir).templates.length === 1);
     await page.click('.sheet [data-sa=close]');
     // tâche + rappel dans le passé proche -> notification + report
@@ -345,6 +349,7 @@ test('modèles (intégré + perso) et rappel à heure précise avec report', asy
     await page.fill('#quick', 'Appeler le client'); await page.press('#quick', 'Enter');
     await page.locator('.task', { hasText: 'Appeler le client' }).click();
     await page.evaluate(() => {});
+    await openProp(page, 'remind');
     await page.fill('#sRemind', new Date(Date.now() - 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
     await page.dispatchEvent('#sRemind', 'change');
     await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Appeler le client'); return t && Number.isFinite(t.remindAt) && t.remindFired === false; });
@@ -365,7 +370,7 @@ test('historique : version conservée à la fermeture, restauration réversible'
     await page.click('.sheet [data-sa=close]');
     await page.locator('.note', { hasText: 'Plan serveur' }).click();
     await page.fill('.sheet .s-body', 'version B');
-    await page.click('.sheet [data-sa=hist]');
+    await sheetAction(page, 'hist');
     await page.locator('.contact', { hasText: 'version A' }).locator('[data-hv]').click();
     await page.locator('.sheet .s-body').waitFor();
     assert.equal(await page.inputValue('.sheet .s-body'), 'version A');
@@ -380,7 +385,7 @@ test('note verrouillée : chiffrée sur disque, mauvais mot de passe refusé, d�
     await page.fill('#quick', 'Coffre'); await page.press('#quick', 'Enter');
     await page.locator('.note', { hasText: 'Coffre' }).click();
     await page.fill('.sheet .s-body', 'code du portail 4812');
-    await page.click('.sheet [data-sa=lock]');
+    await sheetAction(page, 'lock');
     await page.fill('#vPw', 'court'); await page.fill('#vPw2', 'court'); await page.click('[data-sa=lock-go]');
     await page.locator('#vErr', { hasText: '8 caractères' }).waitFor();
     await page.fill('#vPw', 'mot de passe solide'); await page.fill('#vPw2', 'mot de passe solide'); await page.click('[data-sa=lock-go]');
@@ -400,7 +405,7 @@ test('note verrouillée : chiffrée sur disque, mauvais mot de passe refusé, d�
     await page.fill('#vPw', 'mot de passe solide'); await page.click('[data-sa=unlock-go]');
     assert.equal(await page.inputValue('.sheet .s-body'), 'code du portail 9999'); // la modification a bien été rechiffrée
     page.once('dialog', d => d.accept());
-    await page.click('.sheet [data-sa=unlock-perm]');
+    await sheetAction(page, 'unlock-perm');
     await waitFor(async () => { const n = readData(dir).notes.find(x => x.title === 'Coffre'); return n && !n.locked && n.body === 'code du portail 9999'; });
   } finally { await closeApp(app); }
 });
@@ -429,7 +434,7 @@ test('pièces jointes : dépôt d’une image, vignette, type interdit refusé, 
     await page.locator('.note', { hasText: '📎 1' }).waitFor();
     // une note avec pièce jointe ne peut pas être chiffrée
     await page.locator('.note', { hasText: 'Schéma réseau' }).click();
-    await page.click('.sheet [data-sa=lock]');
+    await sheetAction(page, 'lock');
     await page.fill('#vPw', 'mot de passe solide'); await page.fill('#vPw2', 'mot de passe solide'); await page.click('[data-sa=lock-go]');
     await page.locator('#vErr', { hasText: 'pièces jointes' }).waitFor();
     await page.click('[data-sa=lock-cancel]');
@@ -516,19 +521,19 @@ test('post-it : bouton de la fiche ; carte lâchée DANS le panneau = rien ; not
     assert.equal(stickyPages(app).length, 0);
 
     await page.locator('.note', { hasText: 'Mémo bureau' }).click();
-    await page.click('.sheet [data-sa=sticky]');
+    await sheetAction(page, 'sticky');
     const sp = await waitSticky(app);
     await waitFor(async () => (await sp.inputValue('#title')) === 'Mémo bureau');
     assert.equal(await page.locator('#sheet').isHidden(), true);
     // Une seconde demande ne crée pas de seconde fenêtre.
     await page.locator('.note', { hasText: 'Mémo bureau' }).click();
-    await page.click('.sheet [data-sa=sticky]');
+    await sheetAction(page, 'sticky');
     await new Promise(res => setTimeout(res, 400));
     assert.equal(stickyPages(app).length, 1);
 
     // Note mise à la corbeille : son post-it se ferme.
     await page.locator('.note', { hasText: 'Mémo bureau' }).click();
-    await page.click('.sheet [data-sa=del]');
+    await sheetAction(page, 'del');
     await waitFor(() => stickyPages(app).length === 0);
     await waitFor(() => { try { return readData(dir).settings.stickies.length === 0; } catch { return false; } });
   } finally { await closeApp(app); }

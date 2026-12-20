@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vault = require('../../src/main/vault');
-const { closeApp, launch, readData, tmpDir } = require('./helpers');
+const { closeApp, launch, readData, tmpDir, sheetAction } = require('./helpers');
 
 async function unlock(page, pw) {
   await page.click('#list .note[data-id="v1"]');
@@ -24,7 +24,7 @@ test('mot de passe : erreurs (actuel faux, confirmation, identique), puis change
     await unlock(page, 'ancien-mdp');
     await page.locator('#sheet .s-body').waitFor();
     await page.locator('#sheet .s-body').fill('Code : 5678'); // modification en attente : enregistrée avant le changement
-    await page.click('[data-sa="repw"]');
+    await sheetAction(page, 'repw');
     await page.locator('#vPw3').waitFor();
     const err = () => page.locator('#vErr').textContent();
     await page.fill('#vPw', 'faux-mdp'); await page.fill('#vPw2', 'nouveau-mdp'); await page.fill('#vPw3', 'nouveau-mdp');
@@ -51,7 +51,7 @@ test('mot de passe : erreurs (actuel faux, confirmation, identique), puis change
     await assert.rejects(vault.decrypt('ancien-mdp', blob), /incorrect/);
     assert.ok(!fs.readFileSync(path.join(dir, 'data.json'), 'utf8').includes('5678'), 'rien en clair sur le disque');
     // reverrouiller, l'ancien mot de passe est refusé, le nouveau ouvre
-    await page.click('[data-sa="relock"]');
+    await sheetAction(page, 'relock');
     await unlock(page, 'ancien-mdp');
     await page.locator('#vErr', { hasText: 'Mot de passe incorrect' }).waitFor();
     await page.locator('#vPw').fill('nouveau-mdp');
@@ -59,7 +59,7 @@ test('mot de passe : erreurs (actuel faux, confirmation, identique), puis change
     await page.locator('#sheet .s-body').waitFor();
     assert.equal(await page.locator('#sheet .s-body').inputValue(), 'Code : 5678');
     // Annuler ramène à la note sans rien changer
-    await page.click('[data-sa="repw"]');
+    await sheetAction(page, 'repw');
     await page.click('[data-sa="repw-cancel"]');
     await page.locator('#sheet .s-body').waitFor();
     assert.equal(readData(dir).notes[0].body, blob);

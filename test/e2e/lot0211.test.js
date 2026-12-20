@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, launch, readData, tmpDir, waitFor } = require('./helpers');
+const { closeApp, launch, readData, tmpDir, waitFor, openProp } = require('./helpers');
 
 const note = (id, title, extra = {}) => ({ id, title, body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: 0, created: 1, updated: 1, ...extra });
 
@@ -14,19 +14,27 @@ test('note : rappel « +1 h » dans la fiche, badge sur la carte, ✕ le retire'
   const { app, page } = await launch(dir);
   try {
     await page.click('#list .note[data-id="n1"]');
+    await openProp(page, 'remind');
     await page.locator('#sheet #sRemind').waitFor();
     const t0 = Date.now();
     await page.click('#sheet [data-rem="1h"]');
     await waitFor(() => { const n = readData(dir).notes[0]; return n.remindAt && Math.abs(n.remindAt - t0 - 3600000) < 120000; });
     assert.ok(readData(dir).v >= 11); // migrée (v11 ou plus récente)
     assert.notEqual(await page.locator('#sRemind').inputValue(), '');
-    await page.keyboard.press('Escape');
+    await page.locator('#sheet [data-panel-open="remind"].set').waitFor(); // la puce montre le rappel
+    await page.keyboard.press('Escape'); // focus dans le panneau : Échap le referme d'abord
+    assert.ok(await page.locator('#sheet [data-panel="remind"]').isHidden());
+    assert.ok(await page.locator('#sheet .sheet').isVisible());
+    await page.keyboard.press('Escape'); // puis ferme la fiche
     await page.locator('#list .note[data-id="n1"] .badge', { hasText: '⏰' }).waitFor();
     await page.click('#list .note[data-id="n1"]');
+    await openProp(page, 'remind');
     await page.click('#sheet [data-rem="x"]');
     await waitFor(() => readData(dir).notes[0].remindAt === null);
     assert.equal(await page.locator('#sRemind').inputValue(), '');
-    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#sheet [data-panel-open="remind"].set').count(), 0); // puce revenue à « Rappel »
+    await page.keyboard.press('Escape'); // referme le panneau
+    await page.keyboard.press('Escape'); // puis la fiche
     await page.locator('#sheet').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#list .note[data-id="n1"] .badge', { hasText: '⏰' }).count(), 0);
   } finally { await closeApp(app); }
