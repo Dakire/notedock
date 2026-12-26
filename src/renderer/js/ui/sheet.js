@@ -275,10 +275,15 @@ async function repwGo() {
   }
 }
 async function unlockGo() {
-  const s = ui.sheet, n = getNote(s.id), pw = $('#vPw').value;
+  const s = ui.sheet, pw = $('#vPw').value;
   if (!pw) return;
-  try { const plain = await window.api.vault.decrypt(pw, n.body); s.pw = pw; s.plain = plain; s.dirty = false; renderSheet(); }
-  catch (e) { vaultErr(cleanErr(e)); $('#vPw').select(); }
+  try {
+    await pendingVault; // note rouverte aussitôt fermée : sans attendre, l'ancien texte s'afficherait et écraserait la modification
+    const n = getNote(s.id);
+    if (!n || ui.sheet !== s) return;
+    const plain = await window.api.vault.decrypt(pw, n.body);
+    s.pw = pw; s.plain = plain; s.dirty = false; renderSheet();
+  } catch (e) { vaultErr(cleanErr(e)); $('#vPw')?.select(); }
 }
 
 /** Rappel à une heure précise (notes et tâches) : champ date-heure + raccourcis. */

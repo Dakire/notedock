@@ -255,3 +255,28 @@ test('lot030 barre du haut : recherche repliée, menu « ⋯ » ; agenda : repor
     assert.deepEqual(errors, []);
   } finally { await closeApp(app); }
 });
+
+test('lot030 note verrouillée rouverte aussitôt fermée : le chiffrement en cours est attendu, la modification est là', async () => {
+  const { app, page, get, errors } = await start({ notes: [note('n', 1, { title: 'Coffre', body: 'ancien texte' })] });
+  try {
+    await page.click('[data-tab=notes]');
+    await page.click('.note[data-id=n] h3');
+    await page.click('#sheet [data-sa=more]'); await page.click('#sheet .s-menu [data-sa=lock]');
+    await page.fill('#vPw', 'mot de passe solide'); await page.fill('#vPw2', 'mot de passe solide'); await page.click('[data-sa=lock-go]');
+    await waitFor(() => get('notes', 'n').locked);
+    await page.click('.note[data-id=n] h3');
+    await page.fill('#vPw', 'mot de passe solide'); await page.click('[data-sa=unlock-go]');
+    await page.locator('#sheet .s-body').waitFor();
+    await page.fill('#sheet .s-body', 'nouveau texte');
+    // Fermer, rouvrir et déverrouiller dans la même foulée : le chiffrement ne peut pas être terminé.
+    await page.evaluate(() => {
+      document.querySelector('#sheet .s-head [data-sa=close]').click();
+      document.querySelector('.note[data-id=n] h3').click();
+      document.querySelector('#vPw').value = 'mot de passe solide';
+      document.querySelector('[data-sa=unlock-go]').click();
+    });
+    await page.locator('#sheet .s-body').waitFor();
+    assert.equal(await page.inputValue('#sheet .s-body'), 'nouveau texte');
+    assert.deepEqual(errors, []);
+  } finally { await closeApp(app); }
+});
