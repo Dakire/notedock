@@ -11,29 +11,32 @@
 <body>
 <div id="app">
   <header id="bar">
-    <div class="brand"><span class="logo"></span>NoteDock</div>
+    <span class="logo" aria-hidden="true"></span>
+    <nav id="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" data-act="tab" data-tab="all" data-i18n>Tout</button>
+      <button class="tab" role="tab" data-act="tab" data-tab="notes" data-i18n>Notes <i id="cNotes"></i></button>
+      <button class="tab" role="tab" data-act="tab" data-tab="tasks" data-i18n>Tâches <i id="cTasks"></i></button>
+    </nav>
     <div class="grow"></div>
+    <button class="ib" id="btnSearch" title="Rechercher" aria-expanded="false" aria-controls="searchrow"></button>
+    <button class="ib" id="btnPanel" title="Menu du panneau" aria-expanded="false" aria-controls="panelMenu"></button>
+    <button class="ib" id="btnHide" title="Masquer dans la zone de notification (Ctrl+Alt+N pour rouvrir)"></button>
+  </header>
+  <div id="panelMenu" class="menu" role="group" aria-label="Menu du panneau" hidden>
     <div class="seg" id="dockSeg" role="group" aria-label="Position du panneau">
       <button class="ib" data-dock="left" title="Docker à gauche"></button>
       <button class="ib" data-dock="float" title="Fenêtre flottante"></button>
       <button class="ib" data-dock="right" title="Docker à droite"></button>
     </div>
-    <button class="ib" id="btnPin" title="Toujours au premier plan"></button>
-    <button class="ib" id="btnSettings" title="Paramètres (Ctrl+,)"></button>
-    <button class="ib" id="btnHide" title="Masquer dans la zone de notification (Ctrl+Alt+N pour rouvrir)"></button>
-  </header>
+    <button class="mitem" id="btnPin" aria-pressed="false"><span class="ml" data-i18n>Toujours au premier plan</span></button>
+    <button class="mitem sep" id="menuTpl"><span class="ml" data-i18n>Modèles</span></button>
+    <button class="mitem" id="menuTrash"><span class="ml" data-i18n>Corbeille</span></button>
+    <button class="mitem sep" id="btnSettings"><span class="ml" data-i18n>Paramètres</span></button>
+  </div>
 
   <div id="banner" class="banner" role="alert" hidden></div>
 
-  <nav id="tabs" role="tablist" aria-label="Sections">
-    <button class="tab" role="tab" data-act="tab" data-tab="all" data-i18n>Tout</button>
-    <button class="tab" role="tab" data-act="tab" data-tab="notes" data-i18n>Notes <i id="cNotes"></i></button>
-    <button class="tab" role="tab" data-act="tab" data-tab="tasks" data-i18n>Tâches <i id="cTasks"></i></button>
-    <div class="grow"></div>
-    <button class="ib" id="btnView" data-act="view" hidden></button>
-  </nav>
-
-  <div class="searchrow"><span class="sicon"></span><input id="search" type="search" placeholder="Rechercher…  (Ctrl+F)" autocomplete="off" aria-label="Rechercher"></div>
+  <div class="searchrow" id="searchrow" hidden><span class="sicon"></span><input id="search" type="search" placeholder="Rechercher…  (Ctrl+F)" autocomplete="off" aria-label="Rechercher"></div>
   <div id="filters"></div>
   <main id="list" aria-live="polite"></main>
 

@@ -12,10 +12,12 @@ import { $, $$, labelize } from './ui/dom.js';
 import { ico } from './ui/icons.js';
 import { initAddMenu } from './ui/addmenu.js';
 import { ui } from './ui/ui.js';
-import { render, NEXT_VIEW } from './ui/views.js';
+import { render } from './ui/views.js';
+import { initCtx, openCtx } from './ui/ctxmenu.js';
+import { markDone } from './ui/anim.js';
 import { initReorder, moveByKeyboard } from './ui/reorder.js';
 import { openSheet, closeSheet, renderSheet, sheetClick, trapTab, setContactSearch, persistVault, flushVault, saveSheet, formatKey, togglePreview } from './ui/sheet.js';
-import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel } from './ui/settings.js';
+import { setContext, updateLine, googleLine, settingsPanelHtml, backupLabel, narrow as isNarrow } from './ui/settings.js';
 import { shortcutFor, hotkeyFromEvent, hotkeyConflict, hotkeyLabel, comboFromEvent, shortcutConflict, shortcutById, setKeymap, displayCombo } from './core/keys.js';
 import { CAT_IDS, resetPatch, catLabel, validCat } from './core/settingsmeta.js';
 import { runSync } from './core/gsync.js';
@@ -66,13 +68,14 @@ function applyAppearance() {
   root.dataset.accent = s.accent;
   root.dataset.density = s.density;
   root.dataset.fs = s.fontSize;
+  root.dataset.motion = s.motion ? 'on' : 'off';
   api.setZoom({ sm: 0.92, md: 1, lg: 1.12 }[s.fontSize] || 1);
   syncStickies(); // les post-it suivent le thème
 }
 mq.addEventListener('change', () => { if (store.get() && store.get().settings.theme === 'system') applyAppearance(); });
 const applyWin = () => { const s = store.get().settings; api.applyWindow({ dock: s.dock, width: s.width, alwaysOnTop: s.alwaysOnTop, autoHide: s.autoHide, reserveSpace: s.reserveSpace }); };
 
-const APPEARANCE = ['theme', 'accent', 'density', 'fontSize'];
+const APPEARANCE = ['theme', 'accent', 'density', 'fontSize', 'motion'];
 const WINDOW = ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'];
 /** Ménage des pièces jointes orphelines (jamais en lecture seule ; 7 jours de grâce côté main). */
 function gcAttachments() {
@@ -113,11 +116,13 @@ function refreshSettings(focusSel) {
 }
 /** Catégorie des paramètres (mémorisée sur cette machine, hors données). */
 const CAT_STORE = 'notedock.settingsCat';
-function setCat(cat, focus = true) {
+/** `home` : reste sur la liste des catégories (panneau étroit, flèches du clavier). */
+function setCat(cat, focus = true, home = false) {
   if (!ui.sheet || ui.sheet.type !== 'settings') return;
-  ui.settingsCat = validCat(cat); ui.settingsQ = '';
+  ui.settingsCat = validCat(cat); ui.settingsQ = ''; ui.settingsHome = home;
   try { localStorage.setItem(CAT_STORE, ui.settingsCat); } catch { /* stockage indisponible : sans mémorisation */ }
   refreshSettings(focus ? `[data-scat="${ui.settingsCat}"]` : null);
+  if (focus && !home && isNarrow()) $('[data-sback]')?.focus(); // la liste est masquée
   if (ui.settingsCat === 'data') loadDataInfo();
   const p = $('#setPanel'); if (p) p.scrollTop = 0;
 }
@@ -138,7 +143,7 @@ function settingsNavKey(e) {
   const i = CAT_IDS.indexOf(b.dataset.scat), n = CAT_IDS.length;
   const fwd = e.key === 'ArrowDown' || e.key === 'ArrowRight';
   const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (fwd ? 1 : -1) + n) % n;
-  setCat(CAT_IDS[next]);
+  setCat(CAT_IDS[next], true, ui.settingsHome);
   return true;
 }
 function resetCategory(cat) {
@@ -381,6 +386,14 @@ const setStatus = (t, status) => {
   if (next) toast.show(tr('Tâche reconduite : prochaine échéance le {date}', { date: new Date(`${next}T00:00:00`).toLocaleDateString(locale()) }));
 };
 
+/** Agenda : toutes les tâches en retard affichées passent à aujourd'hui (annulable). */
+function lateToToday() {
+  const today = ymd(new Date()), ids = new Set($$('#list .grp.late + .agday .task').map(c => c.dataset.id));
+  let n = 0;
+  const e = store.record(tr('Reporter à aujourd’hui'), st => { for (const t of st.tasks) if (ids.has(t.id) && t.due && t.due < today) { t.due = today; t.updated = now(); n++; } });
+  if (e && n) toast.show(tn(n, '{n} tâche reportée à aujourd’hui', '{n} tâches reportées à aujourd’hui'), { undo: e });
+}
+
 /* ---------- Actions des paramètres ---------- */
 const stamp = () => ymd(new Date());
 const GOOGLE_ACTIONS = {
@@ -505,7 +518,7 @@ document.addEventListener('click', async e => {
   const tb = e.target.closest('[data-toast]');
   if (tb && tb.dataset.toast.startsWith('snooze:')) { snoozeReminders(tb.dataset.toast.slice(7)); return; }
   if (tb && tb.dataset.toast === 'show-task') { // nouvelle tâche masquée par le filtre : retour à « Actives », sans recherche ni tag
-    toast.hide(); $('#search').value = '';
+    toast.hide(); $('#search').value = ''; ui.searchOpen = false;
     Object.assign(ui, { tab: ui.tab === 'notes' ? 'tasks' : ui.tab, view: 'list', smart: 'open', project: 'all', tag: null, q: '' });
     store.emit(); return;
   }
@@ -526,10 +539,11 @@ document.addEventListener('click', async e => {
   if (rs) { try { await restoreBackup(rs.dataset.restore); } catch (err) { toast.show(tr('Restauration impossible : {erreur}', { erreur: cleanErr(err) })); } return; }
   const sc = e.target.closest('[data-scat]');
   if (sc) { setCat(sc.dataset.scat); return; }
+  if (e.target.closest('[data-sback]')) { ui.settingsHome = true; ui.settingsQ = ''; refreshSettings(`[data-scat="${ui.settingsCat}"]`); return; }
   const sr = e.target.closest('[data-sreset]');
   if (sr) { resetCategory(sr.dataset.sreset); return; }
   const set = e.target.closest('[data-setting]');
-  if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' || k === 'trashDays' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
+  if (set) { const [k, v] = set.dataset.setting.split(':'); setSetting(k, k === 'width' || k === 'trashDays' || k === 'noteColumns' ? Number(v) : v); refreshSettings(`[data-setting="${set.dataset.setting}"]`); return; }
   const tg = e.target.closest('[data-toggle]');
   if (tg) { const k = tg.dataset.toggle; setSetting(k, !store.get().settings[k]); refreshSettings(`[data-toggle="${k}"]`); return; }
   const a2 = e.target.closest('[data-sa2]');
@@ -559,7 +573,9 @@ document.addEventListener('click', async e => {
     case 'more-tasks': ui.limit.tasks += 200; store.emit(); break;
     case 'expand-note': e.stopPropagation(); if (!ui.expanded.delete(id)) ui.expanded.add(id); store.emit(); break;
     case 'expand-tasks': ui.allExpanded = !ui.allExpanded; store.emit(); break;
-    case 'view': ui.view = NEXT_VIEW[ui.view] || 'list'; store.emit(); break;
+    case 'view': ui.view = v; store.emit(); break;
+    case 'card-menu': { e.stopPropagation(); const r = a.getBoundingClientRect(); openCtx(a.closest('.note, .task'), r.right, r.bottom + 4); break; }
+    case 'late-today': lateToToday(); break;
     case 'board-col': ui.boardCol = a.dataset.col; store.emit(); break;
     case 'smart': ui.smart = v; store.emit(); break;
     case 'project': ui.project = v; store.emit(); break;
@@ -570,7 +586,7 @@ document.addEventListener('click', async e => {
     case 'open-note': openSheet({ type: 'note', id }); break;
     case 'open-link': e.preventDefault(); e.stopPropagation(); openLink(id, a.dataset.title); break;
     case 'open-task': openSheet({ type: 'task', id }); break;
-    case 'toggle-task': e.stopPropagation(); store.record(tr('Terminer / rouvrir'), st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
+    case 'toggle-task': e.stopPropagation(); store.record(tr('Terminer / rouvrir'), st => { const t = st.tasks.find(x => x.id === id); if (!t) return; if (t.status !== 'done') markDone(id); setStatus(t, t.status === 'done' ? 'todo' : 'done'); }); break;
     case 'start-task': e.stopPropagation(); store.record(tr('Démarrer'), st => { const t = st.tasks.find(x => x.id === id); if (t) setStatus(t, 'doing'); }); break;
   }
 });
@@ -628,7 +644,8 @@ const KEY_ACTIONS = {
     if (!ui.sheet && hasSelection()) return clearSelection(); // Échap vide d'abord la sélection
     if (inSettings() && document.activeElement?.id === 'setQ' && ui.settingsQ) return setSearch(''); // Échap vide d'abord la recherche
     if (ui.sheet) closeSheet();
-    else if (ui.q) { $('#search').value = ''; ui.q = ''; store.emit(); }
+    else if (panelMenuOpen()) panelMenu(false);
+    else if (ui.q || ui.searchOpen) showSearch(false);
     else return false;
   },
   'close-save': () => (ui.sheet ? saveSheet() : false),
@@ -637,7 +654,7 @@ const KEY_ACTIONS = {
   search: () => {
     if (inSettings()) { $('#setQ')?.focus(); $('#setQ')?.select(); return; }
     if (ui.sheet) return false;
-    $('#search').focus(); $('#search').select();
+    showSearch(true);
   },
   new: () => (ui.sheet ? false : $('#btnAdd').click()),
   settings: () => $('#btnSettings').click(),
@@ -692,7 +709,7 @@ const showView = patch => { if (ui.sheet) closeSheet(); Object.assign(ui, { tag:
 const COMMAND_ACTIONS = {
   'new-note': () => { if (ui.sheet) closeSheet(); newNote(true); },
   'new-task': () => { if (ui.sheet) closeSheet(); newTask(); },
-  search: () => { if (ui.sheet) closeSheet(); $('#search').focus(); $('#search').select(); },
+  search: () => { if (ui.sheet) closeSheet(); showSearch(true); },
   'tab-all': () => showView({ tab: 'all' }), 'tab-notes': () => showView({ tab: 'notes' }), 'tab-tasks': () => showView({ tab: 'tasks' }),
   'notes-archive': () => showView({ tab: 'notes', archive: true }),
   'tasks-archive': () => showView({ tab: 'tasks', view: 'list', smart: 'archived' }),
@@ -730,7 +747,39 @@ initAddMenu({
   task: () => { if (ui.sheet) closeSheet(); newTask(); },
   tpl: () => openSheet({ type: 'templates' }),
 });
-$('#btnSettings').onclick = () => { ui.settingsQ = ''; ui.hkRec = null; openSheet({ type: 'settings' }); loadDataInfo(); };
+/** Recherche : champ caché tant qu'il ne sert pas (loupe ou Ctrl+F) ; le refermer efface la recherche. */
+function showSearch(on) {
+  ui.searchOpen = on;
+  if (!on) { clearTimeout(searchT); $('#search').value = ''; ui.q = ''; }
+  render(store.get());
+  if (on) { $('#search').focus(); $('#search').select(); } else if (document.activeElement === document.body) $('#btnSearch').focus();
+}
+$('#btnSearch').onclick = () => showSearch($('#searchrow').hidden);
+
+/* Menu « ⋯ » du panneau : position, premier plan, modèles, corbeille, paramètres. */
+const panelMenuOpen = () => !$('#panelMenu').hidden;
+const panelOutside = e => { if (!e.target.closest('#panelMenu, #btnPanel')) panelMenu(false, false); };
+function panelMenu(on, focus = true) {
+  $('#panelMenu').hidden = !on;
+  $('#btnPanel').setAttribute('aria-expanded', String(on));
+  document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', panelOutside, true);
+  if (focus) (on ? $('#panelMenu button') : $('#btnPanel')).focus();
+}
+$('#btnPanel').onclick = () => panelMenu(!panelMenuOpen());
+$('#panelMenu').addEventListener('keydown', e => {
+  const mv = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!mv) return;
+  const b = $$('#panelMenu button'), i = b.indexOf(document.activeElement);
+  b[(i + mv + b.length) % b.length].focus(); e.preventDefault(); e.stopPropagation();
+});
+const fromPanel = type => () => { panelMenu(false, false); if (ui.sheet) closeSheet(); openSheet({ type }); };
+$('#menuTpl').onclick = fromPanel('templates');
+$('#menuTrash').onclick = fromPanel('trash');
+initCtx({
+  open: (kind, id, panel) => { openSheet({ type: kind, id, ...(panel ? { panel } : {}) }); if (panel) $(`#sheet [data-panel="${panel}"] input`)?.focus(); },
+  create: k => (k === 'note' ? newNote(true) : k === 'task' ? newTask() : openSheet({ type: 'templates' }))
+});
+$('#btnSettings').onclick = () => { panelMenu(false, false); ui.settingsQ = ''; ui.hkRec = null; openSheet({ type: 'settings' }); loadDataInfo(); };
 $('#btnHide').onclick = () => api.hide();
 $('#btnAdd').onclick = () => {
   if ($('#quick').value.trim()) return quickAdd(true);
@@ -809,8 +858,9 @@ async function boot() {
   $('#dockSeg [data-dock=left]').innerHTML = ico('dockL');
   $('#dockSeg [data-dock=float]').innerHTML = ico('float');
   $('#dockSeg [data-dock=right]').innerHTML = ico('dockR');
-  $('#btnPin').innerHTML = ico('pin');
-  $('#btnSettings').innerHTML = ico('gear');
+  for (const [id, i] of [['btnPin', 'pin'], ['menuTpl', 'tpl'], ['menuTrash', 'trash'], ['btnSettings', 'gear']]) $(`#${id}`).insertAdjacentHTML('afterbegin', ico(i));
+  $('#btnSearch').innerHTML = ico('search');
+  $('#btnPanel').innerHTML = ico('more');
   $('#btnHide').innerHTML = ico('hide');
   $('#btnAdd').innerHTML = ico('plus');
   $('.sicon').innerHTML = ico('search');

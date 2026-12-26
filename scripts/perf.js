@@ -3,7 +3,7 @@
 // Usage : xvfb-run -a node scripts/perf.js [nbNotes] [nbTâches]
 const fs = require('fs');
 const path = require('path');
-const { launch, tmpDir, closeApp } = require('../test/e2e/helpers');
+const { launch, tmpDir, closeApp, search } = require('../test/e2e/helpers');
 
 const N = Number(process.argv[2] || 2000), M = Number(process.argv[3] || 2000);
 const t0 = Date.now();
@@ -29,7 +29,7 @@ const data = {
     await timeIt(`onglet ${tab}`, async () => { await page.click(`[data-tab=${tab}]`); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); });
   }
   await page.click('[data-tab=notes]');
-  await timeIt('recherche « note 19 »', async () => { await page.fill('#search', 'note 19'); await page.waitForFunction(() => document.querySelectorAll('#list .note').length < 200, null, { timeout: 30000 }); });
+  await timeIt('recherche « note 19 »', async () => { await search(page, 'note 19'); await page.waitForFunction(() => document.querySelectorAll('#list .note').length < 200, null, { timeout: 30000 }); });
   await page.fill('#search', '');
   await timeIt('ajout rapide d\'une note', async () => { await page.fill('#quick', 'perf'); await page.press('#quick', 'Enter'); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); });
   const dom = await page.evaluate(() => document.getElementsByTagName('*').length);

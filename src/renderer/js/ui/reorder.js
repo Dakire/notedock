@@ -9,6 +9,11 @@ import { now } from '../core/util.js';
 import { toast } from './toast.js';
 import { detach, stickyReady } from './stickies.js';
 import { archiveItems } from './archive.js';
+import { setDue, setPinned, trashItems } from './actions.js';
+import { capture, play } from './anim.js';
+import { layoutNotes } from './views.js';
+import { ico } from './icons.js';
+import { addDays, ymd } from '../core/dates.js';
 import { t as tr, tn } from '../i18n/index.js';
 
 export const DRAG_TYPE = 'application/x-notedock-card';
@@ -44,7 +49,55 @@ function setZone(z) {
   if (z) z.classList.add('drop-on');
 }
 /** Puce qui accepte la carte glissée (même type), ou null. */
-const zoneAt = (e, kind) => { const z = e.target.closest?.('[data-drop]'); return z && z.dataset.dropKind === kind ? z : null; };
+const zoneAt = (e, kind) => { const z = e.target.closest?.('[data-drop], [data-tray]'); return z && (z.dataset.tray || z.dataset.dropKind === kind) ? z : null; };
+
+/* ---------- Cibles du bas : pendant le glisser, la barre de saisie laisse place à des destinations ---------- */
+let tray = null, trayTimer = null;
+function showTray() {
+  trayTimer = null;
+  if (!drag) return;
+  const st = store.get(), items = (drag.ids || [drag.id]).map(id => (drag.kind === 'note' ? st.notes : st.tasks).find(x => x.id === id)).filter(Boolean);
+  const archived = items.every(x => x.archived), pinned = items.every(x => x.pinned);
+  const zones = [...(drag.kind === 'task' ? [['today', 'cal', tr('Aujourd’hui')], ['tomorrow', 'cal', tr('Demain')]] : [[pinned ? 'unpin' : 'pin', 'pin', pinned ? tr('Désépingler') : tr('Épingler')]]),
+    [archived ? 'unarchive' : 'archive', 'archive', archived ? tr('Désarchiver') : tr('Archiver')], ['trash', 'trash', tr('Corbeille')]];
+  tray = document.createElement('div');
+  tray.id = 'tray';
+  tray.setAttribute('aria-hidden', 'true'); // souris seulement : au clavier, le menu de la carte propose les mêmes actions
+  tray.innerHTML = zones.map(([k, i, l]) => `<div class="tz" data-tray="${k}">${ico(i)}<span>${l}</span></div>`).join('');
+  $('#app').append(tray);
+}
+function hideTray() { clearTimeout(trayTimer); trayTimer = null; if (tray) { tray.remove(); tray = null; } }
+function dropOnTray(kind, ids, k) {
+  if (k === 'today' || k === 'tomorrow') setDue(ids, ymd(addDays(new Date(), k === 'today' ? 0 : 1)));
+  else if (k === 'pin' || k === 'unpin') setPinned(kind, ids, k === 'pin');
+  else if (k === 'trash') trashItems(kind, ids);
+  else archiveItems(kind, ids, k === 'archive');
+}
+
+/* ---------- Réordonner en direct : la carte glissée prend sa place, les voisines s'écartent ---------- */
+const LOCK = 170; // le temps que les voisines s'écartent : évite les allers-retours sous le curseur
+const near = (e, p) => Math.hypot(e.clientX - p.x, e.clientY - p.y);
+function liveMove(card, after, e) {
+  const el = drag.el, l = drag.live;
+  if (l && (Date.now() - l.t < LOCK || near(e, l) < 4)) return;
+  const spot = { id: card.dataset.id, after, x: e.clientX, y: e.clientY, t: Date.now() };
+  if ((after ? card.nextElementSibling : card.previousElementSibling) === el) { if (l) drag.live = { ...spot, t: 0 }; return; } // déjà là
+  drag.home ||= { parent: el.parentNode, next: el.nextSibling };
+  const prev = capture();
+  card.parentNode.insertBefore(el, after ? card.nextSibling : card);
+  layoutNotes();
+  play(prev, { leave: false });
+  drag.live = spot;
+}
+/** Le curseur sort du panneau : la carte retrouve sa place d'origine (un post-it ne réordonne rien). */
+function undoLive() {
+  if (!drag?.home) return;
+  const { parent, next } = drag.home, prev = capture();
+  if (parent.isConnected) parent.insertBefore(drag.el, next && next.parentNode === parent ? next : null);
+  drag.home = drag.live = null;
+  layoutNotes();
+  play(prev, { leave: false });
+}
 
 /** Défilement automatique de la liste quand le curseur approche de son bord haut ou bas (vitesse croissante). */
 const EDGE = 48;
@@ -108,9 +161,12 @@ function showHint() {
   if (l) hint.style.bottom = Math.max(14, window.innerHeight - l.getBoundingClientRect().bottom + 12) + 'px';
   ($('#app') || document.body).append(hint);
 }
+let outTimer = null;
 function setOut(out) {
   if (!drag) return;
   drag.out = out;
+  // Un court délai : un à-coup du système (dragover en retard) ne doit pas défaire la place déjà montrée.
+  clearTimeout(outTimer); outTimer = out ? setTimeout(undoLive, 220) : null;
   if (!hint) return;
   hint.classList.toggle('out', out);
   hint.textContent = out ? tr('Lâchez pour créer le post-it') : tr('Glissez hors du panneau pour créer un post-it');
@@ -147,14 +203,17 @@ const isAfter = (e, el) => { const r = el.getBoundingClientRect(); return e.clie
  * Le rendu en attente est rattrapé ici.
  */
 function endDrag() {
+  const moved = !!drag?.home;
   drag = null;
+  clearTimeout(outTimer); outTimer = null;
+  hideTray();
   clearInterval(watchdog); watchdog = null;
   hideHint();
   hoverTab(null);
   clearMarks();
   $$('.dragging').forEach(el => el.classList.remove('dragging'));
   ui.dragging = false;
-  if (ui.renderPending) { ui.renderPending = false; store.emit(); }
+  if (ui.renderPending || moved) { ui.renderPending = false; store.emit(); }
 }
 
 /**
@@ -205,7 +264,7 @@ export function initReorder() {
   document.addEventListener('dragstart', e => {
     const card = e.target.closest?.('.note, .task');
     if (!card) return;
-    drag = { kind: card.dataset.kind, id: card.dataset.id, ids: null, last: Date.now(), over: Date.now() };
+    drag = { kind: card.dataset.kind, id: card.dataset.id, ids: null, el: card, live: null, home: null, last: Date.now(), over: Date.now() };
     // Carte faisant partie d'une sélection multiple : tout le groupe est glissé.
     if (selected(drag.kind, drag.id) && ui.sel.ids.length > 1) drag.ids = orderedSelection();
     ui.dragging = true;
@@ -216,6 +275,8 @@ export function initReorder() {
     e.dataTransfer.setData(DRAG_TYPE, drag.id);
     dragImage(e, card, drag.ids ? drag.ids.length : 1);
     drag.detachable = drag.kind === 'note' && !drag.ids && stickyReady(drag.id);
+    clearTimeout(trayTimer);
+    trayTimer = setTimeout(showTray, 60); // hors de dragstart : modifier la page à ce moment peut interrompre le glisser
     clearTimeout(hintTimer);
     if (drag.detachable) hintTimer = setTimeout(showHint, 350);
     // Filet de sécurité : sans aucun événement de glisser pendant 5 s, le glisser est considéré comme terminé.
@@ -244,23 +305,28 @@ export function initReorder() {
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col, [data-col-tab]') : null;
     hoverTab(col && col.hasAttribute('data-col-tab') ? col : null);
-    if (!card && !col) { setMark(null); setCol(null); return; }
+    if (!card && !col) { setMark(null); setCol(null); if (drag.live && e.target.closest?.('#list')) e.preventDefault(); return; }
     e.preventDefault();
     setCol(col);
+    if (!drag.ids && card && card !== drag.el) { setMark(null); liveMove(card, isAfter(e, card), e); return; }
     setMark(card && card.dataset.id !== drag.id && !(drag.ids && drag.ids.includes(card.dataset.id)) ? card : null, card && isAfter(e, card) ? 'drop-after' : 'drop-before');
   });
   document.addEventListener('drop', e => {
     if (!drag) return;
     const z = zoneAt(e, drag.kind);
+    if (z && z.dataset.tray) { e.preventDefault(); const d = drag, k = z.dataset.tray; endDrag(); dropOnTray(d.kind, d.ids || [d.id], k); if (d.ids) clearSelection(); return; }
     if (z) { e.preventDefault(); const d = drag; endDrag(); archiveItems(d.kind, d.ids || [d.id], z.dataset.drop === '1'); if (d.ids) clearSelection(); return; }
     const card = e.target.closest?.(`.${drag.kind}`);
     const col = drag.kind === 'task' ? e.target.closest?.('.col, [data-col-tab]') : null;
-    if (!card && !col) { endDrag(); return; }
+    const live = drag.live && (!col || drag.el.closest('.col') === col) && e.target.closest?.('#list') ? drag.live : null;
+    if (!card && !col && !live) { endDrag(); return; }
     e.preventDefault();
     const d = drag, onCard = card && card.dataset.id !== d.id && !(d.ids && d.ids.includes(card.dataset.id));
-    const target = onCard ? card.dataset.id : null, after = onCard ? isAfter(e, card) : false, status = col ? col.dataset.col : null;
+    // Ce qui est montré est ce qui est enregistré ; un lâcher rapide, plus loin que la dernière place montrée, vise la carte sous le curseur.
+    const shown = live && (!onCard || near(e, live) < 12);
+    const target = shown ? live.id : onCard ? card.dataset.id : null, after = shown ? live.after : onCard ? isAfter(e, card) : false, status = col ? col.dataset.col : null;
     endDrag();
-    if (card && !onCard && !col) return; // déposé sur lui-même (ou sur un membre du groupe) : rien ne bouge
+    if (card && !onCard && !col && !shown) return; // déposé sur lui-même (ou sur un membre du groupe) : rien ne bouge
     reorder(d.kind, d.ids || d.id, target, after, { status });
   });
   document.addEventListener('dragend', () => {

@@ -33,6 +33,15 @@ const sw = (key, on, label, hint = '', withDefault = true) =>
 const row = (search, html) => ({ search, html });
 const segRow = (s, key, label, hint = '') => row(`${label} ${hint} ${CHOICES[key].map(c => tr(c[1])).join(' ')}`,
   `<div class="srow"><div class="slbl" id="l-${key}">${label}</div>${seg(key, CHOICES[key], s[key], `l-${key}`)}${help(hint, key)}</div>`);
+/* Choix par l'image : la position et le thème se reconnaissent mieux dessinés que nommés. */
+const scr = inner => `<svg viewBox="0 0 64 40" aria-hidden="true"><rect class="pw" x="1" y="1" width="62" height="38" rx="5"/>${inner}</svg>`;
+const thm = (id, x, w) => `<svg class="th-${id}" x="${x}" width="${w}" height="40" viewBox="${x} 0 ${w} 40"><rect class="tb" x="1" y="1" width="62" height="38" rx="5"/><rect class="tt" x="8" y="8" width="24" height="4" rx="2"/><rect class="tp" x="8" y="16" width="48" height="8" rx="2"/><rect class="tp" x="8" y="27" width="48" height="8" rx="2"/></svg>`;
+const PICS = {
+  dock: { left: scr('<rect class="pp" x="4" y="4" width="17" height="32" rx="3"/>'), float: scr('<rect class="pp" x="23" y="9" width="18" height="22" rx="3"/>'), right: scr('<rect class="pp" x="43" y="4" width="17" height="32" rx="3"/>') },
+  theme: { light: thm('light', 0, 64), dark: thm('dark', 0, 64), system: thm('light', 0, 32) + thm('dark', 32, 32) }
+};
+const picRow = (s, key, label, hint = '') => row(`${label} ${hint} ${CHOICES[key].map(c => tr(c[1])).join(' ')}`,
+  `<div class="srow"><div class="slbl" id="l-${key}">${label}</div><div class="pics" role="group" aria-labelledby="l-${key}">${CHOICES[key].map(([v, l]) => `<button data-setting="${key}:${v}" class="${s[key] === v ? 'on' : ''}" aria-pressed="${s[key] === v}"><svg viewBox="0 0 64 40" aria-hidden="true">${PICS[key][v]}</svg><span>${tr(l)}</span></button>`).join('')}</div>${help(hint, key)}</div>`);
 const swRow = (s, key, label, hint = '') => row(`${label} ${hint}`, `<div class="srow">${sw(key, s[key], label, hint)}</div>`);
 
 export function updateLine(u = ctx.update) {
@@ -170,18 +179,19 @@ function sections(st) {
       row(`${tr('Langue')} language ${LANGS.map(l => l.name).join(' ')}`, `<div class="srow"><div class="slbl"><label for="sLang">${tr('Langue')}</label> <span class="shelp">· Language</span></div>
         <select id="sLang" class="s-in">${LANGS.map(l => `<option value="${l.id}"${s.lang === l.id ? ' selected' : ''} lang="${l.id}">${l.name}</option>`).join('')}</select>
         ${s.lang === 'fr' ? '' : `<small class="shelp">${tr('Traduction automatique à relire : les corrections sont bienvenues sur GitHub.')}</small>`}</div>`),
-      segRow(s, 'theme', tr('Thème'), tr('Système suit le réglage clair / sombre de l’ordinateur')),
+      picRow(s, 'theme', tr('Thème'), tr('Système suit le réglage clair / sombre de l’ordinateur')),
       row(`${tr('couleur d accent')} ${COLORS.map(accentLabel).join(' ')}`, `<div class="srow"><div class="slbl" id="l-accent">${tr('Couleur d’accent')}</div>
         <div class="accents" role="group" aria-labelledby="l-accent">${COLORS.map(c => `<button class="dot d-${c}${s.accent === c ? ' on' : ''}" data-setting="accent:${c}" title="${tr('Accent : {nom}', { nom: accentLabel(c) })}" aria-label="${tr('Accent : {nom}', { nom: accentLabel(c) })}" aria-pressed="${s.accent === c}"></button>`).join('')}</div>${help('', 'accent')}</div>`),
       segRow(s, 'density', tr('Densité'), tr('Espacement des cartes')),
       segRow(s, 'fontSize', tr('Taille du texte')),
+      swRow(s, 'motion', tr('Animations'), tr('Toujours coupées si le système demande de les réduire')),
       row(tr('aperçu'), `<div class="srow"><div class="slbl">${tr('Aperçu')}</div><div class="spreview" aria-label="${tr('Aperçu de l’apparence')}">
         <div class="note pv c-yellow"><h3>${tr('Courses')}</h3><div class="body short"><div class="ck"><input type="checkbox" tabindex="-1" disabled><span>${tr('Lait')}</span></div><div class="ck done"><input type="checkbox" checked tabindex="-1" disabled><span>${tr('Pain')}</span></div></div><div class="tags"><span class="tag">${tr('#maison')}</span></div></div>
-        <div class="task pv doing"><span class="chk"></span><div class="tmain"><div class="ttitle">${tr('Renouveler le certificat')}</div><div class="tmeta"><span class="badge today">${ico('cal')}${tr('Aujourd’hui')}</span><span class="badge p3">${ico('flag')}${tr('Haute')}</span></div></div></div>
+        <div class="task pv doing"><span class="chk"></span><div class="tmain"><div class="ttitle">${tr('Renouveler le certificat')}</div><div class="tmeta"><span class="badge today">${ico('cal')}${tr('Aujourd’hui')}</span></div></div><span class="prio p3">${ico('prio3')}</span></div>
         <div class="row"><span class="btn primary" aria-hidden="true">${tr('Bouton principal')}</span><span class="chip on" aria-hidden="true">${tr('Filtre actif')}</span></div></div></div>`)
     ],
     window: [
-      segRow(s, 'dock', tr('Position'), tr('Collé au bord gauche ou droit de l’écran, ou fenêtre libre')),
+      picRow(s, 'dock', tr('Position'), tr('Collé au bord gauche ou droit de l’écran, ou fenêtre libre')),
       row(tr('largeur du panneau'), `<div class="srow"><div class="slbl" id="l-width">${tr('Largeur du panneau : {n} px', { n: `<span id="wv">${s.width}</span>` })}</div>
         <input type="range" id="wRange" min="${WIDTH.min}" max="${WIDTH.max}" step="10" value="${s.width}" aria-labelledby="l-width" ${s.dock === 'float' ? 'disabled' : ''}>${help(s.dock === 'float' ? tr('En mode flottant, redimensionnez la fenêtre à la souris') : tr('Ou faites glisser la poignée du bord intérieur du panneau (le curseur devient ↔)'), 'width')}</div>`),
       swRow(s, 'alwaysOnTop', tr('Toujours au premier plan')),
@@ -189,6 +199,7 @@ function sections(st) {
       ...(i.platform === 'win32' ? [swRow(s, 'reserveSpace', tr('Réserver l’espace à l’écran'), s.autoHide ? tr('Sans effet tant que le masquage automatique est actif') : tr('Les autres fenêtres se redimensionnent au lieu de passer dessous'))] : [])
     ],
     items: [
+      segRow(s, 'noteColumns', tr('Notes dans un panneau étroit'), tr('Un panneau large en affiche davantage')),
       segRow(s, 'taskSort', tr('Tri des tâches'), tr('Le premier glisser-déposer repasse en tri manuel')),
       row(tr('modèles de notes et de tâches'), `<div class="srow"><div class="slbl">${tr('Modèles')}</div><div class="row"><button class="btn" data-sa2="open-templates">${tr('Gérer les modèles')}</button></div><small class="shelp">${tr('Modèles intégrés et les vôtres, {{date}} remplacé à la création')}</small></div>`)
     ],
@@ -235,22 +246,39 @@ export function settingsPanelHtml(st) {
   return `<div class="scat-head"><h3 class="scat-title">${catLabel(cat)}</h3>${reset}</div>${all[cat].map(r => r.html).join('')}`;
 }
 
-/** Panneau étroit (< 560 px) : catégories en bande d'onglets horizontale au lieu d'une colonne. */
+/** Panneau étroit (< 560 px) : liste des catégories, puis la catégorie choisie avec un bouton de retour. Large : côte à côte. */
 export const NARROW_QUERY = '(max-width: 559px)';
-const narrow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(NARROW_QUERY).matches;
+export const narrow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(NARROW_QUERY).matches;
+
+const CAT_ICONS = { general: 'gear', appearance: 'brush', window: 'dockR', items: 'checksq', reminders: 'bell', google: 'cloud', data: 'disk', shortcuts: 'keyb', about: 'info' };
+/** Valeur actuelle résumée sous le nom d'une catégorie (liste du panneau étroit). */
+function catSummary(id, s) {
+  const val = k => tr((CHOICES[k].find(([v]) => v === s[k]) || ['', ''])[1]), onOff = b => (b ? tr('Actif') : tr('Désactivé'));
+  switch (id) {
+    case 'general': return `${tr('Mises à jour')} : ${onOff(s.autoUpdate)}`;
+    case 'appearance': return `${val('theme')} · ${accentLabel(s.accent)}`;
+    case 'window': return s.dock === 'float' ? val('dock') : `${val('dock')} · ${s.width} px`;
+    case 'items': return val('taskSort');
+    case 'reminders': return onOff(s.reminders);
+    case 'google': return ctx.google.connected ? esc(ctx.google.email || tr('Connecté')) : tr('Non connecté');
+    case 'data': return `${tr('Corbeille')} : ${val('trashDays')}`;
+    case 'shortcuts': return s.hotkeyShow ? esc(displayCombo(hotkeyLabel(s.hotkeyShow))) : tr('Désactivé');
+    default: return `NoteDock ${esc(ctx.info.version)}`;
+  }
+}
 
 export function settingsHtml(st) {
   const cat = validCat(ui.settingsCat), searching = !!(ui.settingsQ || '').trim();
   const nav = CATS.map(([id]) => {
     const label = catLabel(id);
     const on = id === cat && !searching;
-    return `<button class="scat${on ? ' on' : ''}" role="tab" id="tab-${id}" data-scat="${id}" aria-selected="${on}" aria-controls="setPanel" tabindex="${on || (searching && id === cat) ? 0 : -1}">${label}</button>`;
+    return `<button class="scat${on ? ' on' : ''}" role="tab" id="tab-${id}" data-scat="${id}" aria-selected="${on}" aria-controls="setPanel" tabindex="${on || (searching && id === cat) ? 0 : -1}">${ico(CAT_ICONS[id] || 'gear')}<span class="sl">${label}</span><small>${catSummary(id, st.settings)}</small><span class="sgo">${ico('right')}</span></button>`;
   }).join('');
-  return `<div class="sheet plain tall settings" role="dialog" aria-modal="true" aria-label="${tr('Paramètres')}" tabindex="-1">
-  <div class="s-top"><b class="stitle">${tr('Paramètres')}</b><span class="grow"></span><button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
+  return `<div class="sheet plain tall settings${ui.settingsHome && !searching ? ' home' : ''}" role="dialog" aria-modal="true" aria-label="${tr('Paramètres')}" tabindex="-1">
+  <div class="s-top"><button class="ib sback" data-sback title="${tr('Retour')}">${ico('left')}</button><b class="stitle">${tr('Paramètres')}</b><span class="grow"></span><button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}">${ico('x')}</button></div>
   <div class="ssearch"><span class="sicon2">${ico('search')}</span><input id="setQ" class="s-in" type="search" placeholder="${tr('Rechercher un réglage…  (Ctrl+F)')}" aria-label="${tr('Rechercher un réglage')}" autocomplete="off" spellcheck="false" value="${esc(ui.settingsQ || '')}"></div>
   <div class="sbody">
-    <nav class="snav" role="tablist" aria-orientation="${narrow() ? 'horizontal' : 'vertical'}" aria-label="${tr('Catégories')}">${nav}</nav>
+    <nav class="snav" role="tablist" aria-orientation="vertical" aria-label="${tr('Catégories')}">${nav}</nav>
     <div class="spanel" id="setPanel" role="tabpanel" aria-labelledby="tab-${cat}" aria-live="polite">${settingsPanelHtml(st)}</div>
   </div></div>`;
 }

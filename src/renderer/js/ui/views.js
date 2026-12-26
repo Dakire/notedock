@@ -9,13 +9,13 @@ import { visibleNotes, noteTags, visibleTasks, sortTasks, openTaskCount, activeN
 import { nextSubtask } from '../core/subtasks.js';
 import { buildAgenda } from '../core/agenda.js';
 const ALL_TASK_LIMIT = 8;
-export const NEXT_VIEW = { list: 'board', board: 'agenda', agenda: 'list' };
-const VIEW_ICONS = { list: 'list', board: 'board', agenda: 'cal' }, VIEW_NAMES = { list: tk('liste'), board: tk('Kanban'), agenda: tk('Agenda (7 jours)') };
+const VIEWS = [['list', 'list', tk('Liste')], ['board', 'board', tk('Kanban')], ['agenda', 'cal', tk('Agenda')]];
 const NOTE_PAGE = 100, TASK_PAGE = 200; // rendu par tranches : DOM, mémoire et temps de rendu restent bornés
 import { ico } from './icons.js';
 import { $, $$, labelize, focusKey } from './dom.js';
 import { ui, STATUS_LABELS, PRIO_LABELS } from './ui.js';
 import { paintSelection } from './selection.js';
+import { capture, play, motionOn } from './anim.js';
 import { parseSearch, hitRanges, choosesState } from '../core/search.js';
 import { titleKey } from '../core/links.js';
 import { t as tr, tn, tk, getLang, locale } from '../i18n/index.js'; // « t » désigne une tâche dans ce fichier
@@ -42,19 +42,20 @@ export function render(state) {
 let viewKey = '';
 function draw(state) {
   const key = [ui.tab, ui.q, ui.tag, ui.archive, ui.project, ui.smart, ui.view].join('|');
-  if (key !== viewKey) { viewKey = key; ui.limit.notes = NOTE_PAGE; ui.limit.tasks = TASK_PAGE; $('#list').scrollTop = 0; ui.sel = { kind: null, ids: [], anchor: null }; ui.selTags = false; }
+  const list = $('#list'), same = key === viewKey, top = list.scrollTop;
+  // Même vue : les cartes glissent vers leur nouvelle place (rien à montrer derrière une fiche ouverte).
+  const prev = same && !ui.sheet && motionOn() ? capture() : null;
+  if (!same) { viewKey = key; ui.limit.notes = NOTE_PAGE; ui.limit.tasks = TASK_PAGE; $('#list').scrollTop = 0; ui.sel = { kind: null, ids: [], anchor: null }; ui.selTags = false; }
   $$('.tab').forEach(b => { const on = b.dataset.tab === ui.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('#cNotes').textContent = activeNoteCount(state);
   $('#cTasks').textContent = openTaskCount(state);
-  $('#btnView').hidden = ui.tab !== 'tasks';
+  const searching = ui.searchOpen || !!ui.q;
+  $('#searchrow').hidden = !searching;
+  $('#btnSearch').classList.toggle('on', searching);
+  $('#btnSearch').setAttribute('aria-expanded', searching);
   $('#quickType').hidden = ui.tab !== 'all';
-  $('#quickType').textContent = ui.quickType === 'task' ? `☑ ${tr('Tâche')}` : `▤ ${tr('Note')}`;
+  $('#quickType').innerHTML = ui.quickType === 'task' ? `${ico('checksq')}<span>${tr('Tâche')}</span>` : `${ico('sticky')}<span>${tr('Note')}</span>`;
   $('#quickType').title = tr('Type créé par la saisie rapide (préfixes : t: tâche · n: note · l: liste)');
-  // Bascule Liste -> Kanban -> Agenda -> Liste : l'icône montre la vue suivante.
-  const nextView = NEXT_VIEW[ui.view] || 'list';
-  $('#btnView').innerHTML = ico(VIEW_ICONS[nextView]);
-  $('#btnView').title = tr('Passer en vue {suivante} (vue actuelle : {actuelle})', { suivante: tr(VIEW_NAMES[nextView]), actuelle: tr(VIEW_NAMES[ui.view] || VIEW_NAMES.list) });
-  $('#btnView').setAttribute('aria-label', $('#btnView').title);
   const kind = ui.tab === 'all' ? ui.quickType : ui.tab === 'notes' ? 'note' : 'task';
   $('#quick').placeholder = (kind === 'note' ? tr('Nouvelle note…  #tag') : tr('Nouvelle tâche…  #tag !1-3 @auj @dem @+3')) + (ui.tab === 'all' ? '  ·  t: n: l:' : '');
   quickHint(); // le type par défaut suit l'onglet
@@ -63,14 +64,32 @@ function draw(state) {
   $('#btnPin').classList.toggle('on', state.settings.alwaysOnTop);
   $('#btnPin').setAttribute('aria-pressed', state.settings.alwaysOnTop);
   $('#filters').innerHTML = ui.tab === 'notes' ? notesFilters(state) : ui.tab === 'tasks' ? tasksFilters(state) : allFilters(state);
-  $('#list').innerHTML = ui.tab === 'notes' ? renderNotes(state) : ui.tab === 'tasks' ? renderTasks(state) : renderAll(state);
+  list.dataset.cols = state.settings.noteColumns;
+  list.innerHTML = ui.tab === 'notes' ? renderNotes(state) : ui.tab === 'tasks' ? renderTasks(state) : renderAll(state);
   labelize($('#filters'));
   markLong();
+  layoutNotes();
+  if (same) list.scrollTop = top; // la hauteur des colonnes de notes n'est connue qu'après la mise en place
   watchMore();
   hydrateThumbs();
   paintSelection();
   paintHits();
   paintLinks(state);
+  play(prev);
+}
+
+/* Notes en colonnes : grille à lignes fines, chaque note occupe la hauteur qu'elle mesure. L'ordre se lit de gauche à
+   droite et le DOM reste à plat (clavier, sélection et glisser-déposer inchangés). */
+const CELL = 4, GAP = 10;
+const span = (el, h) => { const v = `span ${Math.ceil((h + GAP) / CELL)}`; if (el.style.gridRowEnd !== v) el.style.gridRowEnd = v; };
+let noteSizes = null;
+export function layoutNotes() {
+  const notes = $$('#list .masonry > .note'), hs = notes.map(n => n.offsetHeight);
+  notes.forEach((n, i) => span(n, hs[i]));
+  if (typeof ResizeObserver === 'undefined') return;
+  noteSizes ||= new ResizeObserver(es => { for (const e of es) if (e.target.isConnected && e.target.offsetHeight) span(e.target, e.target.offsetHeight); });
+  noteSizes.disconnect(); // image chargée, panneau élargi, « Tout afficher »… : la place suit la hauteur
+  notes.forEach(n => noteSizes.observe(n));
 }
 
 /** Liens [[Titre]] des cartes vers une note absente : style « à créer » (index des titres fait une fois par rendu). */
@@ -111,6 +130,8 @@ function paintHits() {
 /* ---------- Notes ---------- */
 // Case de sélection (souris) ; au clavier : touche X sur la carte. Masquée hors survol tant que rien n'est sélectionné.
 const selbox = () => `<span class="selbox" aria-hidden="true" title="${tr('Sélectionner (Ctrl+clic)')}"></span>`;
+/** Bouton « ⋯ » au survol : même menu que le clic droit (clavier : touche Menu sur la carte). */
+const cardMore = () => `<button class="ib cmore" data-act="card-menu" tabindex="-1" title="${tr('Plus d’actions')}">${ico('more')}</button>`;
 const noteCache = new Map(), taskCache = new Map();
 const cached = (cache, id, sig, build) => {
   if (cache.size > 6000) cache.clear();
@@ -137,10 +158,10 @@ const buildNote = n => {
   const foot = n.tags.length || badge || files ? `<div class="tags">${badge}${files}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : '';
   // Le bouton est présent pour les notes non courtes ; le CSS ne l'affiche que si le texte est réellement coupé (classe .long, posée après mesure).
   const more = short ? '' : `<button class="xp" data-act="expand-note" data-id="${n.id}" aria-expanded="${open}">${open ? `▴ ${tr('Réduire')}` : `▾ ${tr('Tout afficher')}`}</button>`;
-  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || plainText(n.body.slice(0, 60)).slice(0, 40) || tr('Note vide'))}">${selbox()}${n.pinned ? `<span class="pin" title="${tr('Épinglée')}">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}${n.body.trim() || !n.title ? `<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>` : ''}${more}${foot}</article>`;
+  return `<article class="note c-${n.color}${open ? ' open long' : ''}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || plainText(n.body.slice(0, 60)).slice(0, 40) || tr('Note vide'))}">${selbox()}${n.pinned ? `<span class="pin" title="${tr('Épinglée')}">${ico('pin')}</span>` : ''}${img ? thumbHtml(img) : ''}${n.title ? `<h3>${esc(n.title)}</h3>` : ''}${n.body.trim() || !n.title ? `<div class="body${short ? ' short' : ''}">${renderBody(n.body)}</div>` : ''}${more}${foot}${cardMore()}</article>`;
 };
 
-const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || tr('Note verrouillée'))} (${tr('verrouillée')})">${selbox()}${n.pinned ? `<span class="pin" title="${tr('Épinglée')}">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || tr('Note verrouillée'))}</h3><div class="body short"><em>${tr('Contenu chiffré — ouvrir pour déverrouiller')}</em></div>${n.tags.length || remindBadge(n) ? `<div class="tags">${remindBadge(n)}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}</article>`;
+const buildLocked = n => `<article class="note locked c-${n.color}" tabindex="0" role="button" draggable="true" data-kind="note" data-act="open-note" data-id="${n.id}" aria-label="${esc(n.title || tr('Note verrouillée'))} (${tr('verrouillée')})">${selbox()}${n.pinned ? `<span class="pin" title="${tr('Épinglée')}">${ico('pin')}</span>` : ''}<h3>🔒 ${esc(n.title || tr('Note verrouillée'))}</h3><div class="body short"><em>${tr('Contenu chiffré — ouvrir pour déverrouiller')}</em></div>${n.tags.length || remindBadge(n) ? `<div class="tags">${remindBadge(n)}${n.tags.map(x => `<span class="tag">#${esc(x)}</span>`).join('')}</div>` : ''}${cardMore()}</article>`;
 
 /** Marque les notes dont le texte est réellement coupé (une lecture groupée puis une écriture groupée : pas de reflow en cascade). */
 function markLong() {
@@ -188,7 +209,8 @@ function tasksFilters(state) {
       chip('project', p.id, esc(p.name), ui.project === p.id, `<span class="pd d-${p.color}"></span>`) +
       (ui.project === p.id ? `<button class="chip" data-act="project-edit" data-id="${p.id}" title="${tr('Modifier le projet')}">${ico('edit')}</button>` : '')))
     .concat(`<button class="chip" data-act="project-new" title="${tr('Nouveau projet')}">${ico('plus')} ${tr('Projet')}</button>`).join('');
-  return (ui.view === 'list' ? `<div class="chips" role="group" aria-label="${tr('Période')}">${smart.map(([k, l]) => chip('smart', k, l, ui.smart === k, '', k === 'archived' ? dropZone('task', true) : k === 'open' ? dropZone('task', false) : '')).join('')}</div>` : '') +
+  const views = `<div class="viewseg" role="group" aria-label="${tr('Affichage')}">${VIEWS.map(([k, i, l]) => `<button data-act="view" data-v="${k}" class="${ui.view === k ? 'on' : ''}" aria-pressed="${ui.view === k}">${ico(i)}<span>${tr(l)}</span></button>`).join('')}</div>`;
+  return views + (ui.view === 'list' ? `<div class="chips" role="group" aria-label="${tr('Période')}">${smart.map(([k, l]) => chip('smart', k, l, ui.smart === k, '', k === 'archived' ? dropZone('task', true) : k === 'open' ? dropZone('task', false) : '')).join('')}</div>` : '') +
     `<div class="chips" role="group" aria-label="${tr('Projets')}">${projects}</div>`;
 }
 
@@ -200,7 +222,9 @@ const taskCard = (state, t) => {
 function buildTask(state, t) {
   const p = state.projects.find(x => x.id === t.project), di = dueInfo(t.due), pr = progress(t.desc);
   const sub = t.status !== 'done' ? nextSubtask(t.desc) : null, si = sub && (!t.due || sub.due < t.due) ? dueInfo(sub.due) : null;
+  const prio = t.prio ? tr('Priorité : {nom}', { nom: tr(PRIO_LABELS[t.prio]) }) : '';
   const badges = [
+    t.status === 'doing' ? `<span class="badge doingb">${tr('En cours')}</span>` : '',
     t.pinned ? `<span class="badge pinb" title="${tr('Épinglée')}">${ico('pin')}</span>` : '',
     p && ui.project === 'all' ? `<span class="badge"><span class="pd d-${p.color}"></span>${esc(p.name)}</span>` : '',
     t.contact ? `<span class="badge" title="${esc(t.contact.email || tr('Contact'))}">👤 ${esc(t.contact.name)}</span>` : '',
@@ -208,14 +232,13 @@ function buildTask(state, t) {
     si ? `<span class="badge ${si.cls}" title="${esc(tr('Prochaine sous-tâche : {texte}', { texte: plainText(sub.text) }))}">↳ ${si.label}</span>` : '',
     (t.files || []).length ? `<span class="badge" title="${tr('Pièces jointes')}">📎 ${t.files.length}</span>` : '',
     t.repeat ? `<span class="badge" title="${esc(repeatLabel(t.repeat))}">↻</span>` : '',
-    t.prio ? `<span class="badge p${t.prio}">${ico('flag')}${tr(PRIO_LABELS[t.prio])}</span>` : '',
     pr.t ? `<span class="badge">${ico('checksq')}${pr.d}/${pr.t}</span>` : '',
     ...t.tags.map(x => `<span class="badge">#${esc(x)}</span>`)
   ].join('');
   return `<div class="task ${t.status}" tabindex="0" role="button" data-kind="task" data-act="open-task" data-id="${t.id}" draggable="true">${selbox()}
     <button class="chk" data-act="toggle-task" data-id="${t.id}" title="${t.status === 'done' ? tr('Rouvrir') : tr('Terminer')}" aria-pressed="${t.status === 'done'}">${ico('check')}</button>
     <div class="tmain"><div class="ttitle">${esc(t.title)}</div>${badges ? `<div class="tmeta">${badges}</div>` : ''}</div>
-    ${t.status === 'todo' ? `<button class="ib go" data-act="start-task" data-id="${t.id}" title="${tr('Démarrer')}">${ico('play')}</button>` : ''}</div>`;
+    ${t.status === 'todo' ? `<button class="ib go" data-act="start-task" data-id="${t.id}" title="${tr('Démarrer')}">${ico('play')}</button>` : ''}${cardMore()}${prio ? `<span class="prio p${t.prio}" role="img" title="${prio}" aria-label="${prio}">${ico(`prio${t.prio}`)}</span>` : ''}</div>`;
 }
 
 /** Vue Agenda : retard + 7 jours ; filtres de projet, tag et recherche appliqués. */
@@ -230,7 +253,7 @@ function renderAgenda(state) {
     const title = x.item.title || (x.kind === 'note' && !x.item.locked ? plainText(x.item.body).split('\n')[0].slice(0, 80) : '') || (x.kind === 'note' ? tr('Note') : tr('Tâche'));
     return `<button class="agi" data-act="open-${x.kind}" data-id="${x.item.id}"><span class="agk">⏰ ${time(x.at)}</span><span class="agt">${esc(title)}</span><small>${x.kind === 'note' ? tr('Rappel · note') : tr('Rappel · tâche')}</small></button>`;
   };
-  return groups.map(g => `<div class="grp${g.late ? ' late' : ''}">${esc(g.label)} <b>${g.items.length}</b></div><div class="agday">${g.items.map(item).join('')}</div>`).join('');
+  return groups.map(g => `<div class="grp${g.late ? ' late' : ''}">${esc(g.label)} <b>${g.items.length}</b>${g.late && g.items.some(x => x.type === 'task') ? `<button class="lnk" data-act="late-today">${tr('Reporter à aujourd’hui')}</button>` : ''}</div><div class="agday surf">${g.items.map(item).join('')}</div>`).join('');
 }
 
 function renderTasks(state) {
@@ -244,7 +267,7 @@ function renderTasks(state) {
     return `<div class="board">${seg}${STATUS_LABELS.map(([k, l]) => {
       const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
       const rest = a.length - ui.limit.tasks;
-      return `<div class="col${k === cur ? ' cur' : ''}" data-col="${k}"><div class="grp">${tr(l)} <b>${a.length}</b></div><div class="cards">${a.slice(0, ui.limit.tasks).map(t => taskCard(state, t)).join('')}${rest > 0 ? moreBtn('more-tasks', rest, false) : ''}</div></div>`;
+      return `<div class="col${k === cur ? ' cur' : ''}" data-col="${k}"><div class="grp">${tr(l)} <b>${a.length}</b></div><div class="cards surf">${a.slice(0, ui.limit.tasks).map(t => taskCard(state, t)).join('')}${rest > 0 ? moreBtn('more-tasks', rest, false) : ''}</div></div>`;
     }).join('')}</div>`;
   }
   if (!all.length) {
@@ -257,9 +280,9 @@ function renderTasks(state) {
   if (ui.smart === 'open' && !choosesState(parseSearch(ui.q))) { // « is:terminée » : liste à plat (pas de groupes par statut)
     html = STATUS_LABELS.slice(0, 2).reverse().map(([k, l]) => {
       const a = sortTasks(all.filter(t => t.status === k), state.settings.taskSort);
-      return a.length ? `<div class="grp">${tr(l)} <b>${a.length}</b></div>${take(a).map(t => taskCard(state, t)).join('')}` : '';
+      return a.length ? `<div class="grp">${tr(l)} <b>${a.length}</b></div><div class="surf" data-status="${k}">${take(a).map(t => taskCard(state, t)).join('')}</div>` : '';
     }).join('');
-  } else html = take(sortTasks(all, state.settings.taskSort)).map(t => taskCard(state, t)).join('');
+  } else html = `<div class="surf">${take(sortTasks(all, state.settings.taskSort)).map(t => taskCard(state, t)).join('')}</div>`;
   const rest = all.length - (ui.limit.tasks - Math.max(0, budget));
   return html + (rest > 0 ? moreBtn('more-tasks', rest) : '');
 }
@@ -281,7 +304,7 @@ function renderAll(state) {
   const shown = (ui.allExpanded ? tasks : tasks.slice(0, ALL_TASK_LIMIT)).slice(0, ui.limit.tasks);
   const more = tasks.length - shown.length;
   const tasksHtml = tasks.length
-    ? `<div class="grp">${tr('Tâches')} <b>${tasks.length}</b></div><div data-zone="tasks">${shown.map(t => taskCard(state, t)).join('')}</div>` +
+    ? `<div class="grp">${tr('Tâches')} <b>${tasks.length}</b></div><div class="surf" data-zone="tasks">${shown.map(t => taskCard(state, t)).join('')}</div>` +
       (more > 0 ? `<button class="more" data-act="expand-tasks">${tn(more, 'Afficher l’autre', 'Afficher les {n} autres')}</button>` : (ui.allExpanded && tasks.length > ALL_TASK_LIMIT ? `<button class="more" data-act="expand-tasks">${tr('Réduire')}</button>` : ''))
     : '';
   const notesHtml = notes.length ? `<div class="grp">${tr('Notes')} <b>${notes.length}</b></div>${notesGrid(notes)}` : '';

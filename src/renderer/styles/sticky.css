@@ -1,13 +1,13 @@
 /* Post-it : fenêtre sans cadre, couleur de la note, barre de déplacement en haut. Couleurs reprises de app.css. */
 :root{
   --text:#e8eaed;--muted:#a3a9b4;--accent:#f5c542;
-  --c-yellow:#4d4420;--c-blue:#1f3b57;--c-green:#1f4a36;--c-pink:#54263c;--c-purple:#3d2f5c;--c-gray:#34383f;
+  --c-yellow:#5a4b12;--c-blue:#1f4268;--c-green:#1d4e39;--c-pink:#602c45;--c-purple:#43356f;--c-gray:#373c46;
   --d-yellow:#f5c542;--d-blue:#4da3ff;--d-green:#3ecf8e;--d-pink:#ff6fa5;--d-purple:#a78bfa;--d-gray:#9aa0aa;
   color-scheme:dark;
 }
 [data-theme=light]{
   --text:#23262d;--muted:#5d6470;
-  --c-yellow:#fff2a8;--c-blue:#cfe8ff;--c-green:#cdf1d8;--c-pink:#ffd6e5;--c-purple:#e3d8ff;--c-gray:#e8e9ec;
+  --c-yellow:#ffe88c;--c-blue:#cce3ff;--c-green:#c9edd2;--c-pink:#ffd2df;--c-purple:#dfd5ff;--c-gray:#e3e6eb;
   color-scheme:light;
 }
 [data-accent=yellow]{--accent:#f5c542}[data-accent=blue]{--accent:#4da3ff}[data-accent=green]{--accent:#3ecf8e}
@@ -31,7 +31,7 @@ body{font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:v
 #sticky{display:flex;flex-direction:column;height:100%;background:var(--cbg);border:1px solid rgba(0,0,0,.18);animation:stickIn .22s cubic-bezier(.2,.8,.3,1)}
 @keyframes stickIn{from{transform:scale(.96);opacity:.6}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#sticky{animation:none}}
-#bar{display:flex;align-items:center;gap:2px;padding:3px 4px;-webkit-app-region:drag;background:rgba(0,0,0,.08);min-height:30px}
+#bar{display:flex;align-items:center;gap:2px;padding:3px 4px;-webkit-app-region:drag;min-height:30px}
 #bar .grow{flex:1}
 .ib{-webkit-app-region:no-drag;display:grid;place-items:center;width:26px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;opacity:.55;transition:opacity .12s,background .12s}
 #sticky:hover .ib,.ib:focus-visible{opacity:1}

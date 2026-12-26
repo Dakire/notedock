@@ -15,9 +15,9 @@ export const catLabel = id => t((CATS.find(c => c[0] === id) || CATS[0])[1]);
 /** Réglages remis à leur valeur par défaut par « Rétablir » (les autres catégories n'ont que des actions). */
 export const CAT_KEYS = {
   general: ['openAtLogin', 'autoUpdate'],
-  appearance: ['theme', 'accent', 'density', 'fontSize'], // la langue n'est jamais « rétablie »
+  appearance: ['theme', 'accent', 'density', 'fontSize', 'motion'], // la langue n'est jamais « rétablie »
   window: ['dock', 'width', 'alwaysOnTop', 'autoHide', 'reserveSpace'],
-  items: ['taskSort'],
+  items: ['noteColumns', 'taskSort'],
   reminders: ['reminders'],
   data: ['trashDays'],
   shortcuts: ['hotkeyShow', 'hotkeyQuick', 'keymap']
@@ -29,6 +29,7 @@ export const CHOICES = {
   density: [['comfortable', tk('Confortable')], ['compact', tk('Compact')]],
   fontSize: [['sm', tk('Petit')], ['md', tk('Normal')], ['lg', tk('Grand')]],
   dock: [['left', tk('Gauche')], ['float', tk('Flottante')], ['right', tk('Droite')]],
+  noteColumns: [[2, tk('Deux colonnes')], [1, tk('Une colonne')]],
   taskSort: [['manual', tk('Manuel (glisser-déposer)')], ['smart', tk('Priorité puis échéance')]],
   trashDays: [[0, tk('Jamais')], [7, tk('7 jours')], [30, tk('30 jours')], [90, tk('90 jours')]]
 };

@@ -2,7 +2,7 @@ import * as store from '../store.js';
 import { COLORS } from '../core/schema.js';
 import { emptySel, toggleSel, rangeSel, pruneSel, parseTagEdit, editTags, setColor } from '../core/selection.js';
 import { setArchived, archiveLabels } from '../core/archive.js';
-import { toTrash } from '../core/trash.js';
+import { removeItems } from './actions.js';
 import { accentLabel } from '../core/settingsmeta.js';
 import { ui } from './ui.js';
 import { $, $$ } from './dom.js';
@@ -91,14 +91,8 @@ export function runBulk(act, arg) {
     const entry = store.record(archiveLabels(kind, ids.length, on).action, s => { n = setArchived(listOf(s, kind), ids, on); });
     done(n ? archiveLabels(kind, n, on).done : '', entry);
   } else if (act === 'delete') {
-    let n = 0, kept = false;
-    const entry = store.record(kind === 'note' ? tn(ids.length, 'Supprimer {n} note', 'Supprimer {n} notes') : tn(ids.length, 'Supprimer {n} tâche', 'Supprimer {n} tâches'), s => {
-      for (const id of ids) { const it = listOf(s, kind).find(x => x.id === id); if (it) { kept = toTrash(s, kind, it); n++; } }
-    });
-    const msg = kind === 'note'
-      ? (kept ? tn(n, '{n} note mise à la corbeille', '{n} notes mises à la corbeille') : tn(n, '{n} note supprimée définitivement', '{n} notes supprimées définitivement'))
-      : (kept ? tn(n, '{n} tâche mise à la corbeille', '{n} tâches mises à la corbeille') : tn(n, '{n} tâche supprimée définitivement', '{n} tâches supprimées définitivement'));
-    done(n ? msg : '', entry);
+    const r = removeItems(kind, ids);
+    done(r.n ? r.msg : '', r.entry);
   } else if (act === 'color') {
     let n = 0;
     const entry = store.record(tn(ids.length, 'Couleur de {n} note', 'Couleur de {n} notes'), s => { n = setColor(s.notes, ids, arg); });

@@ -20,7 +20,7 @@ import { wireLinkComplete } from './linkcomplete.js';
 import { TEXT_COLORS, HL_COLORS } from '../core/format.js';
 import { keysFor, shortcutById, displayCombo } from '../core/keys.js';
 import { accentLabel } from '../core/settingsmeta.js';
-import { titleFromText as taskTitleFrom, renderBody, toggleLine } from '../core/markdown.js';
+import { titleFromText as taskTitleFrom, renderBody, toggleLine, plainText, CHECKBOX } from '../core/markdown.js';
 import { resolveSubDates } from '../core/subtasks.js';
 import { taskVisible } from '../core/filters.js';
 import { detach } from './stickies.js';
@@ -43,6 +43,7 @@ const getProj = id => store.get().projects.find(p => p.id === id);
 export function openSheet(s) {
   lastFocus = focusKey(document.activeElement);
   if (s.type === 'note') { const n = getNote(s.id); if (n && !n.locked) s.base = { title: n.title, body: n.body }; }
+  if (s.type === 'settings') ui.settingsHome = true; // panneau étroit : on arrive sur la liste des catégories
   ui.sheet = s;
   renderSheet();
 }
@@ -75,6 +76,7 @@ function commitHistory(s) {
 export function closeSheet() {
   const s = ui.sheet;
   if (!s) return;
+  if (s.type === 'task') addStep(); // étape tapée mais pas encore validée
   const oldTitle = s.type === 'note' && s.base ? s.base.title : null; // avant commitHistory (qui l'efface)
   commitHistory(s);
   if (s.pw) persistVault(s);
@@ -131,8 +133,11 @@ export function renderSheet() {
   else if (s.type === 'templates') html = templatesSheet(st);
   else if (s.type === 'history') html = historySheet(st, getNote(s.id));
   else html = projectSheet(s.id ? getProj(s.id) : null);
+  const same = !el.hidden && el.dataset.key === `${s.type}:${s.id || ''}`;
+  el.dataset.key = `${s.type}:${s.id || ''}`;
   el.innerHTML = `<div class="backdrop" data-sa="close"></div>${html}`;
   el.hidden = false;
+  if (same) $('.sheet', el).classList.add('still');
   labelize(el);
   wire();
   if (s.preview && $('.s-preview', el)) { paintPreview(); return; } // aperçu gardé après un nouveau rendu de la fiche
@@ -152,6 +157,8 @@ export function trapTab(e) {
 
 /* ---------- gabarits ---------- */
 const dots = cur => COLORS.map(c => `<button class="dot d-${c}${c === cur ? ' on' : ''}" data-color="${c}" title="${tr('Couleur : {nom}', { nom: accentLabel(c) })}" aria-pressed="${c === cur}"></button>`).join('');
+/** Couleurs d'une note : carrés à coin plié, dans la teinte réelle de la note. */
+const noteDots = cur => COLORS.map(c => `<button class="swatch c-${c}${c === cur ? ' on' : ''}" data-color="${c}" title="${tr('Couleur : {nom}', { nom: accentLabel(c) })}" aria-pressed="${c === cur}">${ico('check')}</button>`).join('');
 const keyHint = id => { const k = keysFor(shortcutById(id), store.get().settings.keymap); return k.length ? ` (${displayCombo(k[0])})` : ''; };
 const fmtBtn = (kind, label, glyph) => `<button class="ib fmt" data-fmt="${kind}" title="${label}${keyHint(`fmt-${kind}`)}" aria-label="${label}">${glyph}</button>`;
 // Noms des couleurs de mise en forme (les marqueurs {rouge}…{/} du texte restent en français : c'est le format des données).
@@ -173,7 +180,7 @@ const tools = () => `<div class="s-tools" role="toolbar" aria-label="${tr('Mise 
 /** Pied de fiche : l'enregistrement est automatique, le bouton ferme en vérifiant qu'il y a de quoi garder. */
 /** Aperçu mis en forme du texte (bouton œil, Ctrl+E) : cases cochables ; un clic ailleurs revient à l'édition. */
 const preview = () => `<div class="s-preview body" role="region" aria-label="${tr('Aperçu (cliquer pour modifier)')}" tabindex="0" hidden></div>`;
-const saveRow = () => `<div class="row s-save"><button class="ib pvbtn" data-sa="preview" title="${tr('Aperçu mis en forme')}${keyHint('preview')}" aria-label="${tr('Aperçu mis en forme')}" aria-pressed="false">${ico('eye')}</button><span class="note-line grow">${tr('Enregistré automatiquement')}</span><button class="btn primary" data-sa="save" title="${tr('Enregistrer et fermer')}${keyHint('close-save')}">${tr('Enregistrer')}</button></div>`;
+const saveRow = (lead = '') => `<div class="row s-save">${lead}<button class="ib pvbtn" data-sa="preview" title="${tr('Aperçu mis en forme')}${keyHint('preview')}" aria-label="${tr('Aperçu mis en forme')}" aria-pressed="false">${ico('eye')}</button><span class="note-line grow">${tr('Enregistré automatiquement')}</span><button class="btn primary" data-sa="save" title="${tr('Enregistrer et fermer')}${keyHint('close-save')}">${tr('Enregistrer')}</button></div>`;
 
 const contactHtml = o => (o && o.contact
   ? `<div class="contact"><span class="cinfo"><b>👤 ${esc(o.contact.name)}</b>${o.contact.org ? ` · ${esc(o.contact.org)}` : ''}<small>${esc([o.contact.email, o.contact.phone].filter(Boolean).join(' · '))}</small></span><button class="ib" data-c="unlink" title="${tr('Retirer le contact')}" aria-label="${tr('Retirer le contact')}">${ico('x')}</button></div>`
@@ -295,31 +302,32 @@ function linksSection(n, text) {
 
 /* ---------- fiche note / tâche : en-tête, puces de propriétés, menu « ⋯ » ---------- */
 /** Puce d'une propriété : valeur si elle est renseignée, sinon son nom en discret ; un clic ouvre son panneau. */
-const pchip = (id, icon, label, set, cls = '') => {
+const pchip = (id, icon, label, set, cls = '', name = '') => {
   const open = ui.sheet?.panel === id;
-  return `<button type="button" class="pchip${set ? ' set' : ''}${cls ? ` ${cls}` : ''}${open ? ' open' : ''}" data-panel-open="${id}" aria-expanded="${open}" aria-controls="sp-${id}">${ico(icon)}<span>${label}</span></button>`;
+  return `<button type="button" class="pchip${set ? ' set' : ''}${cls ? ` ${cls}` : ''}${open ? ' open' : ''}" data-panel-open="${id}" aria-expanded="${open}" aria-controls="sp-${id}">${ico(icon)}${name ? `<span class="pn">${name}</span>` : ''}<span class="pv">${label}</span></button>`;
 };
 const panel = (id, label, inner, open) => `<div class="s-panel" id="sp-${id}" data-panel="${id}" role="group" aria-label="${label}"${open ? '' : ' hidden'}>${inner}</div>`;
 const remindText = o => (Number.isFinite(o.remindAt) && !o.remindFired ? new Date(o.remindAt).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 function propChips(o, isNote) {
   const files = (o.files || []).length, rem = remindText(o), tags = o.tags.length ? o.tags.map(x => `#${esc(x)}`).join(' ') : '';
+  const nm = (set, name) => (!isNote && set ? name : ''); // fiche tâche : ligne « nom … valeur »
   const common = [
-    pchip('remind', 'bell', rem ? esc(rem) : tr('Rappel'), !!rem),
-    ...(isNote ? [] : [pchip('repeat', 'repeat', o.repeat ? esc(repeatLabel(cleanRepeat(o.repeat))) : tr('Répétition'), !!o.repeat)]),
-    pchip('tags', 'tag', tags || tr('Tags'), !!tags),
-    pchip('contact', 'user', o.contact ? esc(o.contact.name) : tr('Contact'), !!o.contact),
-    o.locked ? '' : pchip('files', 'clip', files ? String(files) : tr('Pièces jointes'), !!files)
+    pchip('remind', 'bell', rem ? esc(rem) : tr('Rappel'), !!rem, '', nm(rem, tr('Rappel'))),
+    ...(isNote ? [] : [pchip('repeat', 'repeat', o.repeat ? esc(repeatLabel(cleanRepeat(o.repeat))) : tr('Répétition'), !!o.repeat, '', nm(o.repeat, tr('Répétition')))]),
+    pchip('tags', 'tag', tags || tr('Tags'), !!tags, '', nm(tags, tr('Tags'))),
+    pchip('contact', 'user', o.contact ? esc(o.contact.name) : tr('Contact'), !!o.contact, '', nm(o.contact, tr('Contact'))),
+    o.locked ? '' : pchip('files', 'clip', files ? String(files) : tr('Pièces jointes'), !!files, '', nm(files, tr('Pièces jointes')))
   ];
   if (isNote) return common.join('');
   const di = dueInfo(o.due), p = store.get().projects.find(x => x.id === o.project);
-  const st = STATUS_LABELS.find(([v]) => v === o.status);
+  // Tâche : échéance, priorité et projet toujours en lignes, comme ce qui est renseigné ; le reste en puces à ajouter.
+  const isSet = h => h.startsWith('<button type="button" class="pchip set');
   return [
-    pchip('due', 'cal', di ? di.label : tr('Échéance'), !!di, di ? di.cls : ''),
-    pchip('prio', 'flag', o.prio ? tr(PRIO_LABELS[o.prio]) : tr('Priorité'), !!o.prio, o.prio ? `p${o.prio}` : ''),
-    pchip('project', 'folder', p ? `<i class="pd d-${p.color}"></i>${esc(p.name)}` : tr('Boîte de réception'), !!p),
-    pchip('status', 'status', o.status !== 'todo' && st ? tr(st[1]) : tr('Statut'), o.status !== 'todo'),
-    ...common
+    pchip('due', 'cal', di ? di.label : '—', !!di, `main ${di ? di.cls : ''}`, tr('Échéance')),
+    pchip('prio', o.prio ? `prio${o.prio}` : 'flag', o.prio ? tr(PRIO_LABELS[o.prio]) : '—', !!o.prio, 'main', tr('Priorité')),
+    pchip('project', 'folder', p ? `<i class="pd d-${p.color}"></i>${esc(p.name)}` : tr('Boîte de réception'), !!p, 'main', tr('Projet')),
+    ...common.filter(isSet), ...common.filter(h => !isSet(h))
   ].join('');
 }
 /** Redessine seulement les puces (la saisie en cours dans un panneau n'est pas interrompue). */
@@ -341,32 +349,85 @@ const commonPanels = (o, isNote) => {
 };
 const menuItem = (act, icon, label, cls = '') => `<button type="button" role="menuitem" class="mitem${cls ? ` ${cls}` : ''}" data-sa="${act}">${icon.startsWith('<') ? icon : ico(icon)}<span>${label}</span></button>`;
 const menu = items => `<div class="s-menu" role="menu" aria-label="${tr('Plus d’actions')}"${ui.sheet?.menu ? '' : ' hidden'}>${items.join('')}</div>`;
-const head = (lead, title, pinned, pinLabel) => `<div class="s-head">${lead}
-    ${title}
+const head = (lead, title, pinned, pinLabel, extra = '') => `<div class="s-head">${lead}
+    ${title}${extra}
     <button class="ib${pinned ? ' on' : ''}" data-sa="pin" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${!!pinned}">${ico('pin')}</button>
     <button class="ib" data-sa="more" title="${tr('Plus d’actions')}" aria-label="${tr('Plus d’actions')}" aria-haspopup="menu" aria-expanded="${!!ui.sheet?.menu}">${ico('more')}</button>
     <button class="ib" data-sa="close" title="${tr('Fermer (Échap)')}" aria-label="${tr('Fermer')}">${ico('x')}</button></div>`;
 /** Pied collé en bas : mise en forme du texte, état de l'enregistrement, bouton de fermeture. */
-const foot = () => `<div class="s-foot">${tools()}${saveRow()}</div>`;
+const foot = (lead, extra = '') => `<div class="s-foot">${extra}${tools()}${saveRow(lead)}</div>`;
+
+/* ---------- étapes d'une tâche : les lignes « - [ ] » de sa description, à cocher et à ajouter sans toucher au texte ---------- */
+function stepLines(text) {
+  let code = false;
+  return (text || '').split('\n').map((l, i) => {
+    if (/^\s*```/.test(l)) { code = !code; return null; }
+    const m = !code && l.match(CHECKBOX);
+    return m ? { i, on: m[2] !== ' ', text: plainText(m[3]) } : null;
+  }).filter(Boolean);
+}
+const stepsHtml = text => {
+  const a = stepLines(text);
+  return a.length ? `<div class="lbl">${tr('Étapes')} <b>${a.filter(x => x.on).length}/${a.length}</b></div>${a.map(x => `<button type="button" class="step${x.on ? ' on' : ''}" role="checkbox" aria-checked="${x.on}" data-step="${x.i}"><span class="stc">${ico('check')}</span><span>${esc(x.text)}</span></button>`).join('')}` : '';
+};
+function refreshSteps() { const b = $('#sheet .s-steplist'), ta = $('#sheet .s-body'); if (b && ta) b.innerHTML = stepsHtml(ta.value); }
+/** Écrit la description depuis les étapes ; le champ de texte (et l'aperçu) suivent. */
+function setDesc(v) {
+  const ta = $('#sheet .s-body');
+  ta.value = v;
+  ta.dispatchEvent(new Event('input'));
+  if (ui.sheet?.preview) paintPreview();
+}
+function addStep() {
+  const inp = $('#sheet .s-addstep input'), ta = $('#sheet .s-body'), text = inp?.value.trim();
+  if (!text || !ta) return;
+  inp.value = '';
+  const a = stepLines(ta.value), lines = ta.value.split('\n'), line = `- [ ] ${text}`;
+  if (a.length) lines.splice(a[a.length - 1].i + 1, 0, line); else if (ta.value.trim()) lines.push(line); else lines.splice(0, lines.length, line);
+  setDesc(lines.join('\n'));
+}
+
+/** Barre qui apparaît près du texte sélectionné à la souris (au clavier : raccourcis, ou barre du pied). */
+const floatBar = () => `<div class="s-float" role="toolbar" aria-label="${tr('Mise en forme')}" hidden>${fmtBtn('bold', tr('Gras'), '<b>B</b>')}${fmtBtn('italic', tr('Italique'), '<i>I</i>')}${fmtBtn('underline', tr('Souligné'), '<u>U</u>')}${fmtBtn('strike', tr('Barré'), '<s>S</s>')}${fmtBtn('highlight', tr('Surligner'), '<span class="hlg">ab</span>')}</div>`;
+function wireFloat(ta) {
+  const f = $('#sheet .s-float'), box = $('#sheet .sheet');
+  if (!f) return;
+  const hide = () => { f.hidden = true; };
+  ta.addEventListener('pointerdown', hide);
+  ta.addEventListener('scroll', hide);
+  ta.addEventListener('keydown', hide);
+  ta.addEventListener('input', hide);
+  ta.addEventListener('blur', hide);
+  ta.addEventListener('pointerup', e => setTimeout(() => { // la sélection n'est à jour qu'après l'événement
+    if (!ta.isConnected || ta.selectionStart === ta.selectionEnd || document.activeElement !== ta) return;
+    f.hidden = false;
+    const r = box.getBoundingClientRect(), w = f.offsetWidth, h = f.offsetHeight;
+    const y = e.clientY - r.top + box.scrollTop;
+    f.style.left = `${Math.max(8, Math.min(e.clientX - r.left - w / 2, r.width - w - 8))}px`;
+    f.style.top = `${y - h - 16 > box.scrollTop + 50 ? y - h - 16 : y + 20}px`;
+  }));
+  f.addEventListener('pointerdown', e => e.preventDefault()); // garde la sélection
+  f.addEventListener('mousedown', e => e.preventDefault());
+}
 
 function noteSheet(n, s = {}) {
   if (s.mode === 'lock' || s.mode === 'repw' || (n.locked && s.plain === undefined)) return vaultForm(n, s);
   const vaulted = n.locked;
-  const items = [`<div class="s-mcolors" role="group" aria-label="${tr('Couleur')}">${dots(n.color)}</div>`,
-    ...(vaulted
+  const items = [...(vaulted
       ? [menuItem('relock', 'lock', tr('Verrouiller maintenant')), menuItem('repw', '<span class="mico">🔑</span>', tr('Changer le mot de passe')), menuItem('unlock-perm', '<span class="mico">🔓</span>', tr('Retirer le verrouillage'))]
       : [menuItem('sticky', 'sticky', tr('Détacher en post-it')), menuItem('lock', 'lock', tr('Verrouiller (chiffrer) la note')), menuItem('hist', 'clock', tr('Historique des versions')), menuItem('tpl', 'tpl', tr('Enregistrer comme modèle'))]),
     menuItem('archive', 'archive', n.archived ? tr('Désarchiver') : tr('Archiver')),
     menuItem('del', 'trash', tr('Supprimer (corbeille)'), 'danger')];
-  return `<div class="sheet c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Édition de la note')}" tabindex="-1">
-  ${head('', `<input class="s-title" placeholder="${tr('Titre')}" maxlength="300" value="${esc(n.title)}" aria-label="${tr('Titre')}">`, n.pinned, tr('Épingler'))}
+  return `<div class="sheet tall c-${n.color}" role="dialog" aria-modal="true" aria-label="${tr('Édition de la note')}" tabindex="-1">
+  ${head('', `<input class="s-title" placeholder="${tr('Titre')}" maxlength="300" value="${esc(n.title)}" aria-label="${tr('Titre')}">`, n.pinned, tr('Épingler'), vaulted ? '' : `<button class="ib s-detach" data-sa="sticky" title="${tr('Détacher en post-it')}">${ico('sticky')}</button>`)}
   ${menu(items)}
   <textarea class="s-body" spellcheck="false" maxlength="100000" aria-label="${tr('Contenu')}" placeholder="${tr('Écris ici…  ( - [ ] = case à cocher · ``` = bloc de code )')}">${esc(vaulted ? s.plain : n.body)}</textarea>
   ${preview()}
   <div class="s-props" role="group" aria-label="${tr('Propriétés')}">${propChips(n, true)}</div>
   ${commonPanels(n, true)}
   ${linksSection(n, vaulted ? s.plain : n.body)}
-  ${foot()}</div>`;
+  ${foot('', `<div class="s-mcolors" role="group" aria-label="${tr('Couleur')}">${noteDots(n.color)}</div>`)}
+  ${floatBar()}</div>`;
 }
 
 function taskSheet(st, t) {
@@ -379,16 +440,18 @@ function taskSheet(st, t) {
   return `<div class="sheet plain${done ? ' is-done' : ''}" role="dialog" aria-modal="true" aria-label="${tr('Édition de la tâche')}" tabindex="-1">
   ${head(chk, `<input class="s-title" placeholder="${tr('Titre de la tâche')}" maxlength="300" value="${esc(t.title)}" aria-label="${tr('Titre')}">`, t.pinned, tr('Épingler en haut de la liste'))}
   ${menu(items)}
-  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="${tr('Description')}" placeholder="${tr('Notes, commandes… (- [ ] sous-tâche, @dem ou @2026-12-24 pour la dater) · facultatif')}">${esc(t.desc)}</textarea>
-  ${preview()}
-  <div class="s-props" role="group" aria-label="${tr('Propriétés')}">${propChips(t, false)}</div>
+  <div class="s-status" role="group" aria-label="${tr('Statut')}">${seg('status', STATUS_LABELS, t.status)}</div>
+  <div class="s-props list" role="group" aria-label="${tr('Propriétés')}">${propChips(t, false)}</div>
   ${panel('due', tr('Échéance'), `<div class="row wrap"><input type="date" class="s-in grow" id="sDue" value="${t.due || ''}" aria-label="${tr('Échéance')}">
     <div class="segb"><button data-due="0">${tr('Auj.')}</button><button data-due="1">${tr('Dem.')}</button><button data-due="7">${tr('+7j')}</button><button data-due="x" title="${tr('Retirer l’échéance')}" aria-label="${tr('Retirer l’échéance')}">✕</button></div></div>`, p === 'due')}
   ${panel('prio', tr('Priorité'), seg('prio', PRIO_LABELS.map((l, i) => [i, l]), t.prio), p === 'prio')}
   ${panel('project', tr('Projet'), `<select id="sProj" aria-label="${tr('Projet')}"><option value="">${tr('Boîte de réception')}</option>${st.projects.map(x => `<option value="${x.id}"${x.id === t.project ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`, p === 'project')}
-  ${panel('status', tr('Statut'), seg('status', STATUS_LABELS, t.status), p === 'status')}
   ${commonPanels(t, false)}
-  ${foot()}</div>`;
+  <div class="s-steps"><div class="s-steplist">${stepsHtml(t.desc)}</div>
+    <label class="s-addstep">${ico('plus')}<input maxlength="300" autocomplete="off" placeholder="${tr('Ajouter une étape')}" aria-label="${tr('Ajouter une étape')}"></label></div>
+  <textarea class="s-body compact" spellcheck="false" maxlength="100000" aria-label="${tr('Description')}" placeholder="${tr('Notes, commandes… (- [ ] sous-tâche, @dem ou @2026-12-24 pour la dater) · facultatif')}">${esc(t.desc)}</textarea>
+  ${preview()}
+  ${foot(`<button class="ib danger" data-sa="del" title="${tr('Supprimer (corbeille)')}">${ico('trash')}</button>`)}</div>`;
 }
 
 const REPEATS = [['', tk('Jamais')], ['day', tk('Jour')], ['week', tk('Semaine')], ['month', tk('Mois')], ['year', tk('An')]];
@@ -478,7 +541,8 @@ function wire() {
   $('.s-title', el).oninput = e => edit(o => { o.title = e.target.value; });
   const ta = $('.s-body', el);
   if (isNote && getNote(s.id).locked) ta.oninput = () => { s.plain = ta.value; s.dirty = true; clearTimeout(s.t); s.t = setTimeout(() => persistVault(s), 1200); };
-  else ta.oninput = () => edit(o => { o[field] = ta.value; });
+  else ta.oninput = () => { edit(o => { o[field] = ta.value; }); refreshSteps(); };
+  wireFloat(ta);
   // [[ : titres de notes proposés (la note ouverte exclue) ; touches de la liste avant celles des listes à puces
   const linkKey = wireLinkComplete(ta, { titles: () => store.get().notes.filter(n => !n.archived).map(n => n.title), self: () => (isNote ? getNote(s.id)?.title || '' : '') });
   ta.onkeydown = e => { if (!linkKey(e)) listKeys(e, ta); };
@@ -500,6 +564,11 @@ function wire() {
     });
   }
   hydrateThumbs(el);
+  const st = $('.s-addstep input', el);
+  if (st) {
+    st.onchange = addStep;
+    st.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); addStep(); } };
+  }
   $('#sRemind', el).onchange = e => editP(o => { setReminder(o, fromLocalInput(e.target.value)); });
   if (!isNote) {
     $('#sDue').oninput = e => editP(o => { o.due = e.target.value || null; });
@@ -673,7 +742,7 @@ export function sheetClick(e) {
   const sa = e.target.closest('[data-sa]');
   const s = ui.sheet;
   if (s && sa?.dataset.sa !== 'undo' && dropGoneSheet()) return true;
-  // Menu « ⋯ » ouvert : tout clic le referme (une action du menu s'exécute ensuite), sauf le choix d'une couleur.
+  // Menu « ⋯ » ouvert : tout clic le referme (une action du menu s'exécute ensuite), sauf le choix d'une couleur (pied de la fiche).
   if (s?.menu && sa?.dataset.sa !== 'more' && !e.target.closest('.s-mcolors')) toggleMenu(false);
   if (sa) { handleAction(sa.dataset.sa); return true; }
   if (!s) return false;
@@ -684,12 +753,19 @@ export function sheetClick(e) {
     if (s.type === 'project') { draftColor = col.dataset.color; $$('#pDots .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); }); return true; }
     if (s.type === 'note') {
       store.record(tr('Couleur'), () => { const n = getNote(s.id); n.color = col.dataset.color; n.updated = now(); });
-      $('#sheet .sheet').className = `sheet c-${col.dataset.color}`;
-      $$('#sheet .dot').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); });
+      $('#sheet .sheet').className = `sheet tall still c-${col.dataset.color}`;
+      $$('#sheet .s-foot [data-color]').forEach(d => { d.classList.toggle('on', d === col); d.setAttribute('aria-pressed', d === col); });
       return true;
     }
   }
   if (previewClick(e)) return true;
+  const stp = e.target.closest('[data-step]');
+  if (stp) {
+    const i = stp.dataset.step;
+    setDesc(toggleLine($('#sheet .s-body').value, Number(i)));
+    $(`#sheet [data-step="${i}"]`)?.focus();
+    return true;
+  }
   const ins = e.target.closest('[data-ins]');
   if (ins) { insertTool(ins.dataset.ins); return true; }
   const fb = e.target.closest('[data-fmt]');

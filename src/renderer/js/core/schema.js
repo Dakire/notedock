@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   lang: 'fr', // langue de l'interface ; absente des fichiers d'avant la 0.2.21 : français (un nouveau profil prend celle du système)
   theme: 'system', accent: 'yellow', density: 'comfortable', fontSize: 'md',
   dock: 'left', width: WIDTH.def, alwaysOnTop: true, autoHide: false, reserveSpace: false, openAtLogin: false,
+  noteColumns: 2, motion: true, // colonnes de notes dans un panneau étroit (1 ou 2) ; animations
   autoUpdate: true, taskSort: 'manual', googleTasks: false, googleLast: 0, googleDrive: false, driveLast: 0, reminders: true, remindedDay: '', trashDays: 30, googleCalendar: false,
   ...HOTKEY_DEFAULTS, // raccourcis globaux : « Ctrl+Alt+N », '' = désactivé
   displayAt: null, // écran du panneau (centre de l'écran, DIP) : retrouvé au démarrage s'il est encore branché
@@ -120,6 +121,8 @@ export function sanitizeSettings(raw) {
     reserveSpace: bool(s.reserveSpace, d.reserveSpace),
     openAtLogin: bool(s.openAtLogin, d.openAtLogin),
     autoUpdate: bool(s.autoUpdate, d.autoUpdate),
+    noteColumns: oneOf(s.noteColumns, [1, 2], d.noteColumns),
+    motion: bool(s.motion, d.motion),
     taskSort: oneOf(s.taskSort, TASK_SORTS, d.taskSort),
     googleTasks: bool(s.googleTasks, d.googleTasks),
     googleLast: ts(s.googleLast, 0),
