@@ -1,9 +1,22 @@
 # Changelog
 
-Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.2.x (pas de 0.3 sans feu vert).
+Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.3.x (pas de 0.4 sans feu vert).
 
 ## Hors version
 - Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
+
+## 0.3.0
+Refonte de l'interface, d'après maquettes validées.
+- **Barre du haut** sur une seule ligne : onglets, recherche, menu « ⋯ », masquer. Le menu « ⋯ » regroupe la position du panneau, le premier plan, les modèles, la corbeille et les paramètres. Le champ de recherche s'ouvre avec la loupe ou `Ctrl+F` et se referme avec Échap.
+- **Notes en deux colonnes** dès que le panneau le permet (réglage « Notes dans un panneau étroit » : une ou deux colonnes ; davantage dans un panneau large), à coin plié, couleurs retouchées (post-it compris).
+- **Tâches** en lignes sur une même surface : seuls le retard, aujourd'hui et « En cours » sont en couleur ; la priorité devient trois barres à droite. Liste, Kanban et Agenda se choisissent directement. Agenda : « Reporter à aujourd'hui » pour toutes les tâches en retard (annulable en une fois).
+- **Clic droit** (ou bouton « ⋯ » au survol, touche Menu, `Maj+F10`) sur une carte : ouvrir, épingler, couleur, échéance, priorité, projet, tags, rappel, détacher, dupliquer, archiver, supprimer… Sur une sélection, l'action vaut pour tout le groupe et s'annule en une fois. Clic droit sur le fond de la liste : créer.
+- **Glisser-déposer** : la carte prend sa place pendant le geste et les voisines s'écartent ; des cibles apparaissent en bas (notes : épingler, archiver, corbeille ; tâches : aujourd'hui, demain, archiver, corbeille), aussi pour une sélection. Relâchée ailleurs, la carte retrouve sa place.
+- **Animations** : cartes déplacées, ajoutées, terminées ou supprimées. Réglage « Animations » ; toujours coupées si le système demande de les réduire.
+- **Fiche d'une tâche** : statut toujours visible, propriétés en lignes, **étapes** (les lignes `- [ ]` de la description) à cocher et à ajouter. **Fiche d'une note** : pleine hauteur, couleurs en bas, bouton post-it, barre de mise en forme près du texte sélectionné à la souris.
+- **Paramètres** : dans un panneau étroit, liste des catégories avec leur valeur actuelle, puis la catégorie avec un bouton de retour ; position et thème choisis en image.
+- Format des données inchangé (v13) : deux réglages ajoutés (`noteColumns`, `motion`), complétés à l'ouverture.
+- Tests : unitaires et e2e `lot030` ; tests existants adaptés aux éléments déplacés (paramètres, position, recherche, choix de la vue, couleur d'une note).
 
 ## 0.2.25
 - **Note lâchée sur un champ de texte** (Word, Bloc-notes, navigateur…) : elle devient un post-it, comme partout hors du panneau ; ni son titre ni son texte n'y sont copiés (retour sur la 0.2.24, qui insérait le texte). Le post-it ne dépend plus de l'application visée : une application qui « accepte » le dépôt ne l'empêche plus.

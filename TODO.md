@@ -1,6 +1,6 @@
 # TODO
 
-Dernière mise à jour : 0.2.22. Les cases cochées sont faites ; le reste attend une décision ou une action.
+Dernière mise à jour : 0.3.0. Les cases cochées sont faites ; le reste attend une décision ou une action.
 
 ## Signature du code
 - [ ] **Windows (SignPath Foundation)** : candidature abandonnée pour l'instant (pas assez de réputation). À retenter quand le projet aura des téléchargements, des étoiles et une présence publique.
@@ -42,6 +42,11 @@ Dernière mise à jour : 0.2.22. Les cases cochées sont faites ; le reste atten
 - [x] Kanban une colonne à la fois en panneau étroit, icônes de la palette, bouton « + » à menu (choix validés).
 - [x] Note lâchée sur un champ de texte : post-it, sans texte copié (0.2.25, à la place de l'insertion du texte de la 0.2.24).
 - [ ] À vérifier en vrai : glisser une note vers Word, le Bloc-notes, un champ du navigateur, le bureau : post-it à chaque fois, rien d'inséré.
+
+## Refonte de l'interface (0.3.0)
+- [x] Maquettes validées, puis panneau, notes, tâches, menu clic droit, glisser-déposer, animations, fiches et paramètres.
+- [ ] À vérifier en vrai sous Windows : fluidité du réordonnancement en direct à la souris et au pavé tactile, à 100, 125 et 175 % ; glisser une note hors du panneau (post-it) après l'avoir déplacée dans la liste.
+- [ ] Menu clic droit avec NVDA (entrées, sous-menus et cases annoncés).
 
 ## Documentation
 - [x] Section « Confidentialité » du README (0.2.19).
