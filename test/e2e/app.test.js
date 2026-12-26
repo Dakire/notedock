@@ -334,7 +334,7 @@ test('corbeille, archivage et récurrence des tâches', async () => {
 });
 
 test('modèles (intégré + perso) et rappel à heure précise avec report', async () => {
-  const dir = tmpDir(); const { app, page } = await launch(dir);
+  const dir = tmpDir(); const { app, page } = await launch(dir), t0 = Date.now();
   try {
     // modèle intégré -> note préremplie
     await page.click('#btnAddMenu');
@@ -351,8 +351,9 @@ test('modèles (intégré + perso) et rappel à heure précise avec report', asy
     await page.click('[data-tab=tasks]');
     await page.fill('#quick', 'Appeler le client'); await page.press('#quick', 'Enter');
     await page.locator('.task', { hasText: 'Appeler le client' }).click();
-    await page.evaluate(() => {});
     await openProp(page, 'remind');
+    // Premier contrôle des rappels 3 s après le démarrage : posé juste avant, celui-ci serait déjà « envoyé » au premier enregistrement.
+    await page.waitForTimeout(Math.max(0, 4000 - (Date.now() - t0)));
     await page.fill('#sRemind', new Date(Date.now() - 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
     await page.dispatchEvent('#sRemind', 'change');
     await waitFor(async () => { const t = readData(dir).tasks.find(x => x.title === 'Appeler le client'); return t && Number.isFinite(t.remindAt) && t.remindFired === false; });

@@ -20,17 +20,26 @@ const start = async (data, settings = {}) => {
 };
 const ids = (page, sel) => page.$$eval(sel, els => els.map(e => e.dataset.id).join());
 const item = (page, label) => page.locator('#ctxMenu .mitem', { hasText: label }).first();
+/** Position d'un élément une fois stable : pendant un rendu, le nœud est remplacé (position nulle) ou encore animé. */
+async function box(page, sel) {
+  let last = '';
+  return waitFor(async () => {
+    const r = await page.locator(sel).boundingBox(), k = JSON.stringify(r), ok = r && k === last;
+    last = k;
+    return ok ? r : null;
+  });
+}
 /** Vrai glisser à la souris ; le curseur bouge sans arrêt, comme une main (immobile, Playwright n'émet plus rien). */
 async function drag(page, from, to, fy = 0.5, then) {
-  const a = await page.locator(from).boundingBox();
+  const a = await box(page, from);
   await page.mouse.move(a.x + 60, a.y + 14);
   await page.mouse.down();
   await page.mouse.move(a.x + 70, a.y + 26, { steps: 4 });
   await waitFor(() => page.locator('#tray').isVisible());
-  const b = await page.locator(to).boundingBox(), x = b.x + Math.min(60, b.width / 2), y = b.y + b.height * fy;
+  const b = await box(page, to), x = b.x + Math.min(60, b.width / 2), y = b.y + b.height * fy;
   await page.mouse.move(x, y, { steps: 10 });
   for (let i = 0; i < 10; i++) { await page.waitForTimeout(25); await page.mouse.move(x + (i % 2), y); }
-  if (then) await then();
+  if (then) await then(x, y);
   await page.mouse.up();
 }
 
@@ -116,8 +125,12 @@ test('lot030 glisser : la carte prend sa place en direct, l’ordre montré est 
   const { app, page, get, dir, errors } = await start({ tasks: [task('a', 1), task('b', 2), task('c', 3), task('d', 4)] });
   try {
     await page.click('[data-tab=tasks]');
+    await page.locator('.viewseg').waitFor(); // vue Tâches affichée (la vue « Tout » a une autre disposition)
     let shown;
-    await drag(page, '.task[data-id=d]', '.task[data-id=b]', 0.2, async () => { shown = await ids(page, '#list .task'); });
+    await drag(page, '.task[data-id=d]', '.task[data-id=b]', 0.2, async (x, y) => {
+      // La place suit le curseur après un court délai : on continue à le bouger, le temps qu'une machine lente l'affiche.
+      for (let i = 0; i < 60 && (shown = await ids(page, '#list .task')) !== 'a,d,b,c'; i++) { await page.mouse.move(x + (i % 6), y); await page.waitForTimeout(40); }
+    });
     assert.equal(shown, 'a,d,b,c', 'place montrée pendant le glisser');
     await waitFor(() => get('tasks', 'd').order < get('tasks', 'b').order && get('tasks', 'd').order > get('tasks', 'a').order);
     assert.equal(await ids(page, '#list .task'), 'a,d,b,c');
@@ -187,7 +200,7 @@ test('lot030 fiche tâche : étapes cochées et ajoutées dans la description, s
 
     await page.click('[data-tab=notes]');
     await page.click('.note[data-id=n] h3');
-    const b = await page.locator('#sheet .s-body').boundingBox();
+    const b = await box(page, '#sheet .s-body');
     assert.ok(await page.locator('.s-float').isHidden());
     await page.mouse.dblclick(b.x + 25, b.y + 16);
     await page.locator('.s-float').waitFor();
