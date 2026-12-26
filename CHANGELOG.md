@@ -3,9 +3,12 @@
 Règle de versionnement : on incrémente à chaque lot de corrections/fonctionnalités poussé sur `main` ; plafond 0.3.x (pas de 0.4 sans feu vert).
 
 ## Hors version
+- Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
+
+## 0.3.1
 - **Note verrouillée** fermée puis rouverte immédiatement : NoteDock attend la fin du chiffrement avant de la déverrouiller (l'ancien texte pouvait s'afficher, puis écraser la dernière modification).
 - CI : environ deux fois plus rapide (attente inutile à la fermeture des tests supprimée, builds en même temps que les tests).
-- Licence **MIT** (fichier `LICENSE`, champ `license` du `package.json`) ; documentation mise à jour (fonctions détaillées, sécurité, données, publication).
+- Tests : e2e `lot030` (note verrouillée rouverte aussitôt fermée).
 
 ## 0.3.0
 Refonte de l'interface, d'après maquettes validées.
