@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root, sheetAction, openProp } = require('./helpers');
+const { closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root, sheetAction, openProp, openSettings, setDock, search } = require('./helpers');
 
 // Sous Windows à mise à l'échelle fractionnaire (125 %, 175 %…), getBounds() d'une fenêtre sans cadre peut différer de 1 à 2 px.
 const near = (a, b) => Math.abs(a - b) <= 3;
@@ -17,14 +17,14 @@ test('docking : collé à gauche, pleine hauteur, puis à droite, puis flottant'
     let b = await bounds(app);
     assert.ok(near(b.x, wa.x) && near(b.y, wa.y) && near(b.width, 400) && near(b.height, wa.height), JSON.stringify(b));
 
-    await page.click('[data-dock=right]');
+    await setDock(page, 'right');
     b = await waitFor(async () => { const x = await bounds(app); return x.x > wa.x ? x : null; });
     assert.ok(near(b.x + b.width, wa.x + wa.width) && near(b.height, wa.height), JSON.stringify(b));
 
-    await page.click('[data-dock=float]');
+    await setDock(page, 'float');
     b = await waitFor(async () => { const x = await bounds(app); return x.height < wa.height ? x : null; });
     assert.ok(b.width >= 300 && b.y >= wa.y);
-    await page.click('[data-dock=left]');
+    await setDock(page, 'left');
     b = await waitFor(async () => { const x = await bounds(app); return near(x.height, wa.height) && near(x.x, wa.x) ? x : null; });
     assert.ok(near(b.width, 400), JSON.stringify(b));
   } finally { await closeApp(app); }
@@ -33,7 +33,7 @@ test('docking : collé à gauche, pleine hauteur, puis à droite, puis flottant'
 test('paramètres : largeur appliquée à la fenêtre et mémorisée', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings'); await page.click('[data-scat=window]');
+    await openSettings(page, 'window');
     await page.locator('#wRange').evaluate(el => { el.value = '560'; el.dispatchEvent(new Event('change', { bubbles: true })); });
     await waitFor(async () => near((await bounds(app)).width, 560));
     await waitFor(() => { try { return readData(dir).settings.width === 560; } catch { return false; } });
@@ -43,7 +43,7 @@ test('paramètres : largeur appliquée à la fenêtre et mémorisée', async () 
 test('thème / accent / densité : appliqués au DOM et persistés', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings'); await page.click('[data-scat=appearance]');
+    await openSettings(page, 'appearance');
     await page.click('[data-setting="theme:light"]');
     await page.click('[data-setting="accent:blue"]');
     await page.click('[data-setting="density:compact"]');
@@ -128,7 +128,7 @@ test('parcours complet : tâche, projet, kanban, suppression + annulation', asyn
     await page.fill('#quick', 'Installer Proxmox !3 @dem #infra'); await page.press('#quick', 'Enter');
     await expectCount(page, '.task', 1, 'Installer Proxmox');
     await page.locator('.task', { hasText: 'Installer Proxmox' }).locator('.go').click({ force: true });
-    await page.click('#btnView');
+    await page.click('[data-v=board]');
     await expectCount(page, '.col[data-col=doing] .task', 1, 'Proxmox');
     // Le glisser-déposer natif n'est pas pilotable par Playwright dans Electron : on émet les événements DnD.
     await page.evaluate(() => {
@@ -224,7 +224,7 @@ test('glisser-déposer : réordonner des notes, persisté ; Alt+↓ au clavier',
 test('Google : identifiants invalides refusés, valides -> bouton de connexion ; aucun secret en clair sur disque', async () => {
   const dir = tmpDir(); const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings'); await page.click('[data-scat=google]');
+    await openSettings(page, 'google');
     await page.fill('#gId', 'trop-court'); await page.fill('#gSecret', 'x');
     await page.click('[data-sa2=g-save]');
     await page.locator('#toast', { hasText: 'invalide' }).waitFor();
@@ -273,9 +273,9 @@ test('contacts : lier un client à une tâche (saisie libre sans Google), badge,
     await page.click('.sheet [data-sa=close]');
     await page.locator('.task', { hasText: 'Envoyer le devis' }).locator('.badge', { hasText: 'Dupont SARL' }).waitFor();
     await waitFor(() => { try { return readData(dir).tasks.some(t => t.contact && t.contact.name === 'Dupont SARL'); } catch { return false; } });
-    await page.fill('#search', 'dupont');
+    await search(page, 'dupont');
     await expectCount(page, '.task', 1);
-    await page.fill('#search', '');
+    await search(page, '');
     await page.locator('.task', { hasText: 'Envoyer le devis' }).click();
     await openProp(page, 'contact');
     await page.click('[data-c=unlink]');
@@ -295,7 +295,7 @@ test('import Google Keep : notes, listes, étiquettes, corbeille ignorée, doubl
       write('c.json', { title: 'Corbeille', textContent: 'non', isTrashed: true })
     ];
     await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: f }); }, files); // pas de vraie boîte de dialogue
-    await page.click('#btnSettings'); await page.click('[data-scat=data]');
+    await openSettings(page, 'data');
     await page.click('[data-sa2=import-keep]');
     await page.locator('#toast', { hasText: '2 notes importées' }).waitFor();
     await waitFor(() => { try { const d = readData(dir); return d.notes.some(n => n.title === 'Idée Keep' && n.tags.includes('perso') && n.color === 'blue') && d.notes.some(n => n.body === '- [ ] un\n- [x] deux' && n.pinned) && !d.notes.some(n => n.title === 'Corbeille'); } catch { return false; } });
@@ -327,7 +327,7 @@ test('corbeille, archivage et récurrence des tâches', async () => {
     // supprimer -> corbeille -> restaurer
     await card().click(); await sheetAction(page, 'del');
     await waitFor(async () => readData(dir).trash.length === 1 && readData(dir).tasks.every(x => x.title !== 'Sauvegarde hebdo'));
-    await page.click('#btnSettings'); await page.click('[data-scat=data]'); await page.click('[data-sa2=open-trash]');
+    await openSettings(page, 'data'); await page.click('[data-sa2=open-trash]');
     await page.locator('.contact', { hasText: 'Sauvegarde hebdo' }).locator('[data-tr=restore]').click();
     await waitFor(async () => readData(dir).trash.length === 0 && readData(dir).tasks.some(x => x.title === 'Sauvegarde hebdo'));
   } finally { await closeApp(app); }

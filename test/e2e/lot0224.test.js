@@ -18,7 +18,7 @@ test('Kanban étroit : une colonne à la fois, onglets avec compteurs, dépôt s
   try {
     await page.click('[data-tab=tasks]');
     await expectCount(page, '.task', 1, 'Appeler Paul');
-    await page.click('[data-act=view]');
+    await page.click('[data-v=board]');
     await page.locator('.bseg').waitFor();
     const visibleCols = () => page.evaluate(() => [...document.querySelectorAll('.board .col')].filter(c => c.offsetParent).map(c => c.dataset.col));
     assert.deepEqual(await visibleCols(), ['todo']);

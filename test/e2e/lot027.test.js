@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { writeZip } = require('../../src/main/zip');
-const { closeApp, launch, readData, tmpDir, waitFor, expectCount } = require('./helpers');
+const { closeApp, launch, readData, tmpDir, waitFor, expectCount, openSettings, settingsCat } = require('./helpers');
 
 const seed = (dir, notes = []) => fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 10, settings: {}, notes, tasks: [], projects: [] }));
 const note = (id, title) => ({ id, title, body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: 0, created: 1, updated: 1 });
@@ -74,7 +74,7 @@ test('fiche ouverte : pas de calque ni d’import ; « Importer des fichiers… 
   seed(dir, [note('n0', 'Une note')]);
   const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings');
+    await openSettings(page);
     const r = await dropFiles(page, [{ name: 'a.md', text: 'x' }], '#sheet');
     assert.equal(r.shown, false);
     await new Promise(res => setTimeout(res, 300));
@@ -82,7 +82,7 @@ test('fiche ouverte : pas de calque ni d’import ; « Importer des fichiers… 
     // Équivalent clavier : bouton des paramètres, sélecteur de fichiers du système
     const f = path.join(tmpDir(), 'depuis-le-selecteur.md');
     fs.writeFileSync(f, 'Contenu');
-    await page.click('[data-scat=data]');
+    await settingsCat(page, 'data');
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-sa2=import-files]')]);
     await chooser.setFiles(f);
     await page.locator('#toast', { hasText: '1 note créée' }).waitFor();

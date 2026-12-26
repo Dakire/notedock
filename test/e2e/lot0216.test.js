@@ -26,7 +26,7 @@ test('aperçu : Ctrl+E, case cochée depuis l’aperçu, clic pour revenir ; lis
     await pv.waitFor();
     assert.ok(await page.locator('#sheet .s-body').isHidden());
     assert.equal(await pv.locator('b').textContent(), 'un');
-    assert.ok(await page.locator('#sheet [data-fmt="bold"]').isDisabled()); // pas de mise en forme dans l'aperçu
+    assert.ok(await page.locator('#sheet .s-tools [data-fmt="bold"]').isDisabled()); // pas de mise en forme dans l'aperçu
     await pv.locator('.ck').click();
     await waitFor(() => readData(dir).notes[0].body.endsWith('- [x] case'));
     assert.ok(await pv.isVisible()); // toujours en aperçu
@@ -56,7 +56,7 @@ test('sous-tâche @dem figée à la fermeture, badge sur la carte, visible dans 
     await waitFor(() => readData(dir).tasks.find(t => t.id === 'a').desc === `- [ ] relancer @${ymd(tomorrow)}`);
     assert.match(await page.locator('#list .task[data-id="a"] .badge', { hasText: '↳' }).textContent(), /Demain/);
     // Agenda : « Aujourd'hui » (tâche b) puis « Demain » (sous-tâche de a)
-    await page.click('#btnView'); await page.click('#btnView'); // liste -> Kanban -> Agenda
+    await page.click('[data-v=agenda]');
     await page.locator('#list .agi', { hasText: 'relancer' }).waitFor();
     const heads = await page.$$eval('#list .grp', els => els.map(e => e.firstChild.textContent.trim()));
     assert.deepEqual(heads, ['Aujourd’hui', 'Demain']);
@@ -64,7 +64,7 @@ test('sous-tâche @dem figée à la fermeture, badge sur la carte, visible dans 
     await page.locator('#sheet .s-title').waitFor();
     assert.equal(await page.locator('#sheet .s-title').inputValue(), 'Première');
     await page.keyboard.press('Escape');
-    await page.click('#btnView'); // Agenda -> liste
+    await page.click('[data-v=list]');
     // P sur la carte « Seconde » : épinglée, passe en tête
     await page.locator('#list .task[data-id="b"]').focus();
     await page.keyboard.press('p');

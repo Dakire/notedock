@@ -103,7 +103,7 @@ test('touche E : archive la carte sélectionnée, le focus passe à la voisine ;
     await expectCount(page, '#list .note', 0);
     await waitFor(() => readData(dir).notes.every(n => !n.archived));
     // Dans la recherche, « e » s'écrit
-    await page.focus('#search'); await page.keyboard.press('e');
+    await page.keyboard.press('Control+f'); await page.keyboard.press('e');
     assert.equal(await page.inputValue('#search'), 'e');
   } finally { await closeApp(app); }
 });

@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, launch, tmpDir, readData, waitFor } = require('./helpers');
+const { closeApp, launch, tmpDir, readData, waitFor, openSettings, settingsCat } = require('./helpers');
 
 const tabText = (page, tab) => page.evaluate(t => document.querySelector(`.tab[data-tab="${t}"]`).firstChild.nodeValue.trim(), tab);
 
@@ -36,11 +36,11 @@ test('changement de langue dans Paramètres → Apparence : immédiat, enregistr
   fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 13, settings: { theme: 'light' }, projects: [], tasks: [], notes: [] }));
   const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings');
-    await page.click('[data-scat=appearance]');
+    await openSettings(page);
+    await settingsCat(page, 'appearance');
     await page.selectOption('#sLang', 'de');
     await waitFor(async () => (await tabText(page, 'tasks')) === 'Aufgaben');
-    await waitFor(async () => (await page.locator('[data-scat=appearance]').innerText()).trim() === 'Darstellung');
+    await waitFor(async () => (await page.locator('[data-scat=appearance] .sl').innerText()).trim() === 'Darstellung');
     assert.equal(await page.getAttribute('#search', 'placeholder'), 'Suchen…  (Ctrl+F)');
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
     await waitFor(() => readData(dir).settings.lang === 'de');

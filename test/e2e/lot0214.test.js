@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, launch, readData, tmpDir, waitFor } = require('./helpers');
+const { closeApp, launch, readData, tmpDir, waitFor, settingsCat } = require('./helpers');
 
 const paletteShown = page => page.evaluate(() => !!document.querySelector('#palette') && !document.querySelector('#palette').hidden);
 
@@ -14,7 +14,7 @@ test('raccourcis : Palette passe à Ctrl+Maj+P ; conflit refusé ; désactiver p
   const { app, page } = await launch(dir);
   try {
     await page.keyboard.press('Control+,');
-    await page.click('[data-scat="shortcuts"]');
+    await settingsCat(page, 'shortcuts');
     const btn = page.locator('[data-hk="kb:palette"]');
     assert.match(await btn.textContent(), /Ctrl\+K/);
     // conflit : Ctrl+F est déjà « Rechercher »
@@ -43,7 +43,7 @@ test('raccourcis : Palette passe à Ctrl+Maj+P ; conflit refusé ; désactiver p
     await page.keyboard.press('Escape');
     // désactiver « Rechercher », puis rétablir la palette
     await page.keyboard.press('Control+,');
-    await page.click('[data-scat="shortcuts"]');
+    await settingsCat(page, 'shortcuts');
     await page.click('[data-kboff="search"]');
     await waitFor(() => readData(dir).settings.keymap?.search === '');
     await page.click('[data-kbreset="palette"]');
@@ -57,7 +57,7 @@ test('raccourcis : Palette passe à Ctrl+Maj+P ; conflit refusé ; désactiver p
     await page.keyboard.press('Escape');
     // « Rétablir » de la catégorie remet tout à l'origine
     await page.keyboard.press('Control+,');
-    await page.click('[data-scat="shortcuts"]');
+    await settingsCat(page, 'shortcuts');
     page.once('dialog', d => d.accept()); // confirmation « Rétablir les valeurs par défaut »
     await page.click('[data-sreset="shortcuts"]');
     await waitFor(() => Object.keys(readData(dir).settings.keymap || {}).length === 0);

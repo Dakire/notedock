@@ -4,13 +4,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, launch, tmpDir } = require('./helpers');
+const { closeApp, search: openSearch, launch, tmpDir } = require('./helpers');
 
 const note = (id, title, extra = {}) => ({ id, title, body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: 0, created: 1, updated: 1, ...extra });
 const task = (id, title, extra = {}) => ({ id, title, desc: '', project: null, status: 'todo', prio: 0, due: null, tags: [], order: 0, created: 1, updated: 1, archived: false, ...extra });
 const ids = (page, sel) => page.$$eval(sel, els => els.map(e => e.dataset.id).sort().join());
 const search = async (page, q) => {
-  await page.locator('#search').fill(q);
+  await openSearch(page, q);
   await page.waitForTimeout(250); // délai de frappe (80 ms) + rendu
 };
 

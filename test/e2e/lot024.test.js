@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { closeApp, launch, readData, tmpDir, waitFor } = require('./helpers');
+const { closeApp, launch, readData, tmpDir, waitFor, openSettings } = require('./helpers');
 
 const note = (id, title, files = []) => ({ id, title, body: '', color: 'yellow', pinned: false, archived: false, tags: [], order: 0, created: 1, updated: 1, files });
 const seed = (dir, notes) => fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 10, settings: {}, notes, tasks: [], projects: [] }));
@@ -18,14 +18,18 @@ test('sauvegardes : liste dans Données, restauration avec copie de l’état ac
   const { app, page } = await launch(dir);
   try {
     page.on('dialog', d => d.accept());
-    await page.click('#btnSettings'); await page.click('[data-scat=data]');
+    await openSettings(page, 'data');
     const restore = page.locator('[data-restore="data-2026-01-05.json"]');
     await restore.waitFor();
-    // Panneau étroit (400 px) : l'onglet actif reste visible dans la bande après le rendu
+    // Panneau étroit (400 px) : au retour, la catégorie ouverte est visible dans la liste et a le focus
+    await page.click('[data-sback]');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.scat), 'data');
     assert.ok(await page.evaluate(() => {
       const t = document.querySelector('.scat.on').getBoundingClientRect(), n = document.querySelector('.snav').getBoundingClientRect();
-      return t.left >= n.left - 1 && t.right <= n.right + 1;
-    }), 'onglet « Données » visible');
+      return t.left >= n.left - 1 && t.right <= n.right + 1 && t.top >= n.top - 1 && t.bottom <= n.bottom + 1;
+    }), 'catégorie « Données » visible');
+    await page.click('[data-scat=data]');
+    await restore.waitFor();
     const panel = await page.locator('#setPanel').innerText();
     assert.match(panel, /Dernier enregistrement/);
     assert.ok(panel.includes(path.join(dir, 'data.json')), 'emplacement affiché');
@@ -40,7 +44,7 @@ test('sauvegardes : liste dans Données, restauration avec copie de l’état ac
     await page.click('#toast [data-sa=undo]');
     await page.locator('.note', { hasText: 'Actuelle' }).waitFor();
     // La copie « avant restauration » apparaît dans la liste
-    await page.click('#btnSettings'); await page.click('[data-scat=data]');
+    await openSettings(page, 'data');
     await page.locator(`[data-restore="${pre[0]}"]`).waitFor();
   } finally { await closeApp(app); }
 });
@@ -56,7 +60,7 @@ test('export .zip avec pièces jointes puis import dans une installation vide : 
   try {
     const { app, page } = r;
     await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, out);
-    await page.click('#btnSettings'); await page.click('[data-scat=data]');
+    await openSettings(page, 'data');
     await page.check('#expFiles');
     await page.locator('[data-sa2=export-json]', { hasText: '.zip' }).click();
     await page.locator('#toast', { hasText: '1 pièce jointe' }).waitFor();
@@ -69,7 +73,7 @@ test('export .zip avec pièces jointes puis import dans une installation vide : 
     const { app, page } = r;
     page.on('dialog', d => d.accept());
     await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, out);
-    await page.click('#btnSettings'); await page.click('[data-scat=data]');
+    await openSettings(page, 'data');
     await page.click('[data-sa2=import]');
     await page.locator('#toast', { hasText: '1 pièce jointe restaurée' }).waitFor();
     await page.locator('.note', { hasText: 'Avec fichier' }).waitFor();
@@ -83,7 +87,7 @@ test('raccourcis globaux : saisie au clavier, refus d’une combinaison trop sim
   const registered = a => app.evaluate(({ globalShortcut }, x) => globalShortcut.isRegistered(x), a);
   try {
     assert.equal(await registered('CommandOrControl+Alt+Q'), true);
-    await page.click('#btnSettings'); await page.click('[data-scat=shortcuts]');
+    await openSettings(page, 'shortcuts');
     await page.click('[data-hk=hotkeyQuick]');
     await page.locator('[data-hk=hotkeyQuick][aria-pressed=true]').waitFor();
     await waitFor(async () => !(await registered('CommandOrControl+Alt+Q'))); // suspendus pendant la saisie
@@ -116,7 +120,7 @@ test('Google : assistant en étapes (étape courante annoncée, services listés
   const dir = tmpDir();
   const { app, page } = await launch(dir);
   try {
-    await page.click('#btnSettings'); await page.click('[data-scat=google]');
+    await openSettings(page, 'google');
     const cur = () => page.locator('.gstep[aria-current=step] .gs-t').innerText();
     assert.equal(await cur(), 'Identifiants OAuth');
     assert.equal(await page.locator('.gstep').count(), 3);

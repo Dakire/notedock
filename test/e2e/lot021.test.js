@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, expectCount, launch, readData, tmpDir, waitFor, sheetAction } = require('./helpers');
+const { closeApp, expectCount, launch, readData, tmpDir, waitFor, sheetAction, openSettings } = require('./helpers');
 
 const errorsOf = page => { const errs = []; page.on('pageerror', e => errs.push(e.message)); return errs; };
 const stickyPages = app => app.windows().filter(w => w.url().endsWith('sticky.html'));
@@ -71,7 +71,7 @@ test('fiche ouverte sur une note qui disparaît (annulation d’un import) : la 
     const kdir = tmpDir(), f = path.join(kdir, 'a.json');
     fs.writeFileSync(f, JSON.stringify({ title: 'Importée', textContent: 'texte', userEditedTimestampUsec: 1700000000000000 }));
     await app.evaluate(({ dialog }, files) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: files }); }, [f]);
-    await page.click('#btnSettings'); await page.click('[data-scat=data]');
+    await openSettings(page, 'data');
     await page.click('[data-sa2=import-keep]');
     await page.locator('#toast', { hasText: 'importée' }).waitFor();
     await page.keyboard.press('Escape');

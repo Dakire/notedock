@@ -57,4 +57,29 @@ async function openProp(page, id) {
   if (!(await page.locator(`#sheet [data-panel="${id}"]`).isVisible())) await page.click(`#sheet [data-panel-open="${id}"]`);
 }
 
-module.exports = { sheetAction, openProp, closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root };
+/** Paramètres : par le menu « ⋯ » du panneau, puis (si demandée) la catégorie. */
+async function openSettings(page, cat) {
+  await page.click('#btnPanel');
+  await page.click('#btnSettings');
+  if (cat) await settingsCat(page, cat);
+}
+/** Catégorie des paramètres : panneau étroit, on repasse par la liste si une catégorie est déjà ouverte. */
+async function settingsCat(page, cat) {
+  const b = page.locator(`[data-scat="${cat}"]`);
+  if (!(await b.isVisible())) await page.click('[data-sback]');
+  await b.click();
+  await page.locator(`#setPanel[aria-labelledby="tab-${cat}"]`).waitFor();
+}
+/** Position du panneau (menu « ⋯ », laissé fermé). */
+async function setDock(page, dock) {
+  await page.click('#btnPanel');
+  await page.click(`[data-dock="${dock}"]`);
+  if (await page.locator('#panelMenu').isVisible()) await page.click('#btnPanel');
+}
+/** Champ de recherche : ouvert par la loupe s'il est fermé, puis rempli. */
+async function search(page, text) {
+  if (!(await page.locator('#search').isVisible())) await page.click('#btnSearch');
+  await page.fill('#search', text);
+}
+
+module.exports = { openSettings, settingsCat, setDock, search, sheetAction, openProp, closeApp, stubOpenExternal, openedUrls, expectCount, launch, bounds, workArea, readData, tmpDir, waitFor, root };

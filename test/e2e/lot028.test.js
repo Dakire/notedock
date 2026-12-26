@@ -20,7 +20,7 @@ test('palette : Ctrl+K ouvre, flèches, Échap referme et rend le focus ; Ctrl+K
   seed(dir, [note('n1', 'Alpha')]);
   const { app, page } = await launch(dir);
   try {
-    await page.locator('#search').focus();
+    await page.keyboard.press('Control+f');
     await page.keyboard.press('Control+k');
     let s = await state(page);
     assert.equal(s.open, true); assert.equal(s.focus, 'palQ'); assert.equal(s.active, 'pal-0');
@@ -104,7 +104,8 @@ test('palette : commandes « Thème sombre », « Nouvelle note », « Paramètr
     await page.keyboard.type('raccourcis');
     await page.locator('#palList [role=option].on', { hasText: 'Paramètres : Raccourcis' }).waitFor();
     await page.keyboard.press('Enter');
-    await page.locator('[data-scat="shortcuts"][aria-selected="true"], [data-scat="shortcuts"].on').first().waitFor();
+    await page.locator('[data-scat="shortcuts"][aria-selected="true"], [data-scat="shortcuts"].on').first().waitFor({ state: 'attached' });
+    await page.locator('#setPanel[aria-labelledby="tab-shortcuts"]').waitFor();
     assert.ok(await page.locator('#sheet').isVisible());
   } finally { await closeApp(app); }
 });

@@ -4,24 +4,29 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { closeApp, launch, tmpDir } = require('./helpers');
+const { closeApp, launch, tmpDir, openSettings, setDock, settingsCat } = require('./helpers');
 
 test('panneau à 240 px : largeur acceptée, boutons de la barre du haut et + dans le panneau', async () => {
   const dir = tmpDir();
   fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ v: 13, settings: { width: 240, dock: 'right', reserveSpace: false, alwaysOnTop: false }, projects: [], tasks: [], notes: [] }));
   const { app, page } = await launch(dir);
   try {
-    const out = () => page.evaluate(() => ['#btnHide', '#btnSettings', '#btnPin', '#btnAdd'].filter(sel => {
+    const BAR = ['#btnHide', '#btnSearch', '#btnPanel', '#btnAdd'];
+    const out = (sels = BAR) => page.evaluate(sels => sels.filter(sel => {
       const r = document.querySelector(sel).getBoundingClientRect();
       return !(r.width > 0 && r.left >= 0 && r.right <= document.documentElement.clientWidth);
-    }));
+    }), sels);
     assert.ok(await page.evaluate(() => document.documentElement.clientWidth) < 260);
     assert.deepEqual(await out(), []);
     await page.click('.tab[data-tab="tasks"]');
     assert.deepEqual(await out(), []);
+    // menu « ⋯ » : entier dans la fenêtre lui aussi
+    await page.click('#btnPanel');
+    assert.deepEqual(await out(['#btnSettings', '#btnPin', '#dockSeg [data-dock=left]', '#dockSeg [data-dock=right]']), []);
+    await page.keyboard.press('Escape');
     // le curseur de largeur des paramètres descend à 240
-    await page.click('#btnSettings');
-    await page.click('[data-scat="window"]');
+    await openSettings(page);
+    await settingsCat(page, 'window');
     assert.equal(await page.locator('#wRange').getAttribute('min'), '240');
   } finally {
     await closeApp(app);
@@ -41,16 +46,15 @@ test('poignée de largeur : bord intérieur selon le côté, absente en flottant
     assert.equal(await page.locator('[data-dock]').count(), 3);
     await page.click('.tab[data-tab="tasks"]');
     await page.locator('.tab[data-tab="tasks"][aria-selected=true]').waitFor(); // rendu terminé (CI plus lente)
-    const before = await page.locator('#btnView').getAttribute('title');
-    await page.click('#btnView');
-    // le titre doit changer ; on attend le rendu au lieu de le lire aussitôt (échouait sur la CI)
-    const acted = await page.waitForFunction(b => document.querySelector('#btnView')?.title !== b, before, { timeout: 5000 }).then(() => true, () => false);
-    assert.ok(acted, `le bouton de vue doit agir (titre resté « ${before} »)`);
-    await page.click('#dockSeg [data-dock="left"]');
+    await page.click('[data-v=board]');
+    // la vue doit changer ; on attend le rendu au lieu de le lire aussitôt (échouait sur la CI)
+    await page.locator('[data-v=board][aria-pressed=true]').waitFor({ timeout: 5000 });
+    await page.locator('.board').waitFor({ timeout: 5000 });
+    await setDock(page, 'left');
     await page.waitForTimeout(300);
     r = await rect();
     assert.ok(Math.abs(r.right - r.vw) < 1, `à gauche : poignée au bord droit ${JSON.stringify(r)}`);
-    await page.click('#dockSeg [data-dock="float"]');
+    await setDock(page, 'float');
     await page.waitForTimeout(300);
     assert.equal(await page.locator('#grip').isVisible(), false);
   } finally {

@@ -58,9 +58,9 @@ test('menu « ⋯ » : s’ouvre, se parcourt au clavier, Échap le ferme sans f
     assert.ok(await page.locator('#sheet .s-menu').isHidden());
     assert.ok(await page.locator('#sheet .sheet').isVisible(), 'la fiche reste ouverte');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.sa), 'more');
-    // couleur choisie dans le menu : appliquée, le menu reste ouvert pour comparer
+    // couleur choisie au pied de la fiche : appliquée, et le menu « ⋯ » déjà ouvert le reste pour comparer
     await page.click('#sheet [data-sa=more]');
-    await page.click('#sheet .s-menu [data-color="green"]');
+    await page.click('#sheet .s-mcolors [data-color="green"]');
     await waitFor(() => readData(dir).notes.find(x => x.title === 'Idée').color === 'green');
     assert.ok(await page.locator('#sheet .sheet.c-green').isVisible());
     assert.ok(await page.locator('#sheet .s-menu').isVisible());
