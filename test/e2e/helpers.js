@@ -19,11 +19,13 @@ async function launch(dataDir, env = {}, lang = 'fr-FR') {
   await page.waitForSelector('html[data-ready="1"]');
   return { app, page };
 }
-/** Fermeture normale, mais jamais bloquante : au-delà de 15 s on tue le processus. */
-const closeApp = app => Promise.race([
-  app.close(),
-  new Promise(r => setTimeout(() => { try { app.process().kill('SIGKILL'); } catch { /* déjà terminé */ } r(); }, 15000))
-]);
+/** Fermeture normale, mais jamais bloquante : au-delà de 15 s on tue le processus. La minuterie est annulée dès la
+ *  fermeture : sinon elle retenait chaque fichier de test 15 s de plus (les deux tiers de la durée des e2e en CI). */
+const closeApp = app => {
+  let timer;
+  const late = new Promise(r => { timer = setTimeout(() => { try { app.process().kill('SIGKILL'); } catch { /* déjà terminé */ } r(); }, 15000); });
+  return Promise.race([app.close(), late]).finally(() => clearTimeout(timer));
+};
 /** Remplace shell.openExternal pour ne JAMAIS lancer un vrai navigateur/xdg-open pendant les tests. */
 const stubOpenExternal = app => app.evaluate(({ shell }) => { globalThis.__opened = []; shell.openExternal = async u => { globalThis.__opened.push(u); }; });
 const openedUrls = app => app.evaluate(() => globalThis.__opened);

@@ -3,6 +3,7 @@ name: CI & Build
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**'] # documentation seule : rien à tester ni à publier (sans effet sur les tags)
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -12,7 +13,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # Une pull request mise à jour annule son passage précédent ; sur main, une publication en cours n'est jamais coupée.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
@@ -30,11 +32,11 @@ jobs:
       - name: Tests e2e sur le vrai Electron (Xvfb)
         timeout-minutes: 12
         run: |
-          sudo apt-get update -y && sudo apt-get install -y xvfb
+          command -v xvfb-run >/dev/null || { sudo apt-get update -y && sudo apt-get install -y xvfb; }
           xvfb-run -a -s "-screen 0 1600x900x24" npm run test:e2e
 
   unit-cross-platform:
-    name: Tests (${{ matrix.os }}) ; e2e sous Windows
+    name: Tests (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix: { os: [windows-latest, macos-latest] }
@@ -54,7 +56,7 @@ jobs:
 
   build:
     name: Build ${{ matrix.name }}
-    needs: [quality, unit-cross-platform]
+    # En même temps que les tests (gain : la durée des tests) ; la release attend les deux.
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +93,7 @@ jobs:
     # la première fois qu'une version de package.json est vue, une fois tous les builds verts.
     name: Publier la release
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: build
+    needs: [quality, unit-cross-platform, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
